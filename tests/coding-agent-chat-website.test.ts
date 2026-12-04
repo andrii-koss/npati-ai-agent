@@ -10,6 +10,9 @@ import { CodeSessionRunExecutor, type CodeSessionRunInput } from "../apps/agent-
 import { canUseStylePreview, finishCodeChatWebsite, hasCodeChatPreview, websiteConversationContext, websiteReferenceInstructions, storeWebsiteReferenceAssets } from "../apps/agent-api/src/code-chat-website";
 import { resolveChatCodeIntent } from "../apps/agent-api/src/code-intent-routing";
 import { getLatestChatProjectCard, saveChatProjectCard } from "../apps/agent-api/src/project-chat-cards";
+import { decodeAttachment } from "../apps/agent-api/src/chat-attachments";
+import { isWebsiteMediaPlacement } from "../apps/agent-api/src/website-chat-media";
+import { LocalProjectWorkspace } from "../apps/agent-api/src/project-workspace";
 
 const ctx: AuthContext = { workspaceId: "chat-website-ws", userId: "chat-owner", permissions: ["admin:all", "workspace:read", "workspace:write", "business:manage", "tools:execute"] };
 async function fixture(framework = "Next.js") {
@@ -24,6 +27,68 @@ async function fixture(framework = "Next.js") {
   return { store, company, project, session, input, ports };
 }
 const verified = { status: "completed", summary: { verification: { status: "passed", requestedTools: ["build"] } } };
+
+it.each([["Astro", "public/"], ["HTML/CSS", ""]])("hands %s chat photo and video uploads to the runner as real files, including on retry", async (framework, directoryPrefix) => {
+  const { store, company, project } = await fixture(framework);
+  const directory = await mkdtemp(path.join(tmpdir(), "npati-website-chat-media-"));
+  const root = path.join(directory, "projects");
+  const workspace = new LocalProjectWorkspace({ get: (auth, companyId, projectId) => store.getProject(auth, companyId, projectId) }, { root });
+  const engine = { chat: async () => ({ content: "{}" }), listModels: async () => [], getCapabilities: async () => ["chat"] } as unknown as AIEngine;
+  const marketplace = { marketplace: async () => ({ overview: { connectedProviders: 1 } }) } as unknown as OmniRouteMarketplace;
+  const app = buildApp({ dataDirectory: directory, projectWorkspaceRoot: root, workspaceStore: store, authProvider: { authenticate: async () => ctx }, aiEngine: engine, marketplace, deploymentType: "self_hosted" });
+  const conversation = await store.createNeutralConversation(ctx, "Media");
+  const run = vi.spyOn(CodeSessionRunExecutor.prototype, "execute").mockResolvedValue({ result: { status: "completed", message: "Updated the site." }, terminalStatus: "completed", reason: null, needsApproval: false });
+  const png = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAAAElFTkSuQmCC";
+  const mp4 = Buffer.from("000000186674797069736f6d0000020069736f6d69736f32", "hex").toString("base64");
+  const attachments = [
+    { kind: "image", name: "hero.png", mimeType: "image/png", dataBase64: png },
+    { kind: "file", name: "intro.mp4", mimeType: "video/mp4", dataBase64: mp4 },
+  ];
+  const payload = { conversationId: conversation.id, contextType: "project", projectId: project.id, companyId: company.id,
+    message: "додай це фото, на сайт блог, в перший екран , на задній фон. Встав також це відео під заголовком." };
+  try {
+    for (const files of [attachments, undefined]) {
+      const response = await app.inject({ method: "POST", url: "/chat/stream", payload: { ...payload, attachments: files } });
+      expect(response.body).toContain('"routed":"code_runner"');
+      const passed = run.mock.calls.at(-1)?.[0];
+      expect(passed).toMatchObject({ images: [], referenceImageRequired: false });
+      const instructions = passed?.extraSystemPromptLines?.join("\n") ?? "";
+      expect(instructions).toContain("import.meta.env.BASE_URL");
+      expect(instructions).toContain("Do not fetch chat attachment URLs");
+      const paths = [...instructions.matchAll(/"path":"((?:public\/)?assets\/chat\/[a-f\d]+\.(?:png|mp4))"/gu)].map(match => match[1]!);
+      expect(paths).toHaveLength(2);
+      expect(paths.every(file => file.startsWith(directoryPrefix + "assets/chat/"))).toBe(true);
+      expect((await workspace.readFile(ctx, company.id, project.id, paths[0]!)).contentBase64).toBe(png);
+      expect((await workspace.readFile(ctx, company.id, project.id, paths[1]!)).contentBase64).toBe(mp4);
+    }
+    const photoOnly = await app.inject({ method: "POST", url: "/chat/stream", payload: { ...payload, message: "Використай це фото як фон." } });
+    expect(photoOnly.body).toContain('"routed":"code_runner"');
+    const photoInstructions = run.mock.calls.at(-1)?.[0].extraSystemPromptLines?.join("\n") ?? "";
+    expect(photoInstructions).toContain("hero.png");
+    expect(photoInstructions).not.toContain("intro.mp4");
+    expect(run).toHaveBeenCalledTimes(3);
+    expect((await workspace.listFiles(ctx, company.id, project.id)).filter(file => file.path.startsWith(directoryPrefix + "assets/chat/"))).toHaveLength(2);
+  } finally { run.mockRestore(); await app.close(); await rm(directory, { recursive: true, force: true }); }
+});
+
+it("reports a missing static resource first and makes it available to automatic repair", async () => {
+  const { input, ports } = await fixture("HTML/CSS");
+  const error = Object.assign(new Error("Static website references missing resource: assets/chat/photo.png (from index.html)"), { code: "preview_resources_missing" });
+  ports.startPreview.mockRejectedValueOnce(error);
+  const result = await finishCodeChatWebsite({ ...input, responseLanguage: "uk" }, { status: "completed", message: "Фон додано.", summary: { filesChanged: ["styles.css"] } }, ports);
+  expect(result).toMatchObject({ status: "failed", reason: "website_preview_qa_failed", message: expect.stringMatching(/^\*\*Preview сайту не запустився\*\*/u),
+    functionalAcceptance: { status: "failed", findings: [{ message: error.message }] } });
+});
+
+it("validates incoming video bytes without treating video as a document or screenshot", () => {
+  const input = { kind: "document" as const, name: "intro.webm", mimeType: "application/octet-stream", dataBase64: Buffer.from("1a45dfa3", "hex").toString("base64") };
+  expect(decodeAttachment(input)).toMatchObject({ kind: "file", mimeType: "video/webm" });
+  expect(() => decodeAttachment({ ...input, dataBase64: Buffer.from("not a video").toString("base64") })).toThrow("video content");
+  expect(isWebsiteMediaPlacement("Use the uploaded video as the hero background.")).toBe(true);
+  expect(isWebsiteMediaPlacement("Не вставляй фото на сайт як фон.")).toBe(false);
+  expect(isWebsiteMediaPlacement("N’utilise pas cette photo en fond.")).toBe(false);
+  expect(isWebsiteMediaPlacement("Describe the attached photo.")).toBe(false);
+});
 
 describe("Coding Agent website chat", () => {
   it("opens a detected static Code project when Preview is requested, including an unchanged index.html", async () => {
@@ -49,6 +114,11 @@ describe("Coding Agent website chat", () => {
       expect(resolveChatCodeIntent({ ...input, message: "зроби ревю коду" })).toMatchObject({ mode: "run", readOnly: true });
       expect(resolveChatCodeIntent({ ...input, message: "Зроби кнопку зеленою", codingEnabled: false })).toEqual({ mode: "chat" });
     }
+  });
+  it("routes database requests on an active code project even before it has a bound session", () => {
+    expect(resolveChatCodeIntent({ message: "до сайта , створи базу дани", projectIntent: "ADD_DATA_MODEL",
+      codingEnabled: true, projectId: "p", companyId: "c", projectKind: "code_project" }))
+      .toEqual({ mode: "run", intent: "EDIT_CODE", readOnly: false });
   });
   it("starts Preview only after the canonical production build passed", async () => {
     const { input, ports } = await fixture();
@@ -105,9 +175,12 @@ describe("Coding Agent website chat", () => {
     const store = new InMemoryWorkspaceStore(); await store.initialize();
     const company = await store.createCompany(ctx, { name: "Website company" }, "stream-website-company");
     const indirectRequest = "I'd like a working photography portfolio with a gallery and contact form. Plain HTML and CSS please.";
+    const dataRequest = "Make submissions available on other devices";
     const engine: AIEngine = { chat: async request => {
-      if (String(request.messages[0]?.content ?? "").startsWith("Classify the user's primary intent") && JSON.parse(String(request.messages[1]?.content ?? "{}")).message === indirectRequest) {
-        return { content: JSON.stringify({ intent: "CREATE_WEBSITE", confidence: 0.99, targets: [{ name: "Photography", kind: "website", framework: "HTML/CSS" }] }) };
+      if (String(request.messages[0]?.content ?? "").startsWith("Classify the user's primary intent")) {
+        const { message } = JSON.parse(String(request.messages[1]?.content ?? "{}"));
+        if (message === indirectRequest) return { content: JSON.stringify({ intent: "CREATE_WEBSITE", confidence: 0.99, targets: [{ name: "Photography", kind: "website", framework: "HTML/CSS" }] }) };
+        if (message === dataRequest) return { content: JSON.stringify({ intent: "ADD_DATA_MODEL", confidence: 0.99, targets: [] }) };
       }
       return { content: "Updated the website." };
     }, async *stream() { yield "Updated the website."; },
@@ -142,6 +215,14 @@ describe("Coding Agent website chat", () => {
       expect(created.run).toMatchObject({ status: "failed", reason: "refused" });
       expect(created.run.message).toContain("audit_unavailable");
       expect(created.projectCard.previewUrl).toBeUndefined();
+      const execute = vi.spyOn(CodeSessionRunExecutor.prototype, "execute");
+      try {
+        const database = await app.inject({ method: "POST", url: "/chat/stream", payload: {
+          conversationId: created.conversationId, contextType: "none", message: dataRequest,
+        } });
+        expect(finalResult(database.body), database.body).toMatchObject({ routed: "code_runner", projectCard: { projectId: created.projectCard.projectId } });
+        expect(execute.mock.calls[0]?.[0].toolContext).toEqual({ userMessage: dataRequest, dataBackendAttached: false, dataModelRequested: true });
+      } finally { execute.mockRestore(); }
       const indirect = await app.inject({ method: "POST", url: "/chat/stream", payload: {
         companyId: company.id, projectId: created.projectCard.projectId, contextType: "project", conversationId: created.conversationId, message: indirectRequest,
       } });

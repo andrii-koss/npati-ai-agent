@@ -3,8 +3,11 @@ import { PROJECT_KINDS, WorkspaceAccessError, WorkspaceNotFoundError, type Proje
 import { AuthenticationError, type AuthProvider } from "./auth";
 import { ProjectService } from "./project-service";
 import { createFrameworkScaffold } from "./project-framework-scaffold";
+import { billingErrorBody, findBillingError } from "./billing/billing-service";
 
 function fail(reply: FastifyReply, error: unknown) {
+  const billing = findBillingError(error);
+  if (billing) return reply.code(billing.status).send({ error: billingErrorBody(billing) });
   if (error instanceof AuthenticationError) return reply.code(error.status).send({ error: { code: error.code, message: error.message } });
   if (error instanceof WorkspaceAccessError) return reply.code(403).send({ error: { code: error.code, message: error.message } });
   if (error instanceof WorkspaceNotFoundError) return reply.code(404).send({ error: { code: error.code, message: error.message } });

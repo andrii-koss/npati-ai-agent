@@ -439,6 +439,18 @@ article.user .chat-message-attachment.document {
   line-height: 1.35;
 }
 
+.spreadsheet-progress-list .research-page-row {
+  grid-template-columns: 16px minmax(0, 1fr);
+}
+
+.spreadsheet-progress-list .research-page-row strong {
+  font-size: 14px;
+}
+
+.spreadsheet-progress-list .research-page-row > span:last-child {
+  color: #1a1a1a;
+}
+
 .research-history-toggle {
   width: 24px;
   height: 24px;
@@ -474,6 +486,12 @@ article.user .chat-message-attachment.document {
 
 .research-page-row .research-active-text {
   animation-duration: 1.2s;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .spreadsheet-progress-list .research-active-text {
+    background-image: linear-gradient(100deg, #1a1a1a 15%, #1a1a1a 38%, var(--npati-red) 50%, #1a1a1a 62%, #1a1a1a 85%);
+  }
 }
 
 .generation-status-copy {
@@ -553,6 +571,10 @@ article.user .chat-message-attachment.document {
     color: #4a4a4a !important;
     background: none;
     animation: none;
+  }
+
+  .spreadsheet-progress-list .research-active-text {
+    color: #1a1a1a !important;
   }
 
   .generation-status-text {
@@ -775,6 +797,11 @@ article.user .chat-message-attachment.document {
 /* Timeline rendering virtualization: messages and activity outside the viewport are neither laid out nor painted.
  * They stay in the DOM, so scroll anchoring when earlier messages load, text selection and in-page search keep working.
  * "auto" keeps the last rendered height, so a message measured once never changes the scroll height again. */
+.message-stream[aria-busy="true"] {
+  /* Keep the geometry available to the opening scroll measurement while the project timeline arrives. */
+  visibility: hidden;
+}
+
 .message-stream > article {
   content-visibility: auto;
   contain-intrinsic-size: auto 160px;

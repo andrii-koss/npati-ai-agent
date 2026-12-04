@@ -112,7 +112,7 @@ describe("Coding Agent OmniRoute Integration", () => {
         agentId: "OpenAI Codex",
       });
       expect(prompt).toContain("You are the OpenAI Codex");
-      expect(prompt).not.toContain("You are the NPATI Coding Agent");
+      expect(prompt).not.toContain("You are the Npati Coding Agent");
 
       const defaultPrompt = buildSystemPrompt({
         session: { id: "s1", mode: "standard" } as any,
@@ -120,7 +120,7 @@ describe("Coding Agent OmniRoute Integration", () => {
         environment: { os: "linux", cwd: "/workspace", date: "2026-10-18" },
         limits: { maxStepsPerRun: 20, maxRunMinutes: 10 },
       });
-      expect(defaultPrompt).toContain("You are the NPATI Coding Agent");
+      expect(defaultPrompt).toContain("You are the Npati Coding Agent");
     });
   });
 

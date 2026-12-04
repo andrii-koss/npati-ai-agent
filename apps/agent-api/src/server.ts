@@ -6,9 +6,12 @@ import { lookup } from "node:dns/promises";
 import { keepPoolErrorsFromCrashing } from "./pg-pool-errors";
 import { watchEventLoop } from "./event-loop-watch";
 import { assertProductionSecrets } from "@npati/workspace";
+import { assertDeploymentRuntimePolicy } from "./sandbox-provider";
 
 // Audit C1: never serve with a secret that ships in this repository (or a missing encryption key).
 assertProductionSecrets();
+// Audit 2026-11-24 F1: a hosted deployment never starts on the shared project runtime unless it says so.
+assertDeploymentRuntimePolicy();
 keepPoolErrorsFromCrashing();
 watchEventLoop();
 

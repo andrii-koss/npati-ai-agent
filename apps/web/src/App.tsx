@@ -1,8 +1,9 @@
 import { brandConfig } from "@npati/branding";
 import { chatOpenData } from "./chat-open";
 import type { HealthResponse } from "@npati/shared";
+import { ChevronRight, Sparkle } from "lucide-react";
 import { ComponentType, ReactNode, Suspense, lazy, useEffect, useRef, useState } from "react";
-import { Link, Navigate, Route, Routes, useLocation, useNavigate, useParams } from "react-router-dom";
+import { Link, Navigate, Outlet, Route, Routes, useLocation, useNavigate, useParams } from "react-router";
 import {
   authFetch,
   authHeaders,
@@ -12,8 +13,10 @@ import {
   NpatiAgentLogo,
   NPATI_API_BASE,
   Sidebar,
+  useNarrowScreen,
 } from "./shell";
 import { AuthProvider, getStoredAuthToken, useAuth } from "./AuthContext";
+import { QueryProvider } from "./query/QueryProvider";
 import {
   BusinessPage,
   BusinessSwitcher,
@@ -22,11 +25,15 @@ import {
   WorkspaceProvider,
 } from "./BusinessWorkspace";
 import { ConfirmDialogContainer, alertModal } from "./ConfirmDialog";
+import { CreditsExhaustedDialog } from "./billing/CreditsExhaustedDialog";
+import { PageErrorBoundary } from "./PageErrorBoundary";
 import { ConversationalChat } from "./ConversationalChat";
+import { ChatSidePanelRestorePlaceholder } from "./ChatPreviewPanel";
 import { prefetchProjectCatalog } from "./project-catalog-client";
 import { prefetchSettingsPage } from "./settings-prefetch";
 import { I18nProvider, useTranslation } from "./i18n";
 import { ChatAvatarImage } from "./ChatAvatarImage";
+import { LanguageSwitcher } from "./LanguageSwitcher";
 import { AdminOnly, useIsAdmin } from "./use-is-admin";
 
 // Pages other than the chat load when first opened: the chat page does not download and parse their code.
@@ -64,7 +71,7 @@ function resolveNpatiAvatarUrl(value?: string | null): string | null {
   return `${NPATI_API_BASE}/${path}`;
 }
 
-export function ChatUserMenu() {
+export function ChatUserMenu({ showLanguage = false, onNavigate }: { showLanguage?: boolean; onNavigate?: () => void } = {}) {
   const { t, language } = useTranslation();
   const location = useLocation();
   const { overview } = useWorkspace();
@@ -84,6 +91,7 @@ export function ChatUserMenu() {
     .join("")
     .toUpperCase() || "U";
   const avatarUrl = resolveNpatiAvatarUrl(user?.avatar);
+  const avatar = <ChatAvatarImage key={user?.id} url={avatarUrl} initials={initials} />;
 
   useEffect(() => setOpen(false), [location.pathname]);
   useEffect(() => {
@@ -92,7 +100,7 @@ export function ChatUserMenu() {
       if (!menuRef.current?.contains(event.target as Node)) setOpen(false);
     };
     const closeOnEscape = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setOpen(false);
+      if (event.key === "Escape" && !menuRef.current?.querySelector('[aria-haspopup="listbox"][aria-expanded="true"]')) setOpen(false);
     };
     document.addEventListener("pointerdown", closeOnOutsideClick);
     document.addEventListener("keydown", closeOnEscape);
@@ -102,18 +110,23 @@ export function ChatUserMenu() {
     };
   }, [open]);
 
-  const closeMenu = () => setOpen(false);
+  const closeMenu = () => { setOpen(false); onNavigate?.(); };
   return (
     <div className="chat-user-menu" ref={menuRef}>
       <button
         type="button"
-        className="chat-user-avatar"
+        className={showLanguage ? "chat-user-trigger" : "chat-user-avatar"}
+        title={showLanguage ? displayName : undefined}
         aria-label={`Open ${displayName} user menu`}
         aria-expanded={open}
         aria-controls="chat-user-popover"
         onClick={() => setOpen((current) => !current)}
       >
-        <ChatAvatarImage key={user?.id} url={avatarUrl} initials={initials} />
+        {showLanguage ? <>
+          <span className="chat-user-avatar" aria-hidden="true">{avatar}</span>
+          <span className="chat-user-name">{displayName}</span>
+          <ChevronRight className="chat-user-chevron" size={15} aria-hidden="true" />
+        </> : avatar}
       </button>
       {open && (
         <aside className="chat-user-popover" id="chat-user-popover" aria-label="User links">
@@ -121,7 +134,8 @@ export function ChatUserMenu() {
             <span className="chat-user-avatar chat-user-avatar-small" aria-hidden="true">
               <ChatAvatarImage key={user?.id} url={avatarUrl} initials={initials} />
             </span>
-            <span><strong>{displayName}</strong><small>{email}</small></span>
+            <span className="chat-user-identity"><strong>{displayName}</strong><small>{email}</small></span>
+            {showLanguage && <LanguageSwitcher variant="icon" portalTarget={menuRef.current} />}
           </div>
           <div className="chat-user-role-row">
             {isAdmin && <span className="chat-user-role">{language === "uk" ? "Адмін" : "Admin"}</span>}
@@ -171,11 +185,13 @@ function FullscreenRoute({ children }: { children: ReactNode }) {
 function Workspace({ children }: { children: ReactNode }) {
   const location = useLocation();
   const { isAuthenticated, isLoading } = useAuth();
+  const narrow = useNarrowScreen();
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  const closeNavigation = () => setMobileNavOpen(false);
 
   useEffect(() => {
     setMobileNavOpen(false);
-  }, [location.pathname]);
+  }, [location.pathname, narrow]);
 
   if (isLoading && !isAuthenticated) {
     return <div className="workspace" />;
@@ -195,8 +211,9 @@ function Workspace({ children }: { children: ReactNode }) {
   const isSkills = location.pathname === "/skills" || location.pathname.startsWith("/skills");
   const isInbox = location.pathname.startsWith("/inbox") || location.pathname.startsWith("/settings/email/inbox");
   const isProjects = location.pathname.startsWith("/projects");
+  const profile = <div className="workspace-profile-footer"><ChatUserMenu showLanguage onNavigate={narrow ? closeNavigation : undefined} /></div>;
   return (
-    <div className={`workspace ${mobileNavOpen ? "mobile-nav-open" : ""}`}>
+    <div className={`workspace workspace-with-profile ${mobileNavOpen ? "mobile-nav-open" : ""}`}>
       <header className="workspace-mobile-header">
         <button
           type="button"
@@ -207,34 +224,38 @@ function Workspace({ children }: { children: ReactNode }) {
         >
           <IconMenu />
         </button>
-        <Link className="mobile-header-brand" to="/chat" onClick={() => setMobileNavOpen(false)}>
-          <NpatiAgentLogo />
-        </Link>
-        <div className="mobile-header-right">
-          <ChatUserMenu />
-        </div>
       </header>
       {mobileNavOpen && (
         <div
           className="sidebar-backdrop"
           aria-hidden="true"
-          onClick={() => setMobileNavOpen(false)}
+          onClick={closeNavigation}
         />
       )}
-      <Sidebar isOpen={mobileNavOpen} onClose={() => setMobileNavOpen(false)} />
+      <Sidebar isOpen={mobileNavOpen} narrow={narrow} onClose={closeNavigation} footer={narrow ? profile : undefined} />
       <section className={`workspace-content ${isChat ? "chat-workspace-content" : ""} ${isSettings || isProjects || isCompany || isActivity || isAutomations || isGoals || isContent || isConnections || isMemory || isSkills || isInbox ? "settings-workspace-content" : ""}`}>
-        {isChat && <ChatUserMenu />}
         {!isChat && !isSettings && !isProjects && !isCompany && !isActivity && !isAutomations && !isGoals && !isContent && !isConnections && !isMemory && !isSkills && !isInbox && <div className="workspace-topbar"><BusinessSwitcher /></div>}
-        {children}
+        {/* A page that fails to render shows its error here; the sidebar and menus stay usable. */}
+        <PageErrorBoundary resetKey={location.pathname}>{children}</PageErrorBoundary>
       </section>
+      {!narrow && profile}
     </div>
   );
+}
+
+/**
+ * One workspace shell for every app page: the sidebar, menus and their state stay mounted while the address changes,
+ * and only the page area (Outlet) is replaced. A page whose code is still loading leaves the shell in place; a page
+ * that fails to render shows its error inside it (PageErrorBoundary in Workspace).
+ */
+function WorkspaceLayout() {
+  return <Workspace><Suspense fallback={null}><Outlet /></Suspense></Workspace>;
 }
 
 function ChatRoute() {
   const location = useLocation();
   const newChatKey = (location.state as { newChat?: number } | null)?.newChat;
-  return <Workspace><ConversationalChat key={newChatKey ? `chat-${newChatKey}` : `chat${location.search}`} initialPrompt={(location.state as { prompt?: string } | null)?.prompt ?? ""} /></Workspace>;
+  return <ConversationalChat key={newChatKey ? `chat-${newChatKey}` : `chat${location.search}`} initialPrompt={(location.state as { prompt?: string } | null)?.prompt ?? ""} />;
 }
 
 function BusinessRoute() {
@@ -251,21 +272,19 @@ function BusinessRoute() {
     void switchBusiness(businessId).catch((reason) => setError(reason instanceof Error ? reason.message : "Could not open this business."));
   }, [businessId, business?.id, loading, overview?.currentBusiness?.id]);
 
-  if (loading || (business && overview?.currentBusiness?.id !== businessId)) return <Workspace>{null}</Workspace>;
+  if (loading || (business && overview?.currentBusiness?.id !== businessId)) return null;
   if (businessId === "new") {
     return (
-      <Workspace>
-        <ConversationalChat
-          key={newBusinessKey ? `new-business-${newBusinessKey}` : "new-business"}
-          businessRoute
-          businessSetup
-        />
-      </Workspace>
+      <ConversationalChat
+        key={newBusinessKey ? `new-business-${newBusinessKey}` : "new-business"}
+        businessRoute
+        businessSetup
+      />
     );
   }
-  if (!draft && !business) return <Workspace><div className="workspace-notice error">This business does not exist or is not available to your user.</div></Workspace>;
-  if (error) return <Workspace><div className="workspace-notice error">{error}</div></Workspace>;
-  return <Workspace><ConversationalChat key={businessId} businessId={businessId} businessRoute businessSetup={Boolean(draft)} /></Workspace>;
+  if (!draft && !business) return <div className="workspace-notice error">This business does not exist or is not available to your user.</div>;
+  if (error) return <div className="workspace-notice error">{error}</div>;
+  return <ConversationalChat key={businessId} businessId={businessId} businessRoute businessSetup={Boolean(draft)} />;
 }
 
 function LegacyChatRoute() {
@@ -338,32 +357,29 @@ function CanonicalChatRoute() {
     return () => { cancelled = true; };
   }, [conversationId, loading, routeState?.businessId, routeState?.neutralChat, overview?.currentBusiness?.id, overview?.onboarding?.conversationId, overview?.businesses.map((business) => business.id).join(",")]);
 
-  if (notFound) return <Workspace><div className="workspace-notice error">This chat does not exist or is not available to your user.</div></Workspace>;
+  if (notFound) return <div className="workspace-notice error">This chat does not exist or is not available to your user.</div>;
   if (!resolved) {
     return (
-      <Workspace>
-        <div className="chat-workspace-content">
-          <div className="standard-live-chat">
-            <div className="message-stream" />
-          </div>
+      <div className="chat-workspace-content">
+        <ChatSidePanelRestorePlaceholder pathname={location.pathname} />
+        <div className="standard-live-chat">
+          <div className="message-stream" />
         </div>
-      </Workspace>
+      </div>
     );
   }
   return (
-    <Workspace>
-      <ConversationalChat
-        key={conversationId}
-        initialPrompt={(location.state as { prompt?: string } | null)?.prompt ?? ""}
-        initialConversationId={conversationId}
-        neutralChat={neutralChat}
-        businessRoute={!neutralChat}
-      />
-    </Workspace>
+    <ConversationalChat
+      key={conversationId}
+      initialPrompt={(location.state as { prompt?: string } | null)?.prompt ?? ""}
+      initialConversationId={conversationId}
+      neutralChat={neutralChat}
+      businessRoute={!neutralChat}
+    />
   );
 }
 
-function SettingsPage() {
+export function SettingsPage() {
   const { t, language } = useTranslation();
   const isAdmin = useIsAdmin();
   const cards: Array<{
@@ -373,6 +389,7 @@ function SettingsPage() {
     description: string;
     /** Server health and the capability catalog are operator tools: shown to administrators only. */
     adminOnly?: boolean;
+    /** The Creator Program cabinet: accounts with the creator role only (the API checks it again). */
   }> = [
     {
       to: "/settings/ai",
@@ -407,7 +424,7 @@ function SettingsPage() {
         </svg>
       ),
       title: "Integrations",
-      description: "Connect Telegram or WhatsApp to the shared NPATI Messaging Gateway.",
+      description: "Connect Telegram or WhatsApp to the shared Npati Messaging Gateway.",
     },
     {
       to: "/settings/projects",
@@ -562,7 +579,7 @@ function SettingsPage() {
   ];
 
   return (
-    <Workspace>
+    <>
       <div className="page-heading settings-page-heading">
         <p className="eyebrow">{t("settings.eyebrow")}</p>
         <h1>{t("settings.title")}</h1>
@@ -570,7 +587,7 @@ function SettingsPage() {
       </div>
 
       <div className="settings-card-grid">
-        {cards.filter((card) => !card.adminOnly || isAdmin === true).map((card) => (
+        {cards.filter((card) => (!card.adminOnly || isAdmin === true)).map((card) => (
           <Link className="settings-ai-card" to={card.to} key={card.to} onMouseEnter={() => { if (card.to === "/settings/projects") prefetchProjectCatalog(); else prefetchSettingsPage(card.to); }} onFocus={() => { if (card.to === "/settings/projects") prefetchProjectCatalog(); else prefetchSettingsPage(card.to); }}>
             <span className="provider-avatar" aria-hidden="true">{card.icon}</span>
             <span>
@@ -581,7 +598,7 @@ function SettingsPage() {
           </Link>
         ))}
       </div>
-    </Workspace>
+    </>
   );
 }
 
@@ -626,64 +643,72 @@ export function App() {
   return (
     <I18nProvider>
       <AuthProvider>
+        <QueryProvider>
         <WorkspaceProvider deferInitialOverview={route === "/settings/content" || route === "/content" || route === "/settings/email" || route === "/settings/email/inbox" || route === "/inbox" || route === "/email" || route === "/settings/activity" || route === "/activity"}>
           <ConfirmDialogContainer />
+          <CreditsExhaustedDialog />
           <Suspense fallback={<div className="workspace" />}>
+          <PageErrorBoundary resetKey={pathname}>
           <Routes>
             <Route path="/" element={<Home userMenu={<ChatUserMenu />} logo={<NpatiAgentLogo />} />} />
             <Route path="/login" element={<Home userMenu={<ChatUserMenu />} logo={<NpatiAgentLogo />} />} />
             <Route path="/signup" element={<Home userMenu={<ChatUserMenu />} logo={<NpatiAgentLogo />} />} />
-            <Route path="/chat" element={<LegacyChatRoute />} />
-            <Route path="/c/:conversationId" element={<CanonicalChatRoute />} />
-            <Route path="/business" element={<Workspace><BusinessPage /></Workspace>} />
-            <Route path="/b/:businessId" element={<BusinessRoute />} />
-            <Route path="/settings/business" element={<Workspace><BusinessPage /></Workspace>} />
-            <Route path="/settings/business/:businessId" element={<Workspace><BusinessPage /></Workspace>} />
-            <Route path="/company" element={<Workspace><CompanyPage /></Workspace>} />
-            <Route path="/settings/company" element={<Workspace><CompanyPage /></Workspace>} />
-            <Route path="/settings/projects" element={<Workspace><WebsiteBuilderDashboard /></Workspace>} />
             <Route path="/settings/projects/:companyId/:projectId" element={<WebsiteChatRoute />} />
             {/* Websites became Projects; old bookmarks and chat links keep working. */}
             <Route path="/settings/websites" element={<Navigate to="/settings/projects" replace />} />
             <Route path="/settings/websites/:companyId/:projectId" element={<WebsiteChatRoute />} />
             <Route path="/projects/:companyId/:projectId" element={<WebsiteChatRoute />} />
-            <Route path="/companies/:companyId/projects/:projectId/data" element={<Workspace><DataStudioPage /></Workspace>} />
-            <Route path="/projects/:companyId/:projectId/data" element={<Workspace><DataStudioPage /></Workspace>} />
             <Route path="/projects/:projectId" element={<LegacyProjectRedirect />} />
             <Route path="/dashboard" element={<Navigate to="/settings/connections" replace />} />
             <Route path="/settings/dashboard" element={<Navigate to="/settings/connections" replace />} />
-            <Route path="/activity" element={<Workspace><ActivityPage /></Workspace>} />
-            <Route path="/settings/activity" element={<Workspace><ActivityPage /></Workspace>} />
-            <Route path="/content" element={<Workspace><ContentPage /></Workspace>} />
-            <Route path="/settings/content" element={<Workspace><ContentPage /></Workspace>} />
-            <Route path="/connections" element={<Workspace><AdminOnly><ConnectionsPage /></AdminOnly></Workspace>} />
-            <Route path="/settings/connections" element={<Workspace><AdminOnly><ConnectionsPage /></AdminOnly></Workspace>} />
-            <Route path="/automations" element={<Workspace><AutomationsPage /></Workspace>} />
-            <Route path="/settings/automations" element={<Workspace><AutomationsPage /></Workspace>} />
-            <Route path="/settings/email" element={<Workspace><EmailSettingsPage /></Workspace>} />
-            <Route path="/settings/email/inbox" element={<Workspace><EmailInboxPage /></Workspace>} />
             <Route path="/inbox" element={<Navigate to="/settings/email/inbox" replace />} />
             <Route path="/email" element={<Navigate to="/settings/email/inbox" replace />} />
-            <Route path="/settings/capabilities" element={<Workspace><AdminOnly><CapabilityInspectorPage /></AdminOnly></Workspace>} />
-            <Route path="/settings/data-studio/:databaseName?" element={<Workspace><DataStudioSettingsPage /></Workspace>} />
-            <Route path="/settings/code" element={<Workspace><CodeAgentsPage /></Workspace>} />
-            <Route path="/settings/code/:companyId/:projectId" element={<Workspace><CodeWorkspacePage /></Workspace>} />
             <Route path="/capabilities" element={<Navigate to="/settings/capabilities" replace />} />
-            <Route path="/goals" element={<Workspace><GoalsPage /></Workspace>} />
-            <Route path="/settings/goals" element={<Workspace><GoalsPage /></Workspace>} />
-            <Route path="/memory" element={<Workspace><MemoryPage /></Workspace>} />
-            <Route path="/settings/memory" element={<Workspace><MemoryPage /></Workspace>} />
-            <Route path="/settings/security" element={<Workspace><SecurityPage /></Workspace>} />
-            <Route path="/skills" element={<Workspace><SkillsPage /></Workspace>} />
-            <Route path="/settings/skills" element={<Workspace><SkillsPage /></Workspace>} />
-            <Route path="/settings" element={<SettingsPage />} />
-            <Route path="/settings/integrations" element={<Workspace><IntegrationsPage /></Workspace>} />
-            <Route path="/settings/ai" element={<Workspace><AIProviderMarketplace /></Workspace>} />
             <Route path="/settings/ai/oauth/callback" element={<OAuthCallback />} />
+            <Route element={<WorkspaceLayout />}>
+              <Route path="/chat" element={<LegacyChatRoute />} />
+              <Route path="/c/:conversationId" element={<CanonicalChatRoute />} />
+              <Route path="/business" element={<BusinessPage />} />
+              <Route path="/b/:businessId" element={<BusinessRoute />} />
+              <Route path="/settings/business" element={<BusinessPage />} />
+              <Route path="/settings/business/:businessId" element={<BusinessPage />} />
+              <Route path="/company" element={<CompanyPage />} />
+              <Route path="/settings/company" element={<CompanyPage />} />
+              <Route path="/settings/projects" element={<WebsiteBuilderDashboard />} />
+              <Route path="/companies/:companyId/projects/:projectId/data" element={<DataStudioPage />} />
+              <Route path="/projects/:companyId/:projectId/data" element={<DataStudioPage />} />
+              <Route path="/activity" element={<ActivityPage />} />
+              <Route path="/settings/activity" element={<ActivityPage />} />
+              <Route path="/content" element={<ContentPage />} />
+              <Route path="/settings/content" element={<ContentPage />} />
+              <Route path="/connections" element={<AdminOnly><ConnectionsPage /></AdminOnly>} />
+              <Route path="/settings/connections" element={<AdminOnly><ConnectionsPage /></AdminOnly>} />
+              <Route path="/automations" element={<AutomationsPage />} />
+              <Route path="/settings/automations" element={<AutomationsPage />} />
+              <Route path="/settings/email" element={<EmailSettingsPage />} />
+              <Route path="/settings/email/inbox" element={<EmailInboxPage />} />
+              <Route path="/settings/capabilities" element={<AdminOnly><CapabilityInspectorPage /></AdminOnly>} />
+              <Route path="/settings/data-studio/:databaseName?" element={<DataStudioSettingsPage />} />
+              <Route path="/settings/code" element={<CodeAgentsPage />} />
+              <Route path="/settings/code/:companyId/:projectId" element={<CodeWorkspacePage />} />
+              <Route path="/goals" element={<GoalsPage />} />
+              <Route path="/settings/goals" element={<GoalsPage />} />
+              <Route path="/memory" element={<MemoryPage />} />
+              <Route path="/settings/memory" element={<MemoryPage />} />
+              <Route path="/settings/security" element={<SecurityPage />} />
+              <Route path="/skills" element={<SkillsPage />} />
+              <Route path="/settings/skills" element={<SkillsPage />} />
+              <Route path="/settings" element={<SettingsPage />} />
+              <Route path="/settings/integrations" element={<IntegrationsPage />} />
+              <Route path="/settings/ai" element={<AIProviderMarketplace />} />
+              <Route path="/settings/billing" element={<Navigate to="/settings/ai" replace />} />
+            </Route>
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
+          </PageErrorBoundary>
           </Suspense>
         </WorkspaceProvider>
+        </QueryProvider>
       </AuthProvider>
     </I18nProvider>
   );

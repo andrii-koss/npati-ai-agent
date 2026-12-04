@@ -11,6 +11,7 @@ export * from "./audit-chain";
 export * from "./onboarding";
 export * from "./in-memory-store";
 export * from "./postgres-store";
+export * from "./postgres-plan-resource-limits";
 export * from "./crypto-vault";
 export * from "./insecure-secrets";
 /**

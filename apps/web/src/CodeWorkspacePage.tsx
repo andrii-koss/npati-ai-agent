@@ -4,8 +4,12 @@ import { CodeWorkspaceExecutionPanel } from "./code-workspace/CodeWorkspaceExecu
 import { CodeWorkspaceFilePanel } from "./code-workspace/CodeWorkspaceFilePanel";
 import { approvalDecisionPlan, workspaceEntryFile } from "./code-workspace/actions";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useParams, useSearchParams } from "react-router-dom";
+import { useParams, useSearchParams } from "react-router";
+import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "./i18n";
+import { queryKeys } from "./query/keys";
+import { useQueryUser } from "./query/user-context";
+import { useVisibleInterval } from "./query/use-visible-interval";
 import { AsyncWorkspacePanel } from "./code-workspace/AsyncWorkspacePanel";
 // C14 (owner decision 3): the aggregated metrics of the company this project belongs to. It is a read-only
 // panel and it fetches its own report, so the page keeps holding one session-scoped state and the metrics stay
@@ -57,6 +61,8 @@ export function CodeWorkspacePage() {
   return <CodeWorkspaceContent key={JSON.stringify([companyId, projectId, searchParams.get("session") ?? ""])} />;
 }
 
+const EMPTY_TERMINAL_EVENTS: ProjectTerminalRow[] = [];
+
 function CodeWorkspaceContent() {
   const { companyId = "", projectId = "" } = useParams();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -89,16 +95,15 @@ function CodeWorkspaceContent() {
     return requested === "terminal" || requested === "logs" || requested === "activity" || requested === "changes" ? requested : "changes";
   });
   // The project's real commands with their output and exit code (project_terminal_events), shown on the Terminal tab.
-  const [terminalEvents, setTerminalEvents] = useState<ProjectTerminalRow[]>([]);
-  useEffect(() => {
-    if (tab !== "terminal" || !companyId || !projectId) return;
-    let active = true;
-    const load = () => void apiGet<{ events: ProjectTerminalRow[] }>(`/api/companies/${encodeURIComponent(companyId)}/projects/${encodeURIComponent(projectId)}/terminal/events`)
-      .then((data) => { if (active) setTerminalEvents(data.events ?? []); }).catch(() => {});
-    load();
-    const timer = window.setInterval(load, 5000);
-    return () => { active = false; window.clearInterval(timer); };
-  }, [tab, companyId, projectId]);
+  // Read every 5 s while the Terminal tab is open and the browser tab is shown (TanStack Query, docs/TANSTACK_QUERY.md).
+  const queryUser = useQueryUser();
+  const terminalEvents = useQuery({
+    queryKey: queryKeys.projectTerminalEvents(queryUser, companyId, projectId),
+    queryFn: ({ signal }) => apiGet<{ events: ProjectTerminalRow[] }>(`/api/companies/${encodeURIComponent(companyId)}/projects/${encodeURIComponent(projectId)}/terminal/events`, { signal }).then((data) => data.events ?? []),
+    enabled: tab === "terminal" && Boolean(companyId && projectId),
+    staleTime: 0,
+    refetchInterval: 5000,
+  }).data ?? EMPTY_TERMINAL_EVENTS;
   const [mobileView, setMobileView] = useState<MobileView>("all");
   const [activeTab, setActiveTab] = useState<"all" | "workspace" | "files" | "changes" | "metrics">(() => {
     if (searchParams.get("tab") === "terminal") return "changes";
@@ -328,13 +333,10 @@ function CodeWorkspaceContent() {
     void loadChanges();
   }, [loadStream, loadChanges]);
 
-  useEffect(() => {
-    if (!runId) return;
-    const timer = window.setInterval(() => {
-      void loadStream(); void loadChanges(); void loadApprovals(); void loadFiles();
-    }, 3000);
-    return () => window.clearInterval(timer);
-  }, [runId, loadStream, loadChanges, loadApprovals, loadFiles]);
+  // While a run is open: every 3 s, only while the browser tab is shown; it catches up at once when shown again.
+  useVisibleInterval(() => {
+    void loadStream(); void loadChanges(); void loadApprovals(); void loadFiles();
+  }, 3000, Boolean(runId));
 
   const openFile = useCallback(
     async (path: string) => {

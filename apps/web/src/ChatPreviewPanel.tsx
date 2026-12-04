@@ -6,6 +6,7 @@ import { useTranslation } from "./i18n";
 import { LivePreviewHeader, type DeviceMode } from "./LivePreviewHeader";
 import { LivePreviewSplitResizer } from "./LivePreviewSplitResizer";
 import { previewUpdateFailure } from "./preview-update-failure";
+import { markChatPanelOpened, readChatPanelValue, readOpenChatFile, rememberChatPanelValue, restoreFileInFront } from "./chat-side-panel-session";
 
 export type PreviewPanelCard = { id: string; projectId?: string; companyId: string; name: string; framework?: string; sessionId?: string };
 export interface ChatPreviewPanelApi {
@@ -17,19 +18,39 @@ export interface ChatPreviewPanelApi {
 export const ChatPreviewPanelContext = createContext<ChatPreviewPanelApi | null>(null);
 
 const OPEN_KEY = "npati_open_preview";
-const openValue = (projectId: string) => window.location.pathname + "|" + projectId;
-export function wasPreviewPanelOpen(projectId: string) {
-  try { return sessionStorage.getItem(OPEN_KEY) === openValue(projectId); } catch { return false; }
-}
-function rememberOpen(projectId: string, open: boolean) {
+const projectOf = (card: PreviewPanelCard) => card.projectId ?? card.id;
+
+export function readChatPreview(pathname?: string): { projectId: string; card?: PreviewPanelCard } | null {
   try {
-    if (open) sessionStorage.setItem(OPEN_KEY, openValue(projectId));
-    else if (sessionStorage.getItem(OPEN_KEY) === openValue(projectId)) sessionStorage.removeItem(OPEN_KEY);
-  } catch { /* The panel simply stays closed after a reload. */ }
+    const saved = readChatPanelValue(OPEN_KEY, pathname);
+    if (!saved) return null;
+    // Older previews (including the inline HTML renderer) save only a project ID.
+    if (!saved.startsWith("{")) return { projectId: saved };
+    const card = JSON.parse(saved) as PreviewPanelCard;
+    if (!card || typeof card.id !== "string" || !card.id || typeof card.companyId !== "string" || !card.companyId
+      || typeof card.name !== "string" || (card.projectId !== undefined && typeof card.projectId !== "string")
+      || (card.framework !== undefined && typeof card.framework !== "string") || (card.sessionId !== undefined && typeof card.sessionId !== "string")) return null;
+    return { projectId: projectOf(card), card };
+  } catch { return null; }
+}
+
+export function rememberChatPreview(projectId: string, open: boolean, card?: PreviewPanelCard) {
+  if (open) {
+    rememberChatPanelValue(OPEN_KEY, card ? JSON.stringify(card) : projectId);
+    markChatPanelOpened("preview");
+  } else if (readChatPreview()?.projectId === projectId) rememberChatPanelValue(OPEN_KEY, null);
+}
+
+/** Reserve the split layout while the server loads a chat or a legacy card. */
+export function ChatSidePanelRestorePlaceholder({ pathname }: { pathname?: string }) {
+  if (!readChatPreview(pathname) && !readOpenChatFile(pathname)) return null;
+  return createPortal(
+    <div className="project-chat-preview-layer is-restoring" aria-hidden="true">
+      <aside className="project-chat-preview-drawer"><LivePreviewSplitResizer disabled /></aside>
+    </div>, document.body);
 }
 
 const authHeaders = (): Record<string, string> => { const token = getStoredAuthToken(); return token ? { authorization: `Bearer ${token}` } : {}; };
-const projectOf = (card: PreviewPanelCard) => card.projectId ?? card.id;
 const endpointOf = (card: PreviewPanelCard) => `/api/companies/${encodeURIComponent(card.companyId)}/projects/${encodeURIComponent(projectOf(card))}/preview`;
 
 /** The address of the running site, or null when it is not running. Never starts anything. */
@@ -156,18 +177,24 @@ function PreviewPanel({ card, open, busy, thumbnail, onClose }: { card: PreviewP
     </div>, document.body);
 }
 
-export function ChatPreviewPanelProvider({ busy, conversationId, children }: { busy: boolean; conversationId: string | null; children: React.ReactNode }) {
-  const [state, setState] = useState<{ card: PreviewPanelCard; open: boolean; thumbnail?: string | null } | null>(null);
+export function ChatPreviewPanelProvider({ busy, conversationId, restoringHistory = false, children }: { busy: boolean; conversationId: string | null; restoringHistory?: boolean; children: React.ReactNode }) {
+  const [state, setState] = useState<{ card: PreviewPanelCard; open: boolean; thumbnail?: string | null } | null>(() => {
+    const card = readChatPreview()?.card;
+    return card ? { card, open: true } : null;
+  });
+  const [fileInFront] = useState(restoreFileInFront);
   const [hovering, setHovering] = useState(false);
   const api = useMemo<ChatPreviewPanelApi>(() => ({
-    open: (card, thumbnail) => { rememberOpen(projectOf(card), true); setState(current => current && projectOf(current.card) === projectOf(card) ? { ...current, open: true, thumbnail: thumbnail ?? current.thumbnail } : { card, open: true, thumbnail }); },
+    open: (card, thumbnail) => { rememberChatPreview(projectOf(card), true, card); setState(current => current && projectOf(current.card) === projectOf(card) ? { ...current, open: true, thumbnail: thumbnail ?? current.thumbnail } : { card, open: true, thumbnail }); },
     warm: (card, thumbnail) => { setHovering(true); setState(current => current?.open || (current && projectOf(current.card) === projectOf(card)) ? current : { card, open: false, thumbnail }); },
     leave: () => setHovering(false),
   }), []);
+  const currentProjectId = state && projectOf(state.card);
   const close = useCallback(() => {
-    setState(current => { if (current) rememberOpen(projectOf(current.card), false); return current ? { ...current, open: false } : current; });
+    if (currentProjectId) rememberChatPreview(currentProjectId, false);
+    setState(current => current ? { ...current, open: false } : current);
     setHovering(false);
-  }, []);
+  }, [currentProjectId]);
   // A site readied but not looked at does not keep running hidden.
   useEffect(() => {
     if (!state || state.open || hovering) return;
@@ -186,8 +213,12 @@ export function ChatPreviewPanelProvider({ busy, conversationId, children }: { b
     if (previousChat.current && conversationId !== previousChat.current) setState(null);
     previousChat.current = conversationId;
   }, [conversationId]);
+  const preview = state ? <PreviewPanel key={projectOf(state.card)} card={state.card} open={state.open} busy={busy} thumbnail={state.thumbnail} onClose={close} />
+    : restoringHistory && !readOpenChatFile() && <ChatSidePanelRestorePlaceholder />;
+  // Preserve which drawer was visible when both have been restored.
   return <ChatPreviewPanelContext.Provider value={api}>
+    {fileInFront && preview}
     {children}
-    {state && <PreviewPanel key={projectOf(state.card)} card={state.card} open={state.open} busy={busy} thumbnail={state.thumbnail} onClose={close} />}
+    {!fileInFront && preview}
   </ChatPreviewPanelContext.Provider>;
 }

@@ -1,9 +1,10 @@
 // @vitest-environment jsdom
 import React, { act } from "react";
 import { createRoot } from "react-dom/client";
-import { MemoryRouter, Route, Routes } from "react-router-dom";
+import { MemoryRouter, Route, Routes } from "react-router";
 import { afterEach, expect, it, vi, type Mock } from "vitest";
 import { CodeWorkspacePage } from "../CodeWorkspacePage";
+import { QueryTestProvider } from "../query/test-utils";
 
 vi.mock("../i18n", () => ({ useTranslation: () => ({ language: "en" }) }));
 vi.mock("../code-workspace/AsyncWorkspacePanel", () => ({ AsyncWorkspacePanel: () => null }));
@@ -49,7 +50,7 @@ async function view(check: (state: { host: HTMLDivElement; fetcher: Mock<Fetcher
   vi.stubGlobal("fetch", fetcher);
   const host = document.createElement("div"); document.body.append(host); const root = createRoot(host);
   try {
-    await act(async () => { root.render(<MemoryRouter initialEntries={[entry]}><Routes><Route path="/code/:companyId/:projectId" element={<CodeWorkspacePage />} /></Routes></MemoryRouter>); });
+    await act(async () => { root.render(<QueryTestProvider><MemoryRouter initialEntries={[entry]}><Routes><Route path="/code/:companyId/:projectId" element={<CodeWorkspacePage />} /></Routes></MemoryRouter></QueryTestProvider>); });
     await check({ host, fetcher, releaseA: () => releaseA() });
   } finally { await act(async () => root.unmount()); }
 }

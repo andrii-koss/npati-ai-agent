@@ -4,7 +4,7 @@ import { PreviewTokenPayload, ActivePreviewSession, PreviewOriginRegistrar } fro
 export { PreviewTokenPayload, ActivePreviewSession, PreviewOriginRegistrar } from "./project-preview-session-types";
 import { rewriteSetCookieHeader, filterIncomingCookies, previewAuthCookieName, readCookieValue, previewSameSite, isIsolatedPreviewHost, previewHostAllowed } from "./project-preview-cookies";
 export { rewriteSetCookieHeader, filterIncomingCookies, previewAuthCookieName, readCookieValue } from "./project-preview-cookies";
-import { validateStaticProjectResources } from "./static-project-validation";
+import { restoreStaticChatAssets, validateStaticProjectResources } from "./static-project-validation";
 import { detectProjectStack, extractPortFromCommand } from "./project-preview-stack";
 export { detectProjectStack, extractPortFromCommand } from "./project-preview-stack";
 export type { DetectedStack } from "./project-preview-stack";
@@ -214,7 +214,10 @@ export class ProjectPreviewService {
       : await detectProjectStack(files, async (p) => (await this.workspace.readFile(ctx, companyId, projectId, p)).content);
     if (project.framework === "Flutter" && detected.framework !== "flutter") throw new PreviewError("native_preview_unsupported", "This project has no Flutter source to build for the web; HTTP Preview is not a native application", 409);
     if (detected.framework === "static" && (!options.command || project.framework === "HTML/CSS")) {
-      try { await validateStaticProjectResources(files, async p => (await this.workspace.readFile(ctx, companyId, projectId, p)).content); }
+      try {
+        const restored = await restoreStaticChatAssets(this.workspace, ctx, companyId, projectId, files);
+        await validateStaticProjectResources([...files, ...restored], async p => (await this.workspace.readFile(ctx, companyId, projectId, p)).content);
+      }
       catch (error) { throw new PreviewError("preview_resources_missing", error instanceof Error ? error.message : "Static resource validation failed", 409); }
     }
     const verifiedBuild = options.verifiedBuild ?? project.lastBuildStatus === "ready";

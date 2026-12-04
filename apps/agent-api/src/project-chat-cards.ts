@@ -1,10 +1,12 @@
-import type { DatabaseCardData, ProjectCardData } from "@npati/shared";
+import { DEVELOPMENT_PROCESS_SETTINGS_KEY, formatCodingStopNotice, type CompanyChatLanguage, type DatabaseCardData, type ProjectCardData } from "@npati/shared";
 import type { AuthContext, ConversationMessage, WorkspaceStore } from "@npati/workspace";
 import { ActiveContextResolver, type ResolvedActiveContext } from "./active-context-resolver";
 import type { ActiveContext } from "@npati/shared";
 import { businessProfileCardLabels } from "./business-profile-card-i18n";
 import { profileFields } from "./business-profile-native";
-import { detectCompanyChatLanguage } from "./company-chat-i18n";
+import { detectCompanyChatLanguage, resolveCodingConversationLanguage } from "./company-chat-i18n";
+import { formatCodingSummary } from "./coding-summary-format";
+import { localizeSavedCodeRunPlanLimit } from "./chat-billing-notice";
 
 export interface ChatEntityContext {
   schemaVersion: 1;
@@ -219,7 +221,9 @@ export async function persistChatResultContext<T>(store: WorkspaceStore, auth: A
   } else if (r.companyAction?.companyId) {
     action = r.companyAction.action;
     entityType = "company"; entityId = r.companyAction.companyId;
-    requested = action === "delete" ? { contextType: "none" } : { contextType: "company", companyId: entityId };
+    if (action === "delete") requested = { contextType: "none" };
+    else if (action !== "create" || requested?.contextType !== "project" || requested.companyId !== entityId)
+      requested = { contextType: "company", companyId: entityId };
     if (r.companyAction.agentId && r.companyAction.action === "update") {
       entityType = "agent"; entityId = r.companyAction.agentId; action = r.companyAction.agentAction ?? action;
     }
@@ -321,55 +325,46 @@ export async function getChatMessagesWithProjectCards(
   conversationId: string,
   messages: ConversationMessage[],
 ): Promise<Array<ConversationMessage & { projectCard?: ProjectCardData; databaseCard?: DatabaseCardData }>> {
-  const [cardSetting, databaseSetting] = await Promise.all([store.getUserSetting(context, settingKey(conversationId)), store.getUserSetting(context, databaseCardKey(conversationId)).catch(() => null)]);
+  const [cardSetting, databaseSetting, developmentSetting] = await Promise.all([
+    store.getUserSetting(context, settingKey(conversationId)),
+    store.getUserSetting(context, databaseCardKey(conversationId)).catch(() => null),
+    store.getUserSetting(context, DEVELOPMENT_PROCESS_SETTINGS_KEY).catch(() => null),
+  ]);
   const cards = readCards(cardSetting?.value);
   const databases = databaseSetting?.value && typeof databaseSetting.value === "object" && !Array.isArray(databaseSetting.value) ? databaseSetting.value as Record<string, DatabaseCardData> : {};
-  return Promise.all(messages.map(async message => {
+  const processes = (Array.isArray(developmentSetting?.value) ? developmentSetting.value : []) as Array<{
+    conversationId?: string; status?: string; cardMessageId?: string; resultMessageId?: string; responseLanguage?: CompanyChatLanguage;
+  }>;
+  const outcomes = new Map(processes.filter(process => process?.conversationId === conversationId && process.resultMessageId)
+    .map(process => [process.resultMessageId, process]));
+  return Promise.all(messages.map(async (message, index) => {
     const card = cards[message.id];
     const withDatabase = databases[message.id] ? { ...message, databaseCard: databases[message.id] } : message;
-    return card ? { ...withDatabase, projectCard: card, content: await publicCodeChatReply(store, context, card, message.content) } : withDatabase;
+    if (message.role !== "assistant") return card ? { ...withDatabase, projectCard: card } : withDatabase;
+    const outcome = outcomes.get(message.id);
+    const process = outcome?.status === "completed" ? outcome : undefined;
+    const failed = outcome?.status === "failed" || card?.status === "failed";
+    if (!card && !process && !failed && !/^(?:Stopped\b|budget_exhausted$|A2A_)/u.test(message.content.trim())) return withDatabase;
+    const history = messages.slice(0, index);
+    const language = process?.responseLanguage ?? resolveCodingConversationLanguage("", history);
+    const limitNotice = failed ? localizeSavedCodeRunPlanLimit(message.content, outcome?.responseLanguage ?? language) : undefined;
+    let content = limitNotice ?? (card ? await publicCodeChatReply(store, context, card, message.content, language) : formatCodingStopNotice(message.content, language));
+    const completedEdit = card?.kind === "code_project" && card.status === "completed" && card.changesCount !== 0 && card.codeMode !== "plan" && card.codeMode !== "ask";
+    if ((process || completedEdit) && !databases[message.id] && content === message.content) {
+      const request = (process?.cardMessageId ? history.find(item => item.id === process.cardMessageId) : undefined)
+        ?? history.reverse().find(item => item.role === "user");
+      content = formatCodingSummary(content, language, request?.content);
+    }
+    return { ...withDatabase, content, ...(card ? { projectCard: card } : {}) };
   }));
 }
 
-/** The run's stop notices in the conversation language; the technical detail in parentheses is kept as is. */
-const RUN_STOP_COPY: Record<string, Array<[RegExp, (...groups: string[]) => string]>> = {
-  uk: [
-    [/^Stopped after (\d+) minutes: the time limit was reached\.$/u, (n) => `Зупинено через ${n} хв: досягнуто ліміту часу.`],
-    [/^Stopped after (\d+) turns: the step limit was reached\.$/u, (n) => `Зупинено після ${n} кроків: досягнуто ліміту кроків.`],
-    [/^Stopped: the same error \((.+)\) kept repeating\.$/u, (e) => `Зупинено: та сама помилка (${e}) повторювалася.`],
-    [/^Stopped: the self-review could not be completed \((.+)\), so the change was not reviewed\.$/u, (e) => `Зупинено: самоперевірку не вдалося завершити (${e}), тому зміну не перевірено.`],
-    [/^Stopped: repeating cycle of tool calls \[(.+)\] was detected without progress\.$/u, (e) => `Зупинено: виявлено цикл викликів інструментів [${e}] без прогресу.`],
-    [/^Stopped: the same tool call \((.+)\) was repeated without progress\.$/u, (e) => `Зупинено: той самий виклик інструмента (${e}) повторювався без прогресу.`],
-    [/^Stopped: \d+ model turns without source progress\..*$/u, () => "Зупинено: багато кроків моделі без змін у коді. Завершення реалізації не стверджується."],
-  ],
-  pt: [
-    [/^Stopped after (\d+) minutes: the time limit was reached\.$/u, (n) => `Interrompido após ${n} min: o limite de tempo foi atingido.`],
-    [/^Stopped: the same error \((.+)\) kept repeating\.$/u, (e) => `Interrompido: o mesmo erro (${e}) continuou a repetir-se.`],
-    [/^Stopped: the self-review could not be completed \((.+)\), so the change was not reviewed\.$/u, (e) => `Interrompido: a autorrevisão não foi concluída (${e}), por isso a alteração não foi revista.`],
-  ],
-  es: [
-    [/^Stopped after (\d+) minutes: the time limit was reached\.$/u, (n) => `Detenido tras ${n} min: se alcanzó el límite de tiempo.`],
-    [/^Stopped: the same error \((.+)\) kept repeating\.$/u, (e) => `Detenido: el mismo error (${e}) se repitió.`],
-    [/^Stopped: the self-review could not be completed \((.+)\), so the change was not reviewed\.$/u, (e) => `Detenido: la autorrevisión no se completó (${e}), así que el cambio no se revisó.`],
-  ],
-  de: [
-    [/^Stopped after (\d+) minutes: the time limit was reached\.$/u, (n) => `Nach ${n} Min. gestoppt: Das Zeitlimit wurde erreicht.`],
-    [/^Stopped: the same error \((.+)\) kept repeating\.$/u, (e) => `Gestoppt: Derselbe Fehler (${e}) trat wiederholt auf.`],
-    [/^Stopped: the self-review could not be completed \((.+)\), so the change was not reviewed\.$/u, (e) => `Gestoppt: Die Selbstprüfung konnte nicht abgeschlossen werden (${e}), die Änderung wurde nicht geprüft.`],
-  ],
-};
-
-export function localizeRunStopNotice(content: string, language: string): string {
-  for (const [pattern, render] of RUN_STOP_COPY[language] ?? []) {
-    const match = content.trim().match(pattern);
-    if (match) return render(...match.slice(1));
-  }
-  return content;
-}
+export const localizeRunStopNotice = formatCodingStopNotice;
 
 /** Technical pause receipts belong in Activity; chat shows the actual question. */
 export async function publicCodeChatReply(store: WorkspaceStore, context: AuthContext, card: ProjectCardData, content: string, language = "uk"): Promise<string> {
-  if (/^Stopped\b/u.test(content)) return localizeRunStopNotice(content, language);
+  const stop = formatCodingStopNotice(content, language);
+  if (stop !== content) return stop;
   if (card.kind !== "code_project" || !/^Waiting for (?:the user to answer question|an approval decision on tool call) /u.test(content)) return content;
   if (card.companyId && card.runId) {
     const run = await store.getCodeRunState(card.companyId, card.runId);

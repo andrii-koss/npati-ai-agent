@@ -78,6 +78,12 @@ export const core = {
   },
   "common": {
     "save": "Сохранить",
+    "pageError": {
+      "title": "Не удалось показать эту страницу",
+      "description": "При показе страницы произошла ошибка. Остальная часть Npati работает.",
+      "retry": "Повторить",
+      "reload": "Перезагрузить страницу"
+    },
     "cancel": "Отмена",
     "delete": "Удалить",
     "edit": "Изменить",
@@ -170,7 +176,7 @@ export const core = {
   },
   "chat": {
     "emptyTitle": "Над чем поработаем?",
-    "emptySubtitle": "Задайте NPATI Agent любой вопрос или обсудите идеи.",
+    "emptySubtitle": "Задайте Npati Agent любой вопрос или обсудите идеи.",
     "placeholder": "Спросите Npati…",
     "businessEmptySubtitle": "Я использую контекст {{name}} и не буду выдумывать недостающие факты.",
     "businessPlaceholder": "Спросите о бизнесе, целях, аудитории или следующем шаге…",
@@ -215,8 +221,8 @@ export const core = {
   },
   "settings": {
     "title": "Настройки",
-    "eyebrow": "Рабочее пространство NPATI",
-    "description": "Управляйте сервисами и настройками, которые NPATI Agent использует локально.",
+    "eyebrow": "Рабочее пространство Npati",
+    "description": "Управляйте сервисами и настройками, которые Npati Agent использует локально.",
     "cards": {
       "aiProviders": {
         "title": "Поставщики ИИ",
@@ -264,7 +270,7 @@ export const core = {
       },
       "skills": {
         "title": "Навыки",
-        "desc": "Просматривайте возможности, доступные NPATI Agent."
+        "desc": "Просматривайте возможности, доступные Npati Agent."
       }
     }
   },
@@ -275,9 +281,9 @@ export const core = {
     "signIn": "Войти",
     "createAccount": "Создать аккаунт",
     "chatEmptyTitle": "Над чем поработаем?",
-    "chatEmptySubtitle": "Задайте NPATI Agent любой вопрос или обсудите идеи.",
-    "footerPrefix": "Source-available NPATI Agent · Разработчик",
-    "footerLink": "NPATI",
+    "chatEmptySubtitle": "Задайте Npati Agent любой вопрос или обсудите идеи.",
+    "footerPrefix": "Source-available Npati Agent · Разработчик",
+    "footerLink": "Npati",
     "actions": {
       buildWebsite: { title: "Создать сайт", desc: "Создавайте сайты и лендинги с кодом и просмотром в Live Preview." },
       buildApplication: { title: "Создать приложение", desc: "Разрабатывайте веб-приложения, CRM и инструменты для бизнеса по описанию." },

@@ -68,9 +68,9 @@ export class McpServerEngine {
     this.registerResource({
       uri: "npati://system/capabilities",
       name: "System Capabilities",
-      description: "Core capabilities of NPATI Agent platform.",
+      description: "Core capabilities of Npati Agent platform.",
       mimeType: "text/markdown",
-      content: "# NPATI Agent Platform\n\nFeatures: Multi-agent routing, A2A v0.3, Sandboxing, Long-term memory.",
+      content: "# Npati Agent Platform\n\nFeatures: Multi-agent routing, A2A v0.3, Sandboxing, Long-term memory.",
     });
   }
 

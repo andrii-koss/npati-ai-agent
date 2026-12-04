@@ -94,6 +94,20 @@ describe("Coding Agent tool visibility tiers", () => {
     expect(offered("hosted-native-tools", "auto_edit", { userMessage: "плануй" }).intentGroups).not.toContain("planning");
   });
 
+  it("offers database creation for a truncated Ukrainian request on a site with no database", () => {
+    const userMessage = "до сайта , створи базу дани";
+    expect(offered("local-text-tools", "auto", { userMessage }).visible).toContain("code.data.backend.create");
+    expect(offered("local-text-tools", "auto", { userMessage: "Зміни колір кнопки" }).visible).not.toContain("code.data.backend.create");
+  });
+
+  it("uses the routed data intent even without database keywords and respects tool availability", () => {
+    const context = { userMessage: "Make submissions available on other devices", dataModelRequested: true };
+    expect(offered("hosted-native-tools", "auto", context).visible).toContain("code.data.backend.create");
+    expect(offered("hosted-native-tools", "plan", context).visible).not.toContain("code.data.backend.create");
+    expect(offered("hosted-native-tools", "auto", context, true).visible).not.toContain("code.data.backend.create");
+    expect(offered("hosted-native-tools", "auto", { ...context, dataStudioEnabled: false }).visible).not.toContain("code.data.backend.create");
+  });
+
   it("never hides a degraded tool behind an intent: it stays out of the model's list", () => {
     const decision = offered("hosted-native-tools", "full_auto", { userMessage: "run it in the background as a long-running process" });
     expect(decision.visible).not.toContain("code.shell.exec_async");

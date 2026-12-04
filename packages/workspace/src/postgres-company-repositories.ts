@@ -17,13 +17,13 @@ import { companyColumns } from "./postgres-store-schema";
 import { listGoals } from "./postgres-goal-repositories";
 export { listGoals, createGoal, updateGoal, deleteGoal } from "./postgres-goal-repositories";
 
-export async function listMemory(pool: Pool, context: AuthContext, businessId: string, query = "", limit = 100) {
+export async function listMemory(pool: Pick<Pool, "query">, context: AuthContext, businessId: string, query = "", limit = 100) {
     await getBusiness(pool, context, businessId);
     const needle = `%${query.trim()}%`;
     return (await pool.query<MemoryItem>(`SELECT ${memoryColumns} FROM memory_items WHERE workspace_id=$1 AND business_id=$2 AND ($3='' OR type ILIKE $4 OR title ILIKE $4 OR content ILIKE $4) ORDER BY updated_at DESC LIMIT $5`, [context.workspaceId, businessId, query.trim(), needle, Math.min(limit, 100)])).rows;
   }
 
-export async function createMemory(pool: Pool, context: AuthContext, businessId: string, input: MemoryInput) {
+export async function createMemory(pool: Pick<Pool, "query">, context: AuthContext, businessId: string, input: MemoryInput) {
     await getBusiness(pool, context, businessId); assertNoSecrets(input);
     const values = [randomUUID(), context.workspaceId, businessId, context.userId, input.type, input.title.trim(), input.content.trim(), input.source ?? "user", input.confidence ?? null];
     const result = await pool.query<MemoryItem>(`INSERT INTO memory_items(id,workspace_id,business_id,user_id,type,title,content,source,confidence) VALUES (${values.map((_, index) => `$${index + 1}`).join(",")}) RETURNING ${memoryColumns}`, values);
@@ -155,7 +155,7 @@ export async function assertProjectAgent(pool: Pool, context: AuthContext, compa
     if (!result.rowCount) throw new WorkspaceAccessError("Agent does not belong to this company");
   }
 
-export async function getCompanyAgent(pool: Pool, context: AuthContext, companyId: string, agentId: string) {
+export async function getCompanyAgent(pool: Pick<Pool, "query">, context: AuthContext, companyId: string, agentId: string) {
     await assertCompany(pool, context, companyId);
     const result = await pool.query<CompanyAgent>(`SELECT ${companyAgentColumns} FROM company_agents
       WHERE id=$1 AND workspace_id=$2 AND company_id=$3`, [agentId, context.workspaceId, companyId]);
@@ -163,7 +163,7 @@ export async function getCompanyAgent(pool: Pool, context: AuthContext, companyI
     return result.rows[0]!;
   }
 
-export async function createCompanyAgent(pool: Pool, context: AuthContext, companyId: string, input: CompanyAgentInput, idempotencyKey: string) {
+export async function createCompanyAgent(pool: Pick<Pool, "query">, context: AuthContext, companyId: string, input: CompanyAgentInput, idempotencyKey: string) {
     await assertCompany(pool, context, companyId);
     const name = input.name?.trim(), role = input.role?.trim();
     if (!name || !role) throw new Error("Agent name and role are required");
@@ -553,8 +553,8 @@ export async function listCompanies(pool: Pool, context: AuthContext, requestedL
     const items = result.rows.slice(0, limit), last = items.at(-1);
     return { items, nextCursor: result.rows.length > limit && last ? encodeBusinessCursor({ createdAt: last.createdAt, id: last.id }) : null };
   }
-export async function getCompany(pool: Pool, context: AuthContext, companyId: string) { return assertCompany(pool, context, companyId); }
-export async function createCompany(pool: Pool, context: AuthContext, input: CompanyInput, idempotencyKey: string) {
+export async function getCompany(pool: Pick<Pool, "query">, context: AuthContext, companyId: string) { return assertCompany(pool, context, companyId); }
+export async function createCompany(pool: Pick<Pool, "query">, context: AuthContext, input: CompanyInput, idempotencyKey: string) {
     if (context.companyId) throw new WorkspaceAccessError("Company-scoped API keys cannot create companies");
     await assertMember(pool, context);
     const name = input.name?.trim();
@@ -580,7 +580,7 @@ export async function createCompany(pool: Pool, context: AuthContext, input: Com
       ON CONFLICT (company_id, user_id) DO NOTHING`, [randomUUID(), company.id, company.userId]);
     return company;
   }
-export async function convertBusinessToCompany(pool: Pool, context: AuthContext, businessId: string, input: BusinessToCompanyInput, idempotencyKey: string): Promise<{ company: Company; created: boolean }> {
+export async function convertBusinessToCompany(pool: Pick<Pool, "query">, context: AuthContext, businessId: string, input: BusinessToCompanyInput, idempotencyKey: string, addDefaultAgent = true): Promise<{ company: Company; created: boolean }> {
     const business = await getBusiness(pool, context, businessId);
     const existing = (await pool.query<Company>(`SELECT ${companyColumns} FROM companies
       WHERE workspace_id=$1 AND user_id=$2 AND create_request_key=$3`, [context.workspaceId, context.userId, idempotencyKey])).rows[0];
@@ -623,6 +623,7 @@ export async function convertBusinessToCompany(pool: Pool, context: AuthContext,
     };
 
     const company = await createCompany(pool, context, companyInput, idempotencyKey);
+    if (!addDefaultAgent) return { company, created: true };
 
     const mainAgent = await createCompanyAgent(pool, context, company.id, {
       name: "Main Agent",
@@ -637,7 +638,7 @@ export async function convertBusinessToCompany(pool: Pool, context: AuthContext,
 
     return { company: updatedCompany, created: true };
   }
-export async function updateCompany(pool: Pool, context: AuthContext, companyId: string, input: Partial<CompanyInput>, expectedRevision: number) {
+export async function updateCompany(pool: Pick<Pool, "query">, context: AuthContext, companyId: string, input: Partial<CompanyInput>, expectedRevision: number) {
     await assertCompany(pool, context, companyId);
     if (input.businessId) await getBusiness(pool, context, input.businessId);
     if (input.name !== undefined && !input.name.trim()) throw new Error("Company name is required");
@@ -665,7 +666,7 @@ export async function deleteCompany(pool: Pool, context: AuthContext, companyId:
     await pool.query("DELETE FROM data_backends WHERE company_id=$1 AND workspace_id=$2", [companyId, context.workspaceId]).catch(() => undefined);
     return Boolean((await pool.query("DELETE FROM companies WHERE id=$1 AND workspace_id=$2 AND user_id=$3 RETURNING id", [companyId, context.workspaceId, context.userId])).rowCount);
   }
-export async function setCompanyMainAgent(pool: Pool, context: AuthContext, companyId: string, agentId: string | null, expectedRevision: number) {
+export async function setCompanyMainAgent(pool: Pick<Pool, "query">, context: AuthContext, companyId: string, agentId: string | null, expectedRevision: number) {
     await assertCompany(pool, context, companyId);
     if (agentId) await getCompanyAgent(pool, context, companyId, agentId);
     const result = await pool.query<Company>(`UPDATE companies SET main_agent_id=$4,revision=revision+1,updated_at=now()

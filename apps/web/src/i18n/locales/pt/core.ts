@@ -78,6 +78,12 @@ export const core = {
   },
   "common": {
     "save": "Salvar",
+    "pageError": {
+      "title": "Não foi possível mostrar esta página",
+      "description": "Ocorreu um erro ao mostrar esta página. O resto do Npati continua a funcionar.",
+      "retry": "Tentar novamente",
+      "reload": "Recarregar a página"
+    },
     "cancel": "Cancelar",
     "delete": "Excluir",
     "edit": "Editar",
@@ -170,7 +176,7 @@ export const core = {
   },
   "chat": {
     "emptyTitle": "No que vamos trabalhar?",
-    "emptySubtitle": "Pergunte qualquer coisa ao NPATI Agent ou explore ideias.",
+    "emptySubtitle": "Pergunte qualquer coisa ao Npati Agent ou explore ideias.",
     "placeholder": "Pergunte ao Npati…",
     "businessEmptySubtitle": "Usarei o contexto de {{name}} sem inventar os fatos que faltam.",
     "businessPlaceholder": "Pergunte sobre seu negócio, metas, público ou próximo passo…",
@@ -215,8 +221,8 @@ export const core = {
   },
   "settings": {
     "title": "Configurações",
-    "eyebrow": "Espaço de trabalho NPATI",
-    "description": "Gerencie os serviços e as preferências que o NPATI Agent usa localmente.",
+    "eyebrow": "Espaço de trabalho Npati",
+    "description": "Gerencie os serviços e as preferências que o Npati Agent usa localmente.",
     "cards": {
       "aiProviders": {
         "title": "Provedores de IA",
@@ -264,7 +270,7 @@ export const core = {
       },
       "skills": {
         "title": "Habilidades",
-        "desc": "Explore os recursos que o NPATI Agent pode usar."
+        "desc": "Explore os recursos que o Npati Agent pode usar."
       }
     }
   },
@@ -275,9 +281,9 @@ export const core = {
     "signIn": "Entrar",
     "createAccount": "Criar conta",
     "chatEmptyTitle": "No que vamos trabalhar?",
-    "chatEmptySubtitle": "Pergunte qualquer coisa ao NPATI Agent ou explore ideias.",
-    "footerPrefix": "Source-available NPATI Agent · Criado por",
-    "footerLink": "NPATI",
+    "chatEmptySubtitle": "Pergunte qualquer coisa ao Npati Agent ou explore ideias.",
+    "footerPrefix": "Source-available Npati Agent · Criado por",
+    "footerLink": "Npati",
     "actions": {
       buildWebsite: { title: "Criar um site", desc: "Crie sites e páginas de destino com código e Live Preview." },
       buildApplication: { title: "Desenvolver uma aplicação", desc: "Crie aplicações web, CRMs e ferramentas de negócio a partir de uma descrição." },

@@ -45,7 +45,7 @@ export function registerAuthRoutes(
       success: false,
       error: {
         code: "CENTRAL_ACCOUNT_CONNECTION_REQUIRED",
-        message: "Connect your NPATI account through the official authorization flow.",
+        message: "Connect your Npati account through the official authorization flow.",
       },
     });
 
@@ -64,7 +64,7 @@ export function registerAuthRoutes(
     if (!authClient) {
       return reply.code(503).send({
         success: false,
-        error: { code: "NPATI_BACKEND_UNAVAILABLE", message: "NPATI main backend is not configured or unavailable." },
+        error: { code: "NPATI_BACKEND_UNAVAILABLE", message: "Npati main backend is not configured or unavailable." },
       });
     }
 
@@ -168,7 +168,7 @@ export function registerAuthRoutes(
     if (!authClient) {
       return reply.code(503).send({
         success: false,
-        error: { code: "NPATI_BACKEND_UNAVAILABLE", message: "NPATI main backend is not configured or unavailable." },
+        error: { code: "NPATI_BACKEND_UNAVAILABLE", message: "Npati main backend is not configured or unavailable." },
       });
     }
 
@@ -237,7 +237,7 @@ export function registerAuthRoutes(
     if (!authClient) {
       return reply.code(503).send({
         success: false,
-        error: { code: "NPATI_BACKEND_UNAVAILABLE", message: "NPATI main backend is not configured or unavailable." },
+        error: { code: "NPATI_BACKEND_UNAVAILABLE", message: "Npati main backend is not configured or unavailable." },
       });
     }
 

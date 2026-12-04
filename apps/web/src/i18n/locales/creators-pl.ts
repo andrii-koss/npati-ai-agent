@@ -1,0 +1,75 @@
+import type { CreatorsSchema } from "../schema/creators";
+import { cabinetPl, settingsCardPl } from "./creators-cabinet-pl";
+
+export const creatorsPl: CreatorsSchema = {
+  settingsCard: settingsCardPl,
+  cabinet: cabinetPl,
+  common: { kicker: "Creator Program", back: "Wstecz", loading: "Ładowanie", retry: "Spróbuj ponownie", unavailable: "Creator Program nie jest dostępny w tej instalacji.", loadFailed: "Nie udało się wczytać Twojego statusu w Creator Program." },
+  apply: {
+    title: "Zgłoszenie do Creator Program",
+    intro: "Opowiedz nam o swoim kanale. Każde zgłoszenie sprawdza człowiek; nic nie jest przyznawane automatycznie.",
+    signInTitle: "Zaloguj się, aby wysłać zgłoszenie",
+    signInText: "Zgłoszenia są powiązane z Twoim kontem Npati. Po zalogowaniu wrócisz do tego formularza.",
+    signIn: "Zaloguj się przez Npati",
+    formTitle: "Twoje zgłoszenie",
+    required: "Wymagane",
+    fields: {
+      displayName: "Nazwa twórcy lub kanału", displayNameHint: "Nazwa, pod którą zna Cię Twoja publiczność.",
+      email: "E-mail", emailHint: "Z Twojego konta Npati. Na ten adres napiszemy w sprawie zgłoszenia.",
+      platform: "Główna platforma", platformYoutube: "YouTube",
+      channelUrl: "URL kanału", channelUrlHint: "Na przykład https://www.youtube.com/@yourchannel",
+      language: "Język treści", topic: "Tematyka", topicHint: "Na przykład: mała firma, programowanie, produktywność.",
+      about: "Co planujesz nagrać?", aboutHint: "Kilka zdań o planowanych filmach z Npati Agent (od 20 do 1000 znaków).",
+    },
+    youtube: {
+      title: "Połącz kanał YouTube",
+      text: "Połączenie potwierdza, że zarządzasz kanałem. Npati odczytuje tylko publiczne dane kanału i nie przechowuje tokenu Google.",
+      connectAfter: "Połącz mój kanał YouTube przez Google zaraz po wysłaniu",
+      notConfigured: "Połączenie z YouTube nie jest jeszcze dostępne. Twój kanał sprawdzi człowiek.",
+      googleNotice: "Google poprosi o potwierdzenie dostępu tylko do odczytu. Dopóki Google nie zakończy weryfikacji aplikacji Npati, może wyświetlić ostrzeżenie; możesz przerwać w każdej chwili.",
+    },
+    consent: {
+      terms: "Akceptuję warunki Creator Program, w tym ujawnianie w moich treściach otrzymanych korzyści.",
+      termsLink: "Przeczytaj warunki",
+      privacy: "Zapoznano mnie z informacją o prywatności dotyczącą wykorzystania danych zgłoszenia.",
+      privacyLink: "Informacja o prywatności",
+    },
+    submit: "Wyślij zgłoszenie", submitting: "Wysyłanie", openingGoogle: "Otwieramy Google, aby potwierdzić Twój kanał",
+    invalid: {
+      displayName: "Podaj nazwę twórcy lub kanału.", contentLanguage: "Wybierz język swoich treści.", contentTopic: "Podaj tematykę swoich treści.",
+      channelUrl: "Podaj adres swojego kanału lub profilu na wybranej platformie.",
+      about: "Opisz planowane treści w 20 do 1000 znaków.", acceptTerms: "Aby wysłać zgłoszenie, zaakceptuj warunki Creator Program.",
+      acceptPrivacy: "Potwierdź zapoznanie się z informacją o prywatności.",
+    },
+    errors: {
+      generic: "Nie udało się wysłać zgłoszenia. Spróbuj ponownie.", network: "Brak połączenia z Npati. Sprawdź połączenie i spróbuj ponownie.",
+      EMAIL_NOT_VERIFIED: "Najpierw potwierdź adres e-mail na npati.com, a potem wyślij zgłoszenie ponownie.",
+      TERMS_OUTDATED: "Warunki zmieniły się podczas wypełniania formularza. Odśwież stronę, aby je zobaczyć.",
+      APPLICATION_EXISTS: "Masz już zgłoszenie w trakcie rozpatrywania.", ALREADY_APPROVED: "Masz już status zatwierdzonego twórcy.",
+      REAPPLY_COOLDOWN: "Ponowne zgłoszenie będzie możliwe po {{date}}.", CREATOR_ACCESS_REVOKED: "Dostęp twórcy dla tego konta został cofnięty.",
+      CREATOR_PROGRAM_DISABLED: "Creator Program obecnie nie przyjmuje zgłoszeń.", ACCOUNT_NOT_ACTIVE: "To konto nie może wysłać zgłoszenia.",
+      INVALID_CHANNEL: "Sprawdź adres kanału.", RATE_LIMITED: "Zbyt wiele prób. Odczekaj chwilę i spróbuj ponownie.",
+    },
+    existing: {
+      title: "Twoje zgłoszenie", pending: "Twoje zgłoszenie jest rozpatrywane. Napiszemy, gdy obejrzy je człowiek.",
+      approved: "Masz status zatwierdzonego twórcy.", cooldown: "Ponowne zgłoszenie będzie możliwe po {{date}}.",
+      revoked: "Dostęp twórcy dla tego konta został cofnięty.", disabled: "Creator Program obecnie nie przyjmuje zgłoszeń.", open: "Otwórz ustawienia twórcy",
+    },
+  },
+  status: {
+    title: "Creator Program", intro: "Status Twojego zgłoszenia i połączony kanał.", application: "Zgłoszenie", submittedOn: "Wysłano {{date}}",
+    states: { pending: "W trakcie", approved: "Zatwierdzone", rejected: "Niezatwierdzone", withdrawn: "Wycofane" },
+    pendingText: "Twoje zgłoszenie sprawdza człowiek. Do zatwierdzenia w Twoim planie nic się nie zmienia.",
+    rejectedReason: "Powód: {{reason}}", none: "Nie wysłano jeszcze zgłoszenia.", apply: "Zgłoś się do Creator Program",
+    applied: "Zgłoszenie wysłane. Status: w trakcie.", youtubeTitle: "Kanał YouTube", youtubeConnected: "Połączony",
+    youtubeNone: "Nie połączono jeszcze kanału.", youtubeConnect: "Połącz kanał YouTube",
+    youtubeNotConfigured: "Połączenie z YouTube nie jest jeszcze dostępne. Twój kanał sprawdzi człowiek.",
+    youtubeReturned: "Twój kanał YouTube jest połączony.", youtubeFailed: "Kanał YouTube nie został połączony.",
+    youtubeReasons: {
+      access_denied: "Anulowano potwierdzenie w Google.", invalid_state: "Link potwierdzający wygasł. Zacznij od nowa.",
+      channel_taken: "Ten kanał jest połączony z innym kontem.", too_many_channels: "Połączono maksymalną liczbę kanałów.",
+      no_channel: "To konto Google nie ma kanału YouTube.", not_configured: "Połączenie z YouTube nie jest jeszcze dostępne.",
+      not_allowed: "To konto nie może teraz połączyć kanału.", google_error: "Google nie potwierdził dostępu. Spróbuj ponownie.",
+    },
+  },
+};

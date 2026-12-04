@@ -177,8 +177,7 @@ export class CodeService {
    * from the resulting workspace.
    */
   async createProject(ctx: AuthContext, companyId: string, input: CreateCodeProjectInput, idempotencyKey?: string): Promise<Project> {
-    this.assertWrite(ctx);
-    await this.assertWriteEnabled(ctx, companyId, "code.write");
+    await this.assertProjectCreationAllowed(ctx, companyId);
     const name = typeof input?.name === "string" ? input.name.trim() : "";
     if (!name || name.length > 200) throw new CodeError("invalid_name", "Project name must be between 1 and 200 characters", 400);
     const dataClassification = input.dataClassification === undefined ? DEFAULT_DATA_CLASSIFICATION : this.assertClassification(input.dataClassification);
@@ -213,6 +212,11 @@ export class CodeService {
     }
 
     return this.detectAndPersist(ctx, companyId, created.project.id);
+  }
+
+  async assertProjectCreationAllowed(ctx: AuthContext, companyId: string): Promise<void> {
+    this.assertWrite(ctx);
+    await this.assertWriteEnabled(ctx, companyId, "code.write");
   }
 
   /** Whether the project has a file at this path, or one with this name when only a name is given ("index.html"). */
@@ -274,7 +278,7 @@ export class CodeService {
 
   // --- sessions ----------------------------------------------------------------------------
 
-  async createSession(ctx: AuthContext, companyId: string, projectId: string, input: CodeSessionInput = {}): Promise<CodeSession> {
+  async createSession(ctx: AuthContext, companyId: string, projectId: string, input: CodeSessionInput = {}, reservedSessionId?: string): Promise<CodeSession> {
     this.assertWrite(ctx);
     await this.assertWriteEnabled(ctx, companyId, "code.write");
     const project = await this.projects.get(ctx, companyId, projectId);
@@ -285,7 +289,7 @@ export class CodeService {
     // Pin in the original insert: an independent failed update must never expose an unpinned session.
     return this.store.createCodeSession(ctx, companyId, projectId, {
       ...input, toolManifestVersion: currentToolManifest().version,
-    });
+    }, reservedSessionId);
   }
 
   async getSession(ctx: AuthContext, companyId: string, sessionId: string): Promise<CodeSession> {

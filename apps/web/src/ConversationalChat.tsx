@@ -6,7 +6,7 @@ import { readActiveCompanyId, writeActiveCompanyId } from "./active-company";
 import { CompanyScopeSelect } from "./CompanyScopeSelect";
 import type { AgentReply } from "@npati/shared";
 import { FormEvent, KeyboardEvent as ReactKeyboardEvent, useContext, useEffect, useRef, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router";
 import { BusinessChatPage, ChatContextSwitcherContext, FloatingNotice, useWorkspace } from "./BusinessWorkspace";
 import { ChatMessageContent } from "./ChatMessageContent";
 import { UserPromptMessage } from "./UserPromptMessage";
@@ -225,12 +225,12 @@ function BusinessConversation({ initialPrompt = "", initialConversationId, busin
               }}
               key={message.id}
               className={message.role}
-              aria-label={message.role === "user" ? "Your message" : "NPATI Agent message"}
+              aria-label={message.role === "user" ? "Your message" : "Npati Agent message"}
             >
               {message.role === "user" ? <UserPromptMessage content={message.content} onEdit={(prompt) => { setInput(prompt); window.requestAnimationFrame(() => document.querySelector<HTMLTextAreaElement>(".onboarding-live-composer textarea")?.focus()); }} /> : <ChatMessageContent content={message.content} />}
             </article>
           ))}
-          {sending && <article className="assistant thinking thinking-status" aria-label="NPATI Agent is working"><p>{(researching ? researchThinkingSteps : onboardingThinkingSteps)[thinkingStep]}</p><span className="thinking-dots" aria-hidden="true"><i /><i /><i /></span></article>}
+          {sending && <article className="assistant thinking thinking-status" aria-label="Npati Agent is working"><p>{(researching ? researchThinkingSteps : onboardingThinkingSteps)[thinkingStep]}</p><span className="thinking-dots" aria-hidden="true"><i /><i /><i /></span></article>}
           <div ref={streamEndRef} aria-hidden="true" />
           {messages.length > 0 && <div className="chat-scroll-spacer" aria-hidden="true" />}
         </div>
@@ -260,7 +260,7 @@ function BusinessConversation({ initialPrompt = "", initialConversationId, busin
   const onboardingSuggestions = [
     "Help me brainstorm business ideas",
     "How do I research market demand?",
-    "Explain how NPATI Agent works",
+    "Explain how Npati Agent works",
   ];
   return (
     <>
@@ -299,13 +299,13 @@ function BusinessConversation({ initialPrompt = "", initialConversationId, busin
               }}
               key={message.id}
               className={message.role}
-              aria-label={message.role === "user" ? "Your message" : "NPATI Agent message"}
+              aria-label={message.role === "user" ? "Your message" : "Npati Agent message"}
             >
               {message.role === "user" ? <UserPromptMessage content={message.content} onEdit={(prompt) => { setInput(prompt); window.requestAnimationFrame(() => document.querySelector<HTMLTextAreaElement>(".onboarding-live-composer textarea")?.focus()); }} /> : <ChatMessageContent content={message.content} />}
             </article>
           ))}
           {sending && (
-            <article className="assistant thinking thinking-status" aria-label="NPATI Agent is working">
+            <article className="assistant thinking thinking-status" aria-label="Npati Agent is working">
               <p>{(researching ? researchThinkingSteps : onboardingThinkingSteps)[thinkingStep]}</p>
               <span className="thinking-dots" aria-hidden="true"><i /><i /><i /></span>
             </article>
@@ -419,13 +419,13 @@ function ContextChat({ userId, neutralChat, businessSetup, businessRoute, ...pro
   useEffect(() => {
     let active = true;
     // On a chat page the selected Company arrives with the page's single open request; elsewhere one Company is read.
-    const loadSelected = async (companyId?: string) => {
+    const loadSelected = async (companyId?: string, companyName?: string) => {
       const revision = selectionRevision.current;
       const stored = companyId ? `company:${companyId}` : readStoredSelection();
       const id = stored?.startsWith("company:") ? stored.slice(8) : "";
       if (!id) return;
       const opened = !companyId && isChatPage() ? chatOpenData() : null;
-      const company = opened ? (await opened).company
+      const company = companyId && companyName ? { id: companyId, name: companyName } : opened ? (await opened).company
         : await request<{ id: string; name: string }>(`/companies/${encodeURIComponent(id)}`).catch(error => {
           if (error.status === 403 || error.status === 404) return null;
           throw error;
@@ -438,10 +438,10 @@ function ContextChat({ userId, neutralChat, businessSetup, businessRoute, ...pro
       setSelection(value);
     };
     const handleCompanyChanged = (event: Event) => {
-      const detail = (event as CustomEvent<{ action?: string; companyId?: string }>).detail;
+      const detail = (event as CustomEvent<{ action?: string; companyId?: string; companyName?: string }>).detail;
       if ((detail?.action === "create" || detail?.action === "select") && detail.companyId) {
         selectionRevision.current++;
-        void loadSelected(detail.companyId).catch((e) => { if (active) setError(e instanceof Error ? e.message : "Could not refresh companies"); });
+        void loadSelected(detail.companyId, detail.companyName).catch((e) => { if (active) setError(e instanceof Error ? e.message : "Could not refresh companies"); });
         return;
       }
       if (detail?.action === "delete" && detail.companyId) {

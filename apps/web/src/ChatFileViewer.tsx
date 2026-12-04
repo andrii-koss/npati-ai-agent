@@ -8,9 +8,9 @@ import { LivePreviewSplitResizer } from "./LivePreviewSplitResizer";
 import { PreviewSideButton } from "./PreviewSideButton";
 import { HighlightedCode, codeLanguage, codeWindow } from "./code-highlight";
 import { previewUpdateFailure } from "./preview-update-failure";
+import { readOpenChatFile, rememberOpenChatFile, type ChatFileTarget } from "./chat-side-panel-session";
 
-/** `runId`: the agent run whose changes the viewer marks, from the run's first checkpoint to the current text. */
-export type ChatFileTarget = { companyId: string; projectId: string; path: string; runId?: string };
+export type { ChatFileTarget } from "./chat-side-panel-session";
 const LINE_HEIGHT = 20;
 const CODE_PADDING_TOP = 14;
 /** The before/after view lists every line; above this the file is too long to render as one list. */
@@ -213,16 +213,18 @@ function ChatFileDrawer({ target, busy, dirtyRef, onClose }: { target: ChatFileT
 
 export function ChatFileViewerProvider({ busy, children }: { busy: boolean; children: React.ReactNode }) {
   const language = useContext(I18nContextRef)?.language;
-  const [target, setTarget] = useState<ChatFileTarget | null>(null);
+  const [target, setTarget] = useState<ChatFileTarget | null>(() => readOpenChatFile());
   const dirtyRef = useRef(false);
   const languageRef = useRef(language); languageRef.current = language;
   const open = useCallback((next: ChatFileTarget) => {
     if (dirtyRef.current && !window.confirm(languageRef.current === "uk" ? "Відкрити інший файл без збереження?" : "Open another file without saving?")) return;
     dirtyRef.current = false;
+    rememberOpenChatFile(next);
     setTarget(next);
   }, []);
+  const close = () => { dirtyRef.current = false; rememberOpenChatFile(null); setTarget(null); };
   return <ChatFileViewerContext.Provider value={open}>
     {children}
-    {target && <ChatFileDrawer key={`${target.projectId}:${target.path}:${target.runId ?? ""}`} target={target} busy={busy} dirtyRef={dirtyRef} onClose={() => { dirtyRef.current = false; setTarget(null); }} />}
+    {target && <ChatFileDrawer key={`${target.projectId}:${target.path}:${target.runId ?? ""}`} target={target} busy={busy} dirtyRef={dirtyRef} onClose={close} />}
   </ChatFileViewerContext.Provider>;
 }

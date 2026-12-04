@@ -18,7 +18,7 @@ async function turn(route: Record<string, unknown>, payload: Record<string, unkn
         const args = { intent: "CHAT", confidence: 0.99, targets: [], entityRead: null, coreCapability: null, coreMutation: false, assignsWorkToCompanyAgent: false, externalResearch: false, ...route };
         return { content: "", toolCalls: [{ id: "route", type: "function", function: { name: "npati_classify_chat_intent", arguments: JSON.stringify(args) } }] };
       }
-      if (String(request.messages[0]?.content).startsWith("You are NPATI Agent")) mainCalls += 1;
+      if (String(request.messages[0]?.content).startsWith("You are Npati Agent")) mainCalls += 1;
       return { content: "Відповідь основної моделі." };
     },
     async *stream() { yield "Відповідь основної моделі."; },

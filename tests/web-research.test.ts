@@ -67,6 +67,17 @@ describe("OmniRoute web normalization", () => {
     expect(result.results[0]).toMatchObject({ title: "Candle Co", source: "duckduckgo-free", publishedAt: "2026-01-01" });
   });
 
+  // SearXNG's Brave engine returned Brave's relative click-tracking links as "http:///go/v1/...".
+  it("drops results that do not point at a real page", async () => {
+    const urls = ["http:///go/v1/AYgGvYgJAP1Y", "/go/v1/AYgGvYgJAP1Y", "javascript:alert(1)", "ftp://files.example/a", "https://github.com/cheaper-inference/OmniRoute", "http://kyiv.example/history"];
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(JSON.stringify({
+      provider: "searxng-search",
+      results: urls.map((url, index) => ({ title: `Result ${index}`, url })),
+    }), { status: 200 })));
+    const result = await new OmniRouteEngine({ baseUrl: "http://omniroute:20128" }).webSearch({ query: "omniroute" });
+    expect(result.results.map((item) => item.url)).toEqual(["https://github.com/cheaper-inference/OmniRoute", "http://kyiv.example/history"]);
+  });
+
   it("normalizes fetched markdown and metadata", async () => {
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(JSON.stringify({
       provider: "jina-reader", url: "https://example.com/", content: "# Example", links: ["https://example.com/pricing"],
@@ -483,5 +494,34 @@ describe("SearXNG search with DuckDuckGo fallback", () => {
     const e = engine({ undefined: async () => hit });
     await new OmniRouteSearchProvider(e.engine).search({ query: "x" });
     expect(e.calls[0]?.provider).toBeUndefined();
+  });
+
+  // OmniRoute 3.8.54 refuses a private provider_options.baseUrl (ERR_OUTBOUND_HOST_BLOCKED); the instance is
+  // registered on OmniRoute's stored connection before the first SearXNG search.
+  it("registers the SearXNG instance with OmniRoute once per process, before the first search", async () => {
+    const order: string[] = [];
+    const prepare = vi.fn(async (url: string) => { order.push(`prepare ${url}`); });
+    const e = engine({ "searxng-search": async () => { order.push("search"); return hit; } });
+    const provider = new OmniRouteSearchProvider(e.engine, undefined, "http://searxng:8080", prepare);
+    await provider.search({ query: "a" });
+    await provider.search({ query: "b" });
+    expect(prepare).toHaveBeenCalledTimes(1);
+    expect(order).toEqual(["prepare http://searxng:8080", "search", "search"]);
+  });
+
+  it("still searches when the registration fails, and retries it on the next search", async () => {
+    const prepare = vi.fn().mockRejectedValueOnce(new Error("OmniRoute unavailable")).mockResolvedValue("created");
+    const e = engine({ "searxng-search": async () => hit });
+    const provider = new OmniRouteSearchProvider(e.engine, undefined, "http://searxng:8080", prepare);
+    expect(await provider.search({ query: "a" })).toHaveLength(1);
+    expect(await provider.search({ query: "b" })).toHaveLength(1);
+    await provider.search({ query: "c" });
+    expect(prepare).toHaveBeenCalledTimes(2);
+  });
+
+  it("does not register anything when no SearXNG is configured", async () => {
+    const prepare = vi.fn();
+    await new OmniRouteSearchProvider(engine({ undefined: async () => hit }).engine, undefined, undefined, prepare).search({ query: "x" });
+    expect(prepare).not.toHaveBeenCalled();
   });
 });

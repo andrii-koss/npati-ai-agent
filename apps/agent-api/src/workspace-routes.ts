@@ -7,8 +7,11 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { AuthenticationError, type AuthProvider } from "./auth";
 import { isChatCapableModel } from "@npati/omniroute-adapter";
 import type { AIPreferencesStore } from "./ai-preferences";
+import { billingErrorBody, findBillingError } from "./billing/billing-service";
 
 export function errorReply(reply: FastifyReply, error: unknown) {
+  const billing = findBillingError(error);
+  if (billing) return reply.code(billing.status).send({ error: billingErrorBody(billing) });
   if (error instanceof AuthenticationError) return reply.code(error.status).send({ error: { code: error.code, message: error.message } });
   if (error instanceof WorkspaceAccessError) return reply.code(403).send({ error: { code: error.code, message: error.message } });
   if (error instanceof WorkspaceNotFoundError) return reply.code(404).send({ error: { code: error.code, message: error.message } });
@@ -198,7 +201,7 @@ export function registerWorkspaceRoutes(app: FastifyInstance, store: WorkspaceSt
   app.get<{ Querystring: Record<string, string | undefined> }>("/goals/page", async (request, reply) => {
     try {
       const context = await authorize(auth, request, "workspace:read");
-      const { businessId, status, priority, search, cursor, workspace, select } = request.query;
+      const { businessId, companyId, status, priority, search, cursor, workspace, select } = request.query;
       if (status !== undefined && status !== "active" && status !== "paused" && status !== "completed" && status !== "cancelled") {
         throw new Error("Invalid goal status filter");
       }
@@ -206,7 +209,9 @@ export function registerWorkspaceRoutes(app: FastifyInstance, store: WorkspaceSt
       const filters: import("@npati/workspace").GoalPageQuery = {
         businessId, status, priority: priority ? Number(priority) : undefined, search: search?.trim(),
       };
-      const load = (after?: string, limit?: number) => store.listGoalPage(context, {
+      if (companyId) await store.getCompany(context, companyId);
+      const scope = companyId ? { ...context, companyId } : context;
+      const load = (after?: string, limit?: number) => store.listGoalPage(scope, {
         ...filters, limit, after: after ? decodeGoalPageCursor(after) : undefined,
       });
       if (select === "1") return await collectBulkRecords(async after => {
@@ -231,6 +236,13 @@ export function registerWorkspaceRoutes(app: FastifyInstance, store: WorkspaceSt
   app.post<{ Params: { businessId: string }; Body: GoalInput }>("/businesses/:businessId/goals", async (request, reply) => {
     try { return reply.code(201).send(await store.createGoal(await auth.authenticate(request), request.params.businessId, request.body)); } catch (error) { return errorReply(reply, error); }
   });
+  app.post<{ Params: { companyId: string }; Body: GoalInput }>("/companies/:companyId/goals", async (request, reply) => {
+    try {
+      const context = await authorize(auth, request, "business:manage");
+      if (typeof request.body?.title !== "string" || !request.body.title.trim()) throw new Error("Goal title is required");
+      return reply.code(201).send(await store.createCompanyGoal(context, request.params.companyId, request.body));
+    } catch (error) { return errorReply(reply, error); }
+  });
   app.post<{ Params: { businessId: string; goalId: string } }>("/businesses/:businessId/goals/:goalId/link", async (request, reply) => {
     try { return await store.linkGoal(await auth.authenticate(request), request.params.businessId, request.params.goalId); } catch (error) { return errorReply(reply, error); }
   });
@@ -247,6 +259,7 @@ export function registerWorkspaceRoutes(app: FastifyInstance, store: WorkspaceSt
   app.get<{ Querystring: Record<string, string | undefined> }>("/memory/page", {
     schema: { querystring: { type: "object", properties: {
       businessId: { type: "string", minLength: 1 },
+      companyId: { type: "string", minLength: 1 },
       category: { type: "string", enum: Object.keys(MEMORY_CATEGORIES) },
       search: { type: "string" },
       searchTypes: { type: "string", maxLength: 200 },
@@ -257,8 +270,10 @@ export function registerWorkspaceRoutes(app: FastifyInstance, store: WorkspaceSt
   }, async (request, reply) => {
     try {
       const context = await authorize(auth, request, "workspace:read");
-      const { businessId, category, search, searchTypes, cursor, workspace, select } = request.query;
-      const load = (after?: string, limit?: number) => store.listMemoryPage(context, {
+      const { businessId, companyId, category, search, searchTypes, cursor, workspace, select } = request.query;
+      if (companyId) await store.getCompany(context, companyId);
+      const scope = companyId ? { ...context, companyId } : context;
+      const load = (after?: string, limit?: number) => store.listMemoryPage(scope, {
         businessId, category: category as MemoryCategory | undefined, search: search?.trim(),
         searchTypes: searchTypes?.split(","), limit, after: after ? decodeMemoryPageCursor(after) : undefined,
       });
@@ -283,6 +298,16 @@ export function registerWorkspaceRoutes(app: FastifyInstance, store: WorkspaceSt
   });
   app.post<{ Params: { businessId: string }; Body: MemoryInput }>("/businesses/:businessId/memory", async (request, reply) => {
     try { return reply.code(201).send(await store.createMemory(await auth.authenticate(request), request.params.businessId, request.body)); } catch (error) { return errorReply(reply, error); }
+  });
+  app.post<{ Params: { companyId: string }; Body: MemoryInput }>("/companies/:companyId/memory", async (request, reply) => {
+    try {
+      const context = await authorize(auth, request, "business:manage");
+      const { title, content, type } = request.body ?? {};
+      if (typeof title !== "string" || !title.trim() || typeof content !== "string" || !content.trim() || typeof type !== "string" || !type.trim()) {
+        throw new Error("Memory type, title and content are required");
+      }
+      return reply.code(201).send(await store.createCompanyMemory(context, request.params.companyId, request.body));
+    } catch (error) { return errorReply(reply, error); }
   });
   app.post<{ Params: { businessId: string; memoryId: string } }>("/businesses/:businessId/memory/:memoryId/link", async (request, reply) => {
     try { return await store.linkMemory(await auth.authenticate(request), request.params.businessId, request.params.memoryId); } catch (error) { return errorReply(reply, error); }

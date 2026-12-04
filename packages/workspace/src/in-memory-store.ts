@@ -1,8 +1,9 @@
 import { randomUUID } from "node:crypto";
-import { contentRunsPerCompany, type ContentLibraryRead } from "./content-library-read";
+import type { ContentLibraryRead } from "./content-library-read";
 import type { ActivityCatalog } from "./activity-catalog";
-import { countMemoryTypes, MEMORY_CATEGORIES, MEMORY_PAGE_SIZE, memoryPageCursor, type MemoryPageData, type MemoryPageQuery } from "./memory-page";
-import { GOALS_PAGE_SIZE, goalPageCursor, type GoalCounts, type GoalPage, type GoalPageQuery } from "./goals-page";
+import { listGoalPage, listMemoryPage, readActivityCatalog, readContentLibrary, type PageReadSource } from "./in-memory-page-reads";
+import type { MemoryPageData, MemoryPageQuery } from "./memory-page";
+import type { GoalPage, GoalPageQuery } from "./goals-page";
 import { InMemoryConversationResearch } from "./conversation-research-evidence";
 import { codeChildSessionId } from "./code-child-session-id";
 import { MemoryCodeInboxStore } from "./code-session-inbox-memory";
@@ -56,6 +57,8 @@ import type {
   ReplaceCodeSessionTodosInput, SetCodeGoalCriterionStatusInput, UpdateCodeGoalInput,
 } from "./types";
 import { now } from "./in-memory-clock";
+import { insertBusiness } from "./in-memory-collaboration-store";
+import { projectDeletionSettingKey } from "./types/project";
 import { createProject, listProjects, getProject, updateProject, getProjectCodeTrust, getProjectMountedFolder, getProjectMountedFolderForSystem, updateProjectRepository, updateProjectPreview, archiveProject, deleteProject, softDeleteProject, restoreProject, transitionProjectToPurging, recordProjectLifecycleRecord, listExpiredSoftDeletedProjects, createProjectCheckpoint, getProjectCheckpoint, deleteProjectCheckpoint, createProjectDeployment, getProjectDeployment, updateProjectDeployment, createProjectQaReport, getProjectQaReport, getProjectDataPolicy, getProjectForSystem, setProjectCodeTrust, setProjectMountedFolder, setProjectSandbox, listProjectCheckpoints, listProjectDeployments, listProjectQaReports, getLatestProjectQaReport, type InMemoryProjectState } from "./in-memory-project-store";
 import { setCompanyAgentParent, listGoals, createGoal, updateGoal, deleteGoal, listMemory, createMemory, updateMemory, type InMemoryGoalState } from "./in-memory-goal-store";
 import { createCodeSession, getCodeSession, listCodeSessions, createCodeApprovalRule, listCodeApprovalRules, deleteCodeApprovalRule, updateCodeSession, createCodeRunState, getCodeRunRequest, applyCodeRunStateEvent, getCodeRunState, getCodeRunTurn, listCodeRunTurns, listCodeRunStates, listCodeRunStatesForScan, listCodeProjectRefs, listCodeRunTurnsForScan, createCodeUserQuestion, getCodeUserQuestion, getCodeSessionHead, createCodeRunRecoveryNotice, listCodeRunRecoveryNotices, createCodeSessionRewind, getCodeSessionRewind, listCodeSessionRewinds, createCodeSessionFork, getCodeSessionFork, listCodeSessionForks, createCodeGoal, getCodeGoal, listCodeGoals, updateCodeGoal, createCodeSessionPlan, listCodeSessionPlans, listCodeSessionTodos, createCodeContextSummary, listCodeContextSummaries, createCodeActivityEvent, listCodeActivityEvents, findMatchingCodeApprovalRule, type InMemoryCodeState } from "./in-memory-code-store";
@@ -273,53 +276,9 @@ export class InMemoryWorkspaceStore implements WorkspaceStore {
   async health() { return "ok" as const; }
 
     async getUserSetting(context: AuthContext, key: string) { return getUserSetting(this.companyState(), context, key); }
-  async readContentLibrary(context: AuthContext, settingsKey: string): Promise<ContentLibraryRead> {
-    const settings = await this.getUserSetting(context, settingsKey);
-    const companies = [...this.companies.values()]
-      .filter(company => company.workspaceId === context.workspaceId && company.userId === context.userId
-        && (!context.companyId || company.id === context.companyId))
-      .sort((a, b) => a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id));
-    const byCompany = new Map<string, CompanyAgentRun[]>();
-    for (const run of this.companyRuns.values()) {
-      if (run.workspaceId !== context.workspaceId || !run.task.startsWith("[NPATI_CONTENT:")) continue;
-      const runs = byCompany.get(run.companyId);
-      if (runs) runs.push(run);
-      else byCompany.set(run.companyId, [run]);
-    }
-    const runs = companies.flatMap(company => (byCompany.get(company.id) ?? [])
-      .sort((a, b) => b.createdAt.localeCompare(a.createdAt) || b.id.localeCompare(a.id))
-      .slice(0, contentRunsPerCompany)
-      .flatMap(run => run.status === "completed" && run.result ? [{
-        id: run.id, companyId: company.id, companyName: company.name, task: run.task, result: run.result, createdAt: run.createdAt,
-      }] : []));
-    return { runs, overrides: settings?.value ?? null };
-  }
+  async readContentLibrary(context: AuthContext, settingsKey: string): Promise<ContentLibraryRead> { return readContentLibrary(this.pageReadSource(), context, await this.getUserSetting(context, settingsKey)); }
 
-  async readActivityCatalog(context: AuthContext, companyId?: string): Promise<ActivityCatalog> {
-    await this.ensure(context);
-    const companies = [...this.companies.values()]
-      .filter(company => company.workspaceId === context.workspaceId && company.userId === context.userId
-        && (!context.companyId || company.id === context.companyId))
-      .sort((a, b) => a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id))
-      .map(({ id, name }) => ({ id, name }));
-    const scopeIds = new Set(companies.filter(company => !companyId || company.id === companyId).map(company => company.id));
-    const projects = [...this.projects.values()]
-      .filter(project => project.workspaceId === context.workspaceId && project.createdBy === context.userId && scopeIds.has(project.companyId))
-      .map(({ id, companyId }) => ({ id, companyId }));
-    const agentRuns = [...this.companyRuns.values()]
-      .filter(run => run.workspaceId === context.workspaceId && run.userId === context.userId && scopeIds.has(run.companyId))
-      .map(({ id, companyId, projectId, task, requestedMode, executionMode, status, omnirouteComboName, totalDurationMs,
-        totalTokens, totalCost, createdAt, completedAt }) => ({
-        id, companyId, projectId, task, requestedMode, executionMode, status, omnirouteComboName, totalDurationMs,
-        totalTokens, totalCost, createdAt, completedAt,
-      }));
-    const codeRuns = [...this.codeRunStates.values()].filter(run => {
-      const project = this.projects.get(run.projectId);
-      return run.workspaceId === context.workspaceId && scopeIds.has(run.companyId)
-        && project?.workspaceId === context.workspaceId && project.companyId === run.companyId && project.createdBy === context.userId;
-    });
-    return { companies, projects, agentRuns, codeRuns };
-  }
+  async readActivityCatalog(context: AuthContext, companyId?: string): Promise<ActivityCatalog> { await this.ensure(context); return readActivityCatalog(this.pageReadSource(), context, companyId); }
 
     async setUserSetting(context: AuthContext, key: string, value: unknown, expectedRevision: number) { return setUserSetting(this.companyState(), context, key, value, expectedRevision); }
 
@@ -391,7 +350,7 @@ export class InMemoryWorkspaceStore implements WorkspaceStore {
 
     async updateProject(context: AuthContext, companyId: string, projectId: string, input: { name?: string; expectedRevision: number; code?: ProjectCodeSettings }) { return updateProject(this.projectState(), context, companyId, projectId, input); }
 
-    async createCodeSession(context: AuthContext, companyId: string, projectId: string, input: CodeSessionInput): Promise<CodeSession> { return createCodeSession(this.codeState(), context, companyId, projectId, input); }
+    async createCodeSession(context: AuthContext, companyId: string, projectId: string, input: CodeSessionInput, reservedSessionId?: string): Promise<CodeSession> { return createCodeSession(this.codeState(), context, companyId, projectId, input, reservedSessionId); }
 
     async getCodeSession(context: AuthContext, companyId: string, sessionId: string): Promise<CodeSession> { return getCodeSession(this.codeState(), context, companyId, sessionId); }
 
@@ -448,7 +407,10 @@ export class InMemoryWorkspaceStore implements WorkspaceStore {
   async updateProjectRepository(context: AuthContext, companyId: string, projectId: string, input: { provider: string; url: string; branch: string }): Promise<Project> { return updateProjectRepository(this.projectState(), context, companyId, projectId, input); }
   async updateProjectPreview(context: AuthContext, companyId: string, projectId: string, patch: { status?: ProjectStatus; previewUrl?: string | null; previewPort?: number | null; framework?: string | null; runtime?: string | null; lastBuildStatus?: string | null; deploymentUrl?: string | null; deploymentStatus?: string | null; lastDeploymentStatus?: string | null; lastDeployedAt?: string | null }) { return updateProjectPreview(this.projectState(), context, companyId, projectId, patch); }
   async archiveProject(context: AuthContext, companyId: string, projectId: string, expectedRevision: number) { return archiveProject(this.projectState(), context, companyId, projectId, expectedRevision); }
-  async deleteProject(context: AuthContext, companyId: string, projectId: string) { return deleteProject(this.projectState(), context, companyId, projectId); }
+  async deleteProject(context: AuthContext, companyId: string, projectId: string) {
+    return deleteProject(this.projectState(), context, companyId, projectId, deletedAt =>
+      this.setUserSetting(context, projectDeletionSettingKey(projectId), deletedAt, 0));
+  }
   async softDeleteProject(context: AuthContext, companyId: string, projectId: string, reason?: string, purgeAfter?: string) { return softDeleteProject(this.projectState(), context, companyId, projectId, reason, purgeAfter); }
   async restoreProject(context: AuthContext, companyId: string, projectId: string) { return restoreProject(this.projectState(), context, companyId, projectId); }
   async transitionProjectToPurging(context: AuthContext, companyId: string, projectId: string) { return transitionProjectToPurging(this.projectState(), context, companyId, projectId); }
@@ -513,31 +475,7 @@ export class InMemoryWorkspaceStore implements WorkspaceStore {
     async listGoals(context: AuthContext, businessId: string) { return listGoals(this.goalState(), context, businessId); }
 
     async listUserGoals(context: AuthContext) { return listUserGoals(this.companyState(), context); }
-  async listGoalPage(context: AuthContext, query: GoalPageQuery): Promise<GoalPage> {
-    const limit = query.limit ?? GOALS_PAGE_SIZE;
-    const businesses = query.businessId ? [await this.getBusiness(context, query.businessId)] : await this.listBusinesses(context);
-    const ids = new Set(businesses.map(business => business.id));
-    const scope = [...this.goals.values()].filter(goal => goal.workspaceId === context.workspaceId && ids.has(goal.businessId));
-    const counts: GoalCounts | null = query.after ? null : {
-      total: scope.length,
-      active: scope.filter(goal => goal.status === "active").length,
-      paused: scope.filter(goal => goal.status === "paused").length,
-      completed: scope.filter(goal => goal.status === "completed").length,
-      highPriority: scope.filter(goal => goal.priority === 1).length,
-    };
-    const search = query.search?.toLowerCase();
-    const after = query.after;
-    const rows = scope.filter(goal => (!query.status || goal.status === query.status)
-      && (!query.priority || goal.priority === query.priority)
-      && (!search || [goal.title, goal.description, goal.targetUnit].some(value => value?.toLowerCase().includes(search)))
-      && (!after || goal.createdAt < after.createdAt || (goal.createdAt === after.createdAt && goal.id < after.id)))
-      .sort((a, b) => b.createdAt.localeCompare(a.createdAt) || b.id.localeCompare(a.id));
-    const { agentDisplay } = this.goalState();
-    const goals = rows.slice(0, limit).map(goal => goal.assignedAgentId && !query.limit
-      ? { ...goal, assignedAgent: agentDisplay?.(goal.assignedAgentId) ?? null }
-      : goal);
-    return { goals, counts, ...(!after && { matchingTotal: rows.length }), nextCursor: rows.length > limit ? goalPageCursor(goals.at(-1)!) : null };
-  }
+  async listGoalPage(context: AuthContext, query: GoalPageQuery): Promise<GoalPage> { return listGoalPage(this.pageReadSource(), context, query); }
 
     async createGoal(context: AuthContext, businessId: string, input: GoalInput) { return createGoal(this.goalState(), context, businessId, input); }
 
@@ -545,27 +483,33 @@ export class InMemoryWorkspaceStore implements WorkspaceStore {
   async updateGoal(context: AuthContext, businessId: string, goalId: string, input: Partial<GoalInput>) { return updateGoal(this.goalState(), context, businessId, goalId, input); }
   async deleteGoal(context: AuthContext, businessId: string, goalId: string) { return deleteGoal(this.goalState(), context, businessId, goalId); }
   async listMemory(context: AuthContext, businessId: string, query = "", limit = 100) { return listMemory(this.goalState(), context, businessId, query, limit); }
-  async listMemoryPage(context: AuthContext, query: MemoryPageQuery): Promise<MemoryPageData> {
-    const limit = query.limit ?? MEMORY_PAGE_SIZE;
-    const businesses = query.businessId ? [await this.getBusiness(context, query.businessId)] : await this.listBusinesses(context);
-    const ids = new Set(businesses.map(business => business.id));
-    const scope = [...this.memories.values()].filter(item => item.workspaceId === context.workspaceId && ids.has(item.businessId));
-    const { after } = query;
-    const byType = new Map<string, number>();
-    if (!after) for (const item of scope) byType.set(item.type, (byType.get(item.type) ?? 0) + 1);
-    const category: readonly string[] | undefined = query.category && MEMORY_CATEGORIES[query.category];
-    const search = query.search?.toLowerCase();
-    const rows = scope.filter(item => (!category || category.includes(item.type))
-      && (!search || query.searchTypes?.includes(item.type)
-        || [item.title, item.content, item.source].some(value => value?.toLowerCase().includes(search)))
-      && (!after || item.updatedAt < after.updatedAt || (item.updatedAt === after.updatedAt && item.id < after.id)))
-      .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt) || b.id.localeCompare(a.id));
-    const items = rows.slice(0, limit);
-    return { items, counts: after ? null : countMemoryTypes(byType), ...(!after && { matchingTotal: rows.length }),
-      nextCursor: rows.length > limit ? memoryPageCursor(items.at(-1)!) : null };
+  async listMemoryPage(context: AuthContext, query: MemoryPageQuery): Promise<MemoryPageData> { return listMemoryPage(this.pageReadSource(), context, query); }
+  /** The maps and lookups the page reads (in-memory-page-reads.ts) work on. */
+  private pageReadSource(): PageReadSource {
+    return { companies: this.companies, companyRuns: this.companyRuns, projects: this.projects, codeRunStates: this.codeRunStates, goals: this.goals, memories: this.memories,
+      businesses: (context, businessId) => businessId ? this.getBusiness(context, businessId).then(business => [business]) : this.listBusinesses(context), agentDisplay: this.goalState().agentDisplay };
   }
   async listUserMemories(context: AuthContext, query = "", limit = 100) { return listUserMemories(this.companyState(), context, query, limit); }
   async createMemory(context: AuthContext, businessId: string, input: MemoryInput) { return createMemory(this.goalState(), context, businessId, input); }
+  async createCompanyGoal(context: AuthContext, companyId: string, input: GoalInput) {
+    return this.saveCompanyRecord(context, companyId, businessId => createGoal(this.goalState(), context, businessId, input));
+  }
+  async createCompanyMemory(context: AuthContext, companyId: string, input: MemoryInput) {
+    return this.saveCompanyRecord(context, companyId, businessId => createMemory(this.goalState(), context, businessId, input));
+  }
+  private saveCompanyRecord<T>(context: AuthContext, companyId: string, save: (businessId: string) => T): T {
+    const company = this.assertCompany(context, companyId);
+    if (company.businessId) return save(company.businessId);
+    const business = insertBusiness(this.collaborationState(), context, { name: company.name });
+    try {
+      const result = save(business.id);
+      this.companies.set(companyId, { ...company, businessId: business.id, revision: company.revision + 1, updatedAt: now() });
+      return result;
+    } catch (error) {
+      this.businesses.delete(business.id);
+      throw error;
+    }
+  }
   async linkMemory(context: AuthContext, businessId: string, memoryId: string) { return linkMemory(this.collaborationState(), context, businessId, memoryId); }
   async updateMemory(context: AuthContext, businessId: string, memoryId: string, input: Partial<MemoryInput>) { return updateMemory(this.goalState(), context, businessId, memoryId, input); }
   async deleteMemory(context: AuthContext, businessId: string, memoryId: string) { return deleteMemory(this.collaborationState(), context, businessId, memoryId); }

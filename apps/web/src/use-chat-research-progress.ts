@@ -3,6 +3,7 @@ import { isChatProgressEvent } from "./chat-stream";
 import type { ChatProgressEvent } from "./ResearchProgress";
 
 const PAGE_PROGRESS_PRESENTATION_MS = 1200;
+const SPREADSHEET_STEP_PRESENTATION_MS = 300;
 
 export function useChatResearchProgress(flushDeltasRef: React.MutableRefObject<(() => void) | null>) {
   const [progressEvents, setProgressEvents] = useState<ChatProgressEvent[]>([]);
@@ -52,8 +53,10 @@ export function useChatResearchProgress(flushDeltasRef: React.MutableRefObject<(
       }
       progressQueueRef.current.shift();
       setVisibleProgressCount((count) => count + 1);
-      // Only research steps are paced for reading; the answer's own generation events never hold its text.
-      nextProgressRevealRef.current = Date.now() + (next.type === "search_results_received" || next.type.startsWith("final_generation") ? 0 : 800);
+      // Briefly hold active workbook steps when several real events arrive in the same frame.
+      const hold = next.type === "spreadsheet_progress" ? (next.status === "active" ? SPREADSHEET_STEP_PRESENTATION_MS : 0)
+        : (next.type === "search_results_received" || next.type.startsWith("final_generation") ? 0 : 800);
+      nextProgressRevealRef.current = Date.now() + hold;
       progressTimerRef.current = null;
       if (progressQueueRef.current.length > 0) {
         drainProgressQueue();
@@ -79,10 +82,9 @@ export function useChatResearchProgress(flushDeltasRef: React.MutableRefObject<(
       pendingSearchResultsRef.current = event;
       return;
     }
-    if (event.type === "page_fetch_started" && pendingSearchResultsRef.current) return;
     if (
       pendingSearchResultsRef.current
-      && (event.type === "page_fetch_completed" || event.type === "page_fetch_failed" || event.type === "research_completed")
+      && (event.type === "search_started" || event.type.startsWith("page_fetch_") || event.type === "research_completed")
     ) {
       queueProgressEvent(pendingSearchResultsRef.current);
       pendingSearchResultsRef.current = null;

@@ -1,5 +1,5 @@
 import { PageGuideLink } from "../PageGuideLink";
-import { Link } from "react-router-dom";
+import { Link } from "react-router";
 import { useTranslation } from "../i18n";
 import type { Company } from "./types";
 import { translatedStatus } from "./types";

@@ -103,7 +103,7 @@ export class XSearchEngine {
         id: "post_001",
         authorHandle: "@openclaw_dev",
         authorName: "OpenClaw Community",
-        text: `Excited to see NPATI Agent integrating deep AI orchestration with ${query}!`,
+        text: `Excited to see Npati Agent integrating deep AI orchestration with ${query}!`,
         likes: 142,
         retweets: 38,
         createdAt: new Date().toISOString(),

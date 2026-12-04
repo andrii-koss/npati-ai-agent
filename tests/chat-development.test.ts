@@ -1,7 +1,7 @@
 import Fastify from "fastify";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { InMemoryWorkspaceStore, WorkspaceNotFoundError, type AuthContext } from "@npati/workspace";
-import { planChatDevelopment, requestsDevelopmentRestore } from "@npati/shared";
+import { DEVELOPMENT_PROCESS_SETTINGS_KEY, planChatDevelopment, requestsDevelopmentRestore, type CompanyChatLanguage, type DevelopmentProcess } from "@npati/shared";
 import { FeatureFlagService } from "../apps/agent-api/src/feature-flags";
 import { ProjectService } from "../apps/agent-api/src/project-service";
 import { CodeService } from "../apps/agent-api/src/code-service";
@@ -10,17 +10,24 @@ import { CodeRunCancellationRegistry } from "../apps/agent-api/src/code-run-canc
 import { CodeBackgroundRunRegistry } from "../apps/agent-api/src/code-background-run-registry";
 import { CodeRunQueue } from "../apps/agent-api/src/code-run-queue";
 import { CodeRunRateLimiter } from "../apps/agent-api/src/code-run-rate-limit";
-import { createCodeRunAdmission } from "../apps/agent-api/src/code-run-admission";
+import { createCodeRunAdmission, type CodeRunPlanLimit } from "../apps/agent-api/src/code-run-admission";
 import { finishCodeChatWebsite } from "../apps/agent-api/src/code-chat-website";
 import { ChatDevelopmentService } from "../apps/agent-api/src/chat-development-service";
 import { registerChatDevelopmentRoutes } from "../apps/agent-api/src/chat-development-routes";
 import { ProjectTerminalEventsRepository } from "../apps/agent-api/src/project-terminal-events";
-import { getLatestChatProjectCard } from "../apps/agent-api/src/project-chat-cards";
+import { getChatMessagesWithProjectCards, getLatestChatProjectCard } from "../apps/agent-api/src/project-chat-cards";
+import { BillingPolicyError } from "../apps/agent-api/src/billing/billing-service";
+import { billingPolicyCopy } from "../apps/agent-api/src/chat-billing-policy-i18n";
+import { registerChatStreamRoutes } from "../apps/agent-api/src/chat-stream-routes";
+import { registerProjectRoutes } from "../apps/agent-api/src/project-routes";
+import { resolveCodeRunQueueLimits } from "../apps/agent-api/src/code-run-queue";
+import { ActiveContextResolver } from "../apps/agent-api/src/active-context-resolver";
+import { chatProjectCreationReply, runChatProjectCreation } from "../apps/agent-api/src/chat-project-creation";
 const owner: AuthContext = { userId: "owner", workspaceId: "ws-owner", permissions: ["workspace:write", "business:manage"] };
 const bulk = "Масово створи мені сайт для компанії, блог, мобільний додаток і CRM";
 const shutdown: Array<() => Promise<unknown>> = [];
 afterEach(async () => { await Promise.all(shutdown.splice(0).map(close => close())); });
-async function fixture(maxConcurrentPerUser = 4) {
+async function fixture(maxConcurrentPerUser = 4, plan?: CodeRunPlanLimit) {
   const store = new InMemoryWorkspaceStore(); const company = await store.createCompany(owner, { name: "Company" }, "company");
   const projects = new ProjectService(store); const flags = new FeatureFlagService(store, { record: async () => ({}) } as never, { enabledByDefault: true });
   const code = new CodeService(store, projects, { readFile: async () => ({ content: JSON.stringify({ scripts: { build: "next build" } }) }) } as never, undefined, undefined, undefined, flags);
@@ -48,7 +55,7 @@ async function fixture(maxConcurrentPerUser = 4) {
     getSession: (projectId: string) => previews.has(projectId) ? { status: "running" } : undefined,
   };
   const ports = { terminalEvents: new ProjectTerminalEventsRepository(projects), store, projects, flags, code, executor, cancellation, background, preview: preview as never,
-    admission: createCodeRunAdmission(queue, new CodeRunRateLimiter()),
+    admission: createCodeRunAdmission(queue, new CodeRunRateLimiter(), () => plan),
     preparer: { prepareCodingWebsite: (ctx: AuthContext, p: Awaited<ReturnType<ProjectService["get"]>>, _message: string, framework: string) => prepare(ctx, p, framework), prepareCodingMobile: (ctx: AuthContext, p: Awaited<ReturnType<ProjectService["get"]>>) => prepare(ctx, p, "Expo") }, log: { warn: vi.fn() } };
   const service = new ChatDevelopmentService(ports); shutdown.push(() => service.close());
   const start = (message = bulk, requestId = "request-1", conversationId?: string) => service.start(owner, { companyId: company.id, message, requestId, conversationId });
@@ -56,8 +63,219 @@ async function fixture(maxConcurrentPerUser = 4) {
     const run = controls.get(projectId)!;
     run.finish({ runId: run.input.runId, status: "completed", summary: { verification: { status: verified ? "passed" : "failed", requestedTools: ["build"] } } });
   };
-  return { store, company, projects, flags, code, controls, starts, service, start, finish, ports, preview };
+  return { store, company, projects, flags, code, controls, starts, service, start, finish, ports, preview, queue };
 }
+
+const monthlyRunLimit = "You have used all 30 Npati Code runs of your plan this month. Upgrade your plan or wait until 2026-12-01.";
+const creationRequests = {
+  en: "Create a simple personal blog for me with separate pages for the articles.",
+  uk: "Створіть мені простий блог для мене, ще один.",
+  ru: "Создайте для меня простой личный блог со страницами для отдельных статей.",
+  de: "Erstelle mir bitte einen einfachen persönlichen Blog mit einer Seite für jeden Artikel.",
+  fr: "Créez un blog personnel simple pour moi, avec une page distincte pour chaque article.",
+  es: "Crea un blog personal sencillo para mí con una página distinta para cada artículo.",
+  it: "Crea un blog personale semplice per me, con una pagina distinta per ogni articolo.",
+  pl: "Stwórz dla mnie prosty blog osobisty z osobną stroną dla każdego artykułu.",
+  pt: "Crie um blogue pessoal simples para mim com uma página diferente para cada artigo.",
+  nl: "Maak voor mij een eenvoudige persoonlijke blog met een aparte pagina voor elk artikel.",
+  tr: "Benim için her makaleye ayrı bir sayfa içeren basit bir kişisel blog oluştur.",
+  zh: "请为我创建一个简单的个人博客，每篇文章都应有独立页面。",
+  ja: "記事ごとに個別のページがある、シンプルな個人ブログを作ってください。",
+  ko: "각 글에 별도 페이지가 있는 간단한 개인 블로그를 만들어 주세요.",
+  ar: "أنشئ لي مدونة شخصية بسيطة تحتوي على صفحة مستقلة لكل مقال.",
+  hi: "मेरे लिए एक सरल निजी ब्लॉग बनाएँ, जिसमें हर लेख का अलग पेज हो।",
+} satisfies Record<CompanyChatLanguage, string>;
+
+it.each(Object.keys(creationRequests) as CompanyChatLanguage[])("saves one monthly run-limit notice in the creation request's language (%s)", async language => {
+  const f = await fixture();
+  const create = vi.spyOn(f.projects, "create");
+  vi.spyOn(f.ports.admission, "admit").mockRejectedValueOnce(new BillingPolicyError(monthlyRunLimit, 429, "CODE_RUN_PLAN_LIMIT"));
+  const started = await f.service.start(owner, { companyId: f.company.id, message: creationRequests[language], requestId: "quota", serverTargets: [{ name: "Blog", kind: "blog", framework: "Astro" }] });
+  await f.service.waitForCompletion(owner, [started.processes[0]!.id]);
+  expect(f.starts).toHaveLength(0);
+  expect(create).not.toHaveBeenCalled();
+  expect((await f.projects.catalog(owner, {})).projects).toEqual([]);
+  const { messages } = await f.store.getNeutralConversation(owner, started.conversationId!);
+  const replies = messages.filter(message => message.role === "assistant");
+  expect(replies).toHaveLength(1);
+  const notice = replies[0]?.content ?? "";
+  expect(notice).toContain(`**${billingPolicyCopy[language].CODE_RUN_PLAN_LIMIT[0]}**`);
+  expect(notice).toContain(new Intl.NumberFormat(language).format(30));
+  expect(notice).toContain(new Intl.DateTimeFormat(language, { dateStyle: "long", timeZone: "UTC" }).format(new Date("2026-12-01T00:00:00Z")));
+  expect(notice).toContain("](/settings/billing)");
+  expect(notice).not.toContain(monthlyRunLimit);
+  const [process] = await f.service.list(owner);
+  expect(process).toMatchObject({ status: "failed", responseLanguage: language, resultMessageId: replies[0]?.id });
+  expect(process?.detail).toBeUndefined();
+  expect(process?.projectId).toBeUndefined();
+  expect(process?.sessionId).toBeUndefined();
+  expect(process?.progress?.at(-1)).toMatchObject({ errorCode: "CODE_RUN_PLAN_LIMIT" });
+});
+
+it("creates only the admitted project when two chats compete for the last monthly run", async () => {
+  const claimedSessions: string[] = [];
+  const plan: CodeRunPlanLimit = {
+    assert: vi.fn(async () => {}),
+    claim: async ticket => {
+      if (claimedSessions.length) throw new BillingPolicyError(monthlyRunLimit, 429, "CODE_RUN_PLAN_LIMIT");
+      claimedSessions.push(ticket.sessionId);
+    },
+  };
+  const f = await fixture(4, plan);
+  const existing = await f.projects.create(owner, f.company.id, { name: "Existing site", type: "code_project" }, "existing");
+  const create = vi.spyOn(f.projects, "create");
+  const chats = await Promise.all([
+    f.service.start(owner, { companyId: f.company.id, message: creationRequests.uk, requestId: "first-chat", serverTargets: [{ name: "Blog", kind: "blog", framework: "Astro" }] }),
+    f.service.start(owner, { companyId: f.company.id, message: creationRequests.uk, requestId: "second-chat", serverTargets: [{ name: "New Site", kind: "website", framework: "HTML/CSS" }] }),
+  ]);
+  await vi.waitFor(() => expect(f.starts).toHaveLength(1));
+  f.finish(f.starts[0]!);
+  await f.service.waitForCompletion(owner, chats.flatMap(chat => chat.processes.map(process => process.id)));
+  const chatStates = (await Promise.all(chats.map(chat => f.service.listForChat(owner, chat.conversationId)))).flat();
+  const [complete] = chatStates.filter(process => process.status === "completed");
+  const [denied] = chatStates.filter(process => process.status === "failed");
+  expect(complete).toMatchObject({ sessionId: claimedSessions[0], projectId: f.starts[0] });
+  expect(denied).toMatchObject({ status: "failed", resultMessageId: expect.any(String) });
+  expect(denied?.projectId).toBeUndefined();
+  expect(create).toHaveBeenCalledTimes(1);
+  expect((await f.projects.catalog(owner, {})).projects.map(project => project.id).sort()).toEqual([existing.project.id, f.starts[0]].sort());
+  expect(f.queue.canAdmit({ userId: owner.userId, companyId: f.company.id })).toBe(true);
+});
+
+it("keeps a refused creation batch out of the catalog and returns the saved limit notice", async () => {
+  const f = await fixture();
+  vi.spyOn(f.ports.admission, "admit").mockRejectedValue(new BillingPolicyError(monthlyRunLimit, 429, "CODE_RUN_PLAN_LIMIT"));
+  const run = await runChatProjectCreation({ service: f.service, ctx: owner, companyId: f.company.id, message: bulk, requestId: "batch-limit",
+    signal: new AbortController().signal, progress: async () => {} });
+  const reply = await chatProjectCreationReply(f.store, owner, run, f.company.id);
+  expect(reply.message).toContain(billingPolicyCopy.uk.CODE_RUN_PLAN_LIMIT[0]);
+  expect(reply).toMatchObject({ activeContext: { contextType: "company", projectId: null } });
+  expect(run.processes).toHaveLength(4);
+  expect((await f.projects.catalog(owner, {})).projects).toEqual([]);
+});
+
+it.each([false, true])("creates a single-site chat stream project only with admission (allowed: %s)", async allowed => {
+  const claim = vi.fn<CodeRunPlanLimit["claim"]>(async () => {});
+  const f = await fixture(4, { claim, assert: async () => {
+    if (!allowed) throw new BillingPolicyError(monthlyRunLimit, 429, "CODE_RUN_PLAN_LIMIT");
+  } });
+  const app = Fastify();
+  shutdown.push(() => app.close());
+  const authProvider = { authenticate: async () => ({ ...owner, permissions: [...owner.permissions, "workspace:read"] }) };
+  const orchestrator = { prepareCodingWebsite: vi.fn(f.ports.preparer.prepareCodingWebsite) };
+  const create = vi.spyOn(f.projects, "create");
+  const execute = vi.fn(async () => ({ terminalStatus: "completed", result: { status: "completed", message: "**Сайт готовий.**" } }));
+  registerChatStreamRoutes(app, {
+    authProvider, codeRunAdmission: f.ports.admission, codeRunQueueLimits: resolveCodeRunQueueLimits(), codeService: f.code,
+    workspaceStore: f.store, activeContextResolver: new ActiveContextResolver(f.store), activeChatStreams: new Map(), featureFlagService: f.flags,
+    projectOrchestrator: orchestrator, projectService: f.projects, projectPreviewService: f.preview,
+    codeBackgroundRuns: f.ports.background, codeRunCancellation: f.ports.cancellation,
+    codeSessionInbox: { isEnabled: async () => false, settled: async () => {} }, codeSessionRunExecutor: { execute },
+    marketplace: { marketplace: async () => ({ overview: { connectedProviders: 1 } }) },
+  } as never);
+  registerProjectRoutes(app, f.projects, authProvider as never);
+  const conversation = await f.store.createNeutralConversation(owner, "Website");
+  const response = await app.inject({ method: "POST", url: "/chat/stream", payload: { message: "Створи сайт для блогу на Astro", companyId: f.company.id, conversationId: conversation.id } });
+  expect(response.statusCode).toBe(200);
+  const notice = allowed ? "**Сайт готовий.**" : billingPolicyCopy.uk.CODE_RUN_PLAN_LIMIT[0];
+  expect(response.body).toContain(notice);
+  const { messages } = await f.store.getNeutralConversation(owner, conversation.id);
+  expect(messages.filter(message => message.role === "assistant")).toEqual([expect.objectContaining({ content: expect.stringContaining(notice) })]);
+  const expectedRuns = allowed ? 1 : 0;
+  expect(create).toHaveBeenCalledTimes(expectedRuns);
+  expect(orchestrator.prepareCodingWebsite).toHaveBeenCalledTimes(expectedRuns);
+  expect(claim).toHaveBeenCalledTimes(expectedRuns);
+  expect(execute).toHaveBeenCalledTimes(expectedRuns);
+  if (allowed) expect(await f.code.getSession(owner, f.company.id, claim.mock.calls[0]![0].sessionId)).toBeDefined();
+  const catalog = await app.inject({ method: "GET", url: "/projects/catalog" });
+  expect(catalog.statusCode).toBe(200);
+  expect(catalog.json().projects).toHaveLength(expectedRuns);
+});
+
+it("localizes an old English run-limit reply in the chat's history", async () => {
+  const f = await fixture();
+  const { id } = await f.store.createNeutralConversation(owner, "Blog");
+  await f.store.appendNeutralMessage(owner, id, "user", creationRequests.uk);
+  const reply = await f.store.appendNeutralMessage(owner, id, "assistant", monthlyRunLimit);
+  await f.store.setUserSetting(owner, DEVELOPMENT_PROCESS_SETTINGS_KEY, [{ conversationId: id, status: "failed", resultMessageId: reply.id, responseLanguage: "uk" }], 0);
+  const { messages } = await f.store.getNeutralConversation(owner, id);
+  const history = await getChatMessagesWithProjectCards(f.store, owner, id, messages);
+  expect(history[1]?.content).toContain("Місячний ліміт запусків Npati Code вичерпано.");
+  expect(history[1]?.content).toContain("1 грудня 2026");
+  expect(history[1]?.content).not.toContain(monthlyRunLimit);
+});
+
+it.each(["old", "direct", "purged"] as const)("shows the original project deletion date in chat when available (%s)", async deletion => {
+  const f = await fixture();
+  const { project } = await f.projects.create(owner, f.company.id, { name: "Simple Blog", type: "code_project" }, "blog");
+  const { id } = await f.store.createNeutralConversation(owner, project.name);
+  const createdAt = "2026-11-15T09:29:20.000Z";
+  await f.store.setUserSetting(owner, DEVELOPMENT_PROCESS_SETTINGS_KEY, [{ id: "blog", companyId: f.company.id,
+    projectId: deletion === "old" ? "previously-deleted" : project.id, parentConversationId: id, conversationId: id,
+    name: project.name, framework: "Astro", status: "completed", hidden: false, createdAt, updatedAt: createdAt }], 0);
+  const softDeletedAt = deletion === "purged" ? (await f.store.softDeleteProject(owner, f.company.id, project.id)).deletedAt : undefined;
+  const start = Date.now();
+  if (deletion !== "old") await f.projects.delete(owner, f.company.id, project.id);
+
+  const [process] = await f.service.listForChat(owner, id);
+  expect(process).toMatchObject({ projectDeleted: true });
+  if (deletion === "direct") {
+    const actual = Date.parse(process?.projectDeletedAt ?? "");
+    expect(actual).toBeGreaterThanOrEqual(start);
+    expect(actual).toBeLessThanOrEqual(Date.now());
+  } else expect(process?.projectDeletedAt).toBe(softDeletedAt);
+});
+
+it("publishes a completed Astro project only when its reply and ready card are saved", async () => {
+  const f = await fixture();
+  const started = await f.start("Create a blog with Astro");
+  const conversationId = started.conversationId!;
+  const processId = started.processes[0]!.id;
+  await vi.waitFor(() => expect(f.starts).toHaveLength(1));
+  const append = f.store.appendNeutralMessage.bind(f.store);
+  let releaseReply!: () => void;
+  const savingReply = new Promise<void>(resolve => { releaseReply = resolve; });
+  const appendMessage = vi.spyOn(f.store, "appendNeutralMessage").mockImplementation(async (...args) => {
+    if (args[2] === "assistant") await savingReply;
+    return append(...args);
+  });
+  const writes = vi.spyOn(f.store, "setUserSetting");
+  f.finish(f.starts[0]!);
+  try {
+    await vi.waitFor(() => expect(appendMessage).toHaveBeenCalledWith(owner, conversationId, "assistant", expect.any(String)));
+    expect((await f.service.listForChat(owner, conversationId))[0]?.status).toBe("running");
+  } finally { releaseReply(); }
+  await f.service.waitForCompletion(owner, [processId]);
+
+  const { messages } = await f.store.getNeutralConversation(owner, conversationId);
+  const reply = messages.find(message => message.role === "assistant");
+  expect(reply).toBeDefined();
+  const firstCompleted = writes.mock.calls.flatMap(([, key, value]) => key === DEVELOPMENT_PROCESS_SETTINGS_KEY ? value as DevelopmentProcess[] : [])
+    .find(process => process.id === processId && process.status === "completed");
+  expect(firstCompleted).toMatchObject({ resultMessageId: reply!.id, previewUrl: expect.stringContaining(f.starts[0]!),
+    progress: expect.arrayContaining([expect.objectContaining({ stage: "completed", tool: "code.verification" })]) });
+  expect(await getLatestChatProjectCard(f.store, owner, conversationId)).toMatchObject({ status: "completed", framework: "Astro", lastBuildStatus: "ready" });
+});
+
+it("carries an attached photo into the newly created site before the runner starts", async () => {
+  const f = await fixture();
+  const createFile = vi.fn(async () => ({}) as never);
+  const persist = vi.fn(async () => [{ id: "image-id", kind: "image" as const, name: "hero.png" }]);
+  const linkMessage = vi.fn(async () => undefined);
+  const service = new ChatDevelopmentService({ ...f.ports, mediaWorkspace: { createFile, readFile: async () => ({}) as never }, chatFiles: { persist, linkMessage } });
+  shutdown.push(() => service.close());
+  const photo = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAAAElFTkSuQmCC";
+  const started = await service.start(owner, { companyId: f.company.id, requestId: "create-with-photo", message: "Створи блог на Astro та додай це фото на фон.",
+    serverTargets: [{ name: "Blog", kind: "blog", framework: "Astro" }], attachments: [{ kind: "image", name: "hero.png", mimeType: "image/png", dataBase64: photo }] });
+  await vi.waitFor(() => expect(f.controls.size).toBe(1));
+  const [projectId, run] = [...f.controls][0]!;
+  expect(createFile).toHaveBeenCalledWith(owner, f.company.id, projectId, expect.stringMatching(/^public\/assets\/chat\/[^/]+\.png$/u), Buffer.from(photo, "base64"));
+  expect(run.input.extraSystemPromptLines?.join("\n")).toContain("hero.png");
+  expect(linkMessage).toHaveBeenCalledOnce();
+  expect((await f.store.getNeutralConversation(owner, started.conversationId!)).messages[0]?.content).toContain("[[npati-attachment:image:image-id:hero.png]]");
+  f.finish(projectId);
+  await service.waitForCompletion(owner, [started.processes[0]!.id]);
+});
 describe("durable coding activity", () => {
   // V6 step 17: an edit asked in a chat where the site was not created recorded no steps, so the chat showed only the answer.
   it("gives a chat that edits a project made elsewhere its own process and records that run's steps there", async () => {
@@ -244,13 +462,19 @@ describe("chat development lifecycle with the real store, queue and executor", (
       expect(createChat).not.toHaveBeenCalled();
 
       await f.store.deleteNeutralConversation(owner, original.id);
+      const terminal = vi.spyOn(f.ports.terminalEvents, "list");
       const replacement = await open();
       expect(replacement).not.toBe(`/c/${original.id}`);
       const count = createChat.mock.calls.length;
-      expect(count).toBeGreaterThan(0);
+      expect(count).toBe(1);
       expect(await open()).toBe(replacement);
       expect(createChat).toHaveBeenCalledTimes(count);
       expect(listChats).not.toHaveBeenCalled();
+      const replacementId = replacement.slice(3);
+      const opened = (await app.inject({ method: "GET", url: "/chat/open?conversationId=" + replacementId })).json();
+      expect(opened.conversation.messages).toEqual([expect.objectContaining({ content: project.name, projectCard: expect.objectContaining({ projectId: project.id, sessionId: "older-project-session" }) })]);
+      expect(opened.processes).toEqual([expect.objectContaining({ conversationId: replacementId, progress: [] })]);
+      expect(terminal).not.toHaveBeenCalled();
     } finally { await app.close(); }
   });
 
@@ -293,9 +517,10 @@ describe("chat development lifecycle with the real store, queue and executor", (
     const recovered = await f.service.openProject(owner, f.company.id, first.projectId!);
     expect(recovered.url).toContain("project=" + first.projectId);
     const next = await f.service.list(owner);
-    const restored = next.find(p => p.id === first.id)!;
+    const restored = next.find(p => p.conversationId && recovered.url.startsWith("/c/" + p.conversationId + "?"))!;
     expect(restored.conversationId).not.toBe(first.conversationId);
-    expect(new Set(next.map(p => p.parentConversationId)).size).toBe(1);
+    expect(restored).toMatchObject({ parentConversationId: restored.conversationId, progress: [], sessionId: first.sessionId });
+    expect(next.find(p => p.id === first.id)?.conversationId).toBe(first.conversationId);
     expect((await getLatestChatProjectCard(f.store, owner, restored.conversationId!))?.projectId).toBe(first.projectId);
     expect((await f.service.restore(owner)).filter(p => !p.hidden)).toHaveLength(4);
     expect(await f.projects.list(owner, f.company.id)).toHaveLength(4);
@@ -310,11 +535,12 @@ describe("chat development lifecycle with the real store, queue and executor", (
   it("honours lower operator concurrency and cancels a queued project without starting it", async () => {
     const f = await fixture(1); await f.start();
     await vi.waitFor(() => expect(f.controls.size).toBe(1));
-    await vi.waitFor(async () => expect((await f.service.list(owner)).filter(p => p.sessionId)).toHaveLength(4));
+    await vi.waitFor(async () => expect((await f.service.list(owner)).filter(p => p.status === "queued")).toHaveLength(3));
     const queued = (await f.service.list(owner)).find(p => p.status === "queued")!;
+    expect(queued.projectId).toBeUndefined();
     await f.service.stop(owner, queued.id);
     await vi.waitFor(async () => expect((await f.service.list(owner)).find(p => p.id === queued.id)?.status).toBe("cancelled"));
-    expect(f.starts).not.toContain(queued.projectId);
+    expect(f.starts).toHaveLength(1);
   });
   it("checks permissions and company ownership before project creation", async () => {
     const f = await fixture(); const input = { companyId: f.company.id, message: bulk, requestId: "request" };
@@ -417,7 +643,7 @@ describe("chat development lifecycle with the real store, queue and executor", (
     await vi.waitFor(async () => expect((await getLatestChatProjectCard(f.store, owner, process.conversationId!))?.status).toBe("failed"));
     const finishedChat = await f.store.getNeutralConversation(owner, process.conversationId!);
     expect(finishedChat.messages.map(item=>item.role)).toContain("user");
-    expect(finishedChat.messages.at(-1)?.content).toBe("A2A_TOKEN_QUOTA_EXCEEDED");
+    expect(finishedChat.messages.at(-1)?.content).toBe("**The execution budget has been reached.**\n\nYour changes are saved, but the task is unfinished.");
     expect((await f.store.getNeutralConversation(owner, result.conversationId!)).messages.length).toBeGreaterThanOrEqual(1);
   });
   it("reports a template build failure without spending model tokens", async () => {
@@ -546,6 +772,22 @@ it("refreshes completed chat preview URLs from the current project after a previ
   expect((await f.service.list(owner))[0]).toMatchObject({status:"completed",previewUrl:"https://preview.test/restarted"});
   await f.projects.updatePreview(owner, f.company.id, process.projectId!, { previewUrl: null });
   expect((await f.service.list(owner))[0]?.previewUrl).toBeUndefined();
+});
+
+it("settles a completed database-only run on a site without a live preview", async () => {
+  const f = await fixture();
+  const { project } = await f.projects.create(owner, f.company.id, { name: "Database site", type: "website" }, "database-site");
+  await f.projects.updatePreview(owner, f.company.id, project.id, { framework: "HTML/CSS", previewUrl: null, lastBuildStatus: null });
+  const chat = (await f.store.createNeutralConversation(owner, "Database chat")).id;
+  const target = { companyId: f.company.id, projectId: project.id, conversationId: chat, sessionId: "database-session" };
+  const processId = await f.service.ensureChatProcess(owner, target);
+  const runId = "code-run-database-only";
+  await f.store.createCodeRunState({ ...target, runId, workspaceId: owner.workspaceId, owner: "worker", leaseMs: 60_000, now: new Date() });
+  await f.store.applyCodeRunStateEvent({ companyId: f.company.id, runId, seq: 2, status: "completed", finishedAt: new Date(),
+    details: { estimate: { diffStats: { files: 0, linesAdded: 0, linesRemoved: 0 } } } });
+  await f.service.recordActivity(owner, f.company.id, target.sessionId, chat, { id: "database-created", runId, stage: "tool",
+    tool: "code.data.backend.create", title: "Create database", status: "completed", at: new Date().toISOString() });
+  expect((await f.service.listForChat(owner, chat)).find(item => item.id === processId)).toMatchObject({ runId, status: "completed" });
 });
 
 it("recovers completed CSS Preview without requiring a production build and waits while publishing",async()=>{

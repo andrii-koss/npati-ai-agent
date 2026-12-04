@@ -1,3 +1,5 @@
+import { findBillingError } from "./billing/billing-service";
+
 /**
  * Retries a model request while a provider failure looks transient (timeout, dropped connection, 408/429/5xx, a
  * stalled or failed stream), waiting longer each time: a busy provider should not end the user's run.
@@ -7,7 +9,7 @@
  * returned to the caller unchanged, which then reports the provider failure as before.
  */
 export function isTransientProviderFailure(error: unknown, signal?: AbortSignal): boolean {
-  if (signal?.aborted) return false;
+  if (signal?.aborted || findBillingError(error)) return false;
   const shaped = error as { code?: string; httpStatus?: number; statusCode?: number; status?: number; name?: string; message?: string } | null;
   const status = shaped?.httpStatus ?? shaped?.statusCode ?? shaped?.status;
   if (typeof status === "number") return status === 408 || status === 429 || status >= 500;

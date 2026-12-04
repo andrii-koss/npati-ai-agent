@@ -1,7 +1,9 @@
+import { chatNotice, chatNoticeCode, chatNoticeList, type CompanyChatLanguage } from "@npati/shared";
 import { normalizeBrowserDiagnostic } from "../browser-qa-diagnostics.mjs";
-import { browserCheckScriptBlockedNotice, browserCheckUnavailableNotice, resolveCodingConversationLanguage } from "./company-chat-i18n";
+import { browserCheckScriptBlockedNotice, browserCheckUnavailableNotice, codingResponseLanguage } from "./company-chat-i18n";
 import type { CodeSessionRunInput } from "./code-session-run-executor";
 import { NOT_CHECKED_SCRIPT, type BrowserQaReportResult } from "./project-browser-qa-service";
+import { browserNoticeCopy } from "./website-browser-notice-i18n";
 
 /**
  * The report's other errors (a refused form, a fixed API host, a control shown to the wrong visitor). They are not console
@@ -15,20 +17,20 @@ export function browserQaFindings(qa: Pick<BrowserQaReportResult, "issues" | "co
 }
 
 /** What the user reads when the app still breaks: the actual errors, in their language, not a report dump. */
-function browserFailureMessage(prompt: string, diagnostics: unknown[], brokenLinks: unknown[], findings: Array<{ message: string }> = []): string {
-  const details = [...diagnostics.map((item) => {
-    const entry = item as { message?: unknown; text?: unknown } | string;
-    return typeof entry === "string" ? entry : String(entry?.message ?? entry?.text ?? JSON.stringify(entry));
-  }), ...findings.map((finding) => finding.message), ...brokenLinks.map((link) => String((link as { url?: unknown; href?: unknown })?.url ?? (link as { href?: unknown })?.href ?? link))].map((line) => "- " + line.split("\n")[0]!.slice(0, 200));
-  const uk = resolveCodingConversationLanguage(prompt) === "uk";
-  const head = uk ? "Проєкт зібрався, але під час відкриття в браузері є помилки, які не вдалося виправити автоматично:" : "The project builds, but opening it in a browser shows errors that could not be fixed automatically:";
-  return ["**" + head + "**", ...details].join("\n");
+function browserFailureMessage(diagnostics: ReturnType<typeof normalizeBrowserDiagnostic>[], brokenLinks: BrowserQaReportResult["brokenLinks"], findings: Array<{ message: string }>, language: CompanyChatLanguage): string {
+  const details = [
+    ...diagnostics.map(({ cause, source, line }) => [cause, source, line].filter(Boolean).join(" · ")),
+    ...findings.map(({ message }) => message),
+    ...brokenLinks.map(({ href }) => href),
+  ].filter(Boolean);
+  return chatNotice(browserNoticeCopy[language].browserFailed, chatNoticeList(details.map(detail => chatNoticeCode(detail.slice(0, 200)))));
 }
 
 /** A successful build cannot certify browser hydration or local navigation. Reference runs already have this gate. */
 export async function verifyWebsiteRuntime(input: CodeSessionRunInput, result: unknown, inspect: () => Promise<BrowserQaReportResult>): Promise<unknown> {
   const run = result as { status?: string; websitePreview?: { status?: string } };
   if (run?.status !== "completed" || run.websitePreview?.status !== "running" || input.referenceImageRequired || input.readOnlyIntent || input.session.mode === "plan") return result;
+  const language = codingResponseLanguage(input);
   try {
     const qa = await inspect();
     const functionalAcceptance = { status: qa.success ? "passed" : "failed", qaStatus: qa.report.status, reportId: qa.report.id,
@@ -38,16 +40,14 @@ export async function verifyWebsiteRuntime(input: CodeSessionRunInput, result: u
     if (qa.success && blocked.length) {
       const answer = (run as { message?: string }).message;
       return { ...run, functionalAcceptance: { ...functionalAcceptance, status: "not_verified", blockedScripts: blocked },
-        message: `${answer ? `${answer}
-
-` : ""}${browserCheckScriptBlockedNotice(resolveCodingConversationLanguage(input.prompt ?? ""), blocked)}` };
+        message: `${answer ? `${answer}\n\n` : ""}${browserCheckScriptBlockedNotice(language, blocked)}` };
     }
     return qa.success ? { ...run, functionalAcceptance } : { ...run, status: "failed", reason: "website_preview_qa_failed", functionalAcceptance,
-      message: browserFailureMessage(input.prompt ?? "", functionalAcceptance.diagnostics, functionalAcceptance.brokenLinks, functionalAcceptance.findings) };
+      message: browserFailureMessage(functionalAcceptance.diagnostics, functionalAcceptance.brokenLinks, functionalAcceptance.findings, language) };
   } catch (error) {
     console.warn(`[website-qa] browser check unavailable: ${error instanceof Error ? error.message : String(error)}`);
     const answer = (run as { message?: string }).message;
     return { ...run, functionalAcceptance: { status: "blocked" },
-      message: `${answer ? `${answer}\n\n` : ""}${browserCheckUnavailableNotice(resolveCodingConversationLanguage(input.prompt ?? ""))}` };
+      message: `${answer ? `${answer}\n\n` : ""}${browserCheckUnavailableNotice(language)}` };
   }
 }

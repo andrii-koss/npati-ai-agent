@@ -6,12 +6,21 @@ import { companyRunNotices } from "./company-run-notice-i18n";
 import { providerErrorCopy, type ProviderFailureReason } from "./chat-provider-error-i18n";
 import { InferenceRouteFailure } from "./production-resilient-ai-engine";
 import { SelfHealingExhaustedError } from "./resilience-admission-queue";
+import { currentOmniRouteCredential } from "@npati/omniroute-adapter";
+import { findBillingError } from "./billing/billing-service";
+import { chatBillingMessage } from "./chat-billing-notice";
+import { researchSourceLabels } from "@npati/shared";
+import { withoutLongDashes } from "./text-dashes";
+
+export function isAutomaticChatRoute(): boolean {
+  return Boolean(currentOmniRouteCredential()?.resolveAutoCandidates);
+}
 
 /**
  * The language of a failure notice. A short Latin-script message ("Try again", "Hello") does not reliably show its language,
  * so it gets English unless it carries letters only one language uses; other scripts are unambiguous.
  */
-function noticeLanguage(message: string) {
+export function noticeLanguage(message: string) {
   const language = resolveConversationLanguage(message, []);
   const latinLanguages = ["fr", "de", "es", "it", "pl", "pt", "nl", "tr"];
   if (!latinLanguages.includes(language)) return language;
@@ -45,6 +54,8 @@ function voiceLanguage(text: string): CompanyChatLanguage {
 
 /** `requestMessage` decides the language of the provider failure text, so it matches the language the person writes in. */
 export function publicChatError(error: unknown, route?: string, requestMessage = "") {
+  const billing = findBillingError(error);
+  if (billing) return chatBillingMessage(billing, noticeLanguage(requestMessage));
   const raw = error instanceof InferenceRouteFailure && error.cause instanceof Error
     ? error.cause.message
     : error instanceof Error ? error.message : String(error);
@@ -52,6 +63,7 @@ export function publicChatError(error: unknown, route?: string, requestMessage =
   if (/Invalid file format/i.test(raw)) return AUDIO_COPY[voiceLanguage(requestMessage)].container;
   if (/Unsupported audio format/i.test(raw)) return AUDIO_COPY[voiceLanguage(requestMessage)].format;
   if (/audio transcription|transcribe|transcription/i.test(raw)) return AUDIO_COPY[voiceLanguage(requestMessage)].transcribe;
+  if (isAutomaticChatRoute()) return providerErrorCopy(noticeLanguage(requestMessage)).generic;
   if (error instanceof InferenceRouteFailure || error instanceof SelfHealingExhaustedError) return providerFailureText(error, raw, route, noticeLanguage(requestMessage));
   return providerErrorCopy(noticeLanguage(requestMessage)).generic;
 }
@@ -67,7 +79,7 @@ function providerFailureText(error: unknown, raw: string, route: string | undefi
         }))
       : [];
   const selected = attempts[0]?.modelId ?? route;
-  const routeName = selected && /^[A-Za-z0-9][A-Za-z0-9._:/-]{0,100}$/.test(selected) ? selected : "NPATI";
+  const routeName = selected && /^[A-Za-z0-9][A-Za-z0-9._:/-]{0,100}$/.test(selected) ? selected : "Npati";
   const status = Number(/\bAPI\s*\[(\d{3})\]/i.exec(raw)?.[1]) || attempts[0]?.httpStatus || (Number(/\bHTTP\s+(\d{3})\b/i.exec(raw)?.[1]) || undefined);
   const fallback = attempts.length > 1 ? attempts.at(-1) : undefined;
   const text = providerErrorCopy(language);
@@ -90,6 +102,9 @@ function providerFailureText(error: unknown, raw: string, route: string | undefi
  * HTTP 402: [deepseek] … credits exhausted") to a Russian or Chinese user (V6 step 13).
  */
 export function codingProviderFailureMessage(error: unknown, route: string | undefined, language: CompanyChatLanguage = "en") {
+  const billing = findBillingError(error);
+  if (billing) return chatBillingMessage(billing, language);
+  if (isAutomaticChatRoute()) return providerErrorCopy(language).generic;
   const raw = error instanceof InferenceRouteFailure && error.cause instanceof Error ? error.cause.message : error instanceof Error ? error.message : String(error);
   const plainStatus = /\bHTTP\s+\d{3}\b/i.test(raw) || /\bAPI\s*\[\d{3}\]/i.test(raw);
   if (error instanceof InferenceRouteFailure || error instanceof SelfHealingExhaustedError || plainStatus) return providerFailureText(error, raw, route, language);
@@ -113,15 +128,14 @@ export function publicCompanyRunMessage(result: string | null | undefined, error
 }
 
 // The sources label follows the conversation language: an English answer ended with "Джерела:" (V6 step 11).
-const SOURCES_LABEL: Record<string, string> = { en: "Sources", uk: "Джерела", ru: "Источники", de: "Quellen", fr: "Sources", es: "Fuentes", it: "Fonti", pl: "Źródła", pt: "Fontes", nl: "Bronnen", tr: "Kaynaklar", zh: "来源", ja: "出典", ko: "출처", ar: "المصادر", hi: "स्रोत" };
-export function attachResearchSources(content: string, research?: { sources: Array<{ url: string; title?: string }> }, language = "uk") {
+export function attachResearchSources(content: string, research?: { sources: Array<{ url: string; title?: string }> }, language: CompanyChatLanguage = "uk") {
   if (!research?.sources.length) return content;
   const unique = [...new Map(research.sources.map((item) => [item.url, item])).values()];
   const existingUrls = new Set((content.match(/https?:\/\/[^\s<>()]+/g) ?? []).map((url) => url.replace(/[.,;!?]+$/, "")));
   const missing = unique.filter((item) => !existingUrls.has(item.url));
   if (!missing.length) return content;
-  return content + "\n\n" + (SOURCES_LABEL[language] ?? SOURCES_LABEL.en) + ":\n" + missing.map((item) => {
-    const rawTitle = item.title?.replace(/[\[\]\r\n]+/g, " ").trim() || item.url;
+  return content + "\n\n" + researchSourceLabels[language] + ":\n" + missing.map((item) => {
+    const rawTitle = withoutLongDashes(item.title?.replace(/[\[\]\r\n]+/g, " ").trim() || item.url);
     return "- [" + rawTitle + "](" + item.url + ")";
   }).join("\n");
 }
@@ -137,7 +151,7 @@ export function unreachablePageMessage(target: string, error: string | undefined
 }
 
 /** The answer when a web search the user asked for returned nothing usable; see `unreachablePageMessage`. */
-export function webResearchFailedMessage(error: string | undefined, requestMessage: string) {
+export function webResearchFailedMessage(error: string | undefined, requestMessage: string, language = detectCompanyChatLanguage(requestMessage)) {
   const reason = (error ?? "").replace(/\s+/g, " ").trim().slice(0, 300);
-  return companyRunNotices(detectCompanyChatLanguage(requestMessage)).researchFailed(reason ? ": " + reason : ".");
+  return companyRunNotices(language).researchFailed(reason ? ": " + reason : ".");
 }

@@ -167,7 +167,7 @@ export class NpatiAgent {
     });
     const history = (input.history ?? []).filter((item) => item.role !== "system").slice(-16).map(({ role, content }) => ({ role: role as "user" | "assistant", content }));
     const researchInstruction = input.research ? [
-      "You have current public web research supplied by NPATI Web Research.",
+      "You have current public web research supplied by Npati Web Research.",
       "Answer the user's web question directly. Compare it with the Current Business only when the user asks for that comparison or it is materially relevant.",
       "Every important web-derived claim must be supported by one of the supplied source URLs.",
       "Do not invent prices, strengths, weaknesses, dates, or company facts missing from the evidence.",
@@ -213,7 +213,7 @@ export class NpatiAgent {
     const step = ONBOARDING_FLOWS[input.session.scenario][input.session.currentStep];
     if (!step || input.session.status === "awaiting_confirmation") {
       const instruction = [
-        "You are NPATI Agent finishing a rapid business onboarding.",
+        "You are Npati Agent finishing a rapid business onboarding.",
         "Business profile: " + JSON.stringify(input.session.business),
         "The user's latest answer is: " + JSON.stringify(input.latestAnswer ?? ""),
         "Reply in the same language as the user's latest answer.",
@@ -230,7 +230,7 @@ export class NpatiAgent {
     const phrasingStyles = ["warm and concise", "direct and practical", "friendly and conversational", "calm and encouraging"];
     const phrasingStyle = phrasingStyles[[...input.session.id].reduce((total, character) => total + character.charCodeAt(0), 0) % phrasingStyles.length];
     const instruction = [
-      "You are NPATI Agent conducting a short conversational business onboarding.",
+      "You are Npati Agent conducting a short conversational business onboarding.",
       scenario,
       "Current structured draft: " + JSON.stringify(input.session.business),
       step.field === "businessSnapshot"
@@ -262,7 +262,7 @@ export class NpatiAgent {
       return { valid: false, feedback: step.prompt };
     }
     const instruction = [
-      "You are the NPATI business onboarding answer validator.",
+      "You are the Npati business onboarding answer validator.",
       "Decide whether the user's answer is meaningful, plausible, and actually answers the requested business field.",
       "Reject random text, keyboard mashing, gibberish, unrelated answers, placeholders, and answers that do not contain the requested information.",
       "Do not reject a concise answer merely because it is one word. Do not fact-check an ordinary business claim unless it is internally impossible.",
@@ -328,7 +328,7 @@ export class NpatiAgent {
   async generateOnboardingRecovery(input: { session: BusinessOnboardingSession; answer: string; validationFeedback: string; ai: AgentAIContext }): Promise<AgentReply> {
     const step = ONBOARDING_FLOWS[input.session.scenario][input.session.currentStep];
     const instruction = [
-      "You are NPATI Agent in a conversational business onboarding.",
+      "You are Npati Agent in a conversational business onboarding.",
       "The user's message did not yet provide the business detail needed for the current step.",
       "User message: " + JSON.stringify(input.answer),
       "Internal validation reason: " + JSON.stringify(input.validationFeedback),
@@ -351,7 +351,7 @@ export class NpatiAgent {
 
   async generateTrafficRecommendation(input: { session: BusinessOnboardingSession; ai: AgentAIContext; latestAnswer?: string }): Promise<AgentReply> {
     const instruction = [
-      "You are NPATI Agent continuing a rapid business onboarding.",
+      "You are Npati Agent continuing a rapid business onboarding.",
       "Current structured business: " + JSON.stringify(input.session.business),
       "The user's latest answer is: " + JSON.stringify(input.latestAnswer ?? ""),
       "Reply in the same language as the user's latest answer.",
@@ -360,7 +360,7 @@ export class NpatiAgent {
       "Naturally explain that attracting relevant traffic is the useful next focus, without using the fixed phrase 'first practical stage'.",
       "Recommend only 2 to 4 social networks that genuinely fit this business. Choose from relevant channels such as Instagram, Facebook, TikTok, YouTube, LinkedIn, Bluesky, or Mastodon.",
       "Keep it concise. Use one or two short paragraphs; add a small list only when it genuinely improves readability. Do not explain every network in the same repetitive pattern.",
-      "Recommend connecting those accounts to NPATI Hub so NPATI Agent can help prepare posts and schedule publications together with the user when the connection supports it.",
+      "Recommend connecting those accounts to Npati Hub so Npati Agent can help prepare posts and schedule publications together with the user when the connection supports it.",
       "Include this exact destination URL once: https://www.npati.com/hub/?utm_source=NPATI_Agent",
       "End by asking the user to tell you after connecting them so you can check the connection.",
       "Do not include a business plan and do not ask whether the user already has accounts.",
@@ -368,7 +368,7 @@ export class NpatiAgent {
     ].join("\n");
     const result = await this.dependencies.aiEngine.chat({ ...aiRoute(input.ai), messages: [{ role: "system", content: instruction }] });
     return {
-      message: normalizeChatStyle(result.content, "The next useful focus is attracting relevant traffic. Connect the most suitable social accounts through NPATI Hub at https://www.npati.com/hub/?utm_source=NPATI_Agent, then tell me and I’ll check the connection."),
+      message: normalizeChatStyle(result.content, "The next useful focus is attracting relevant traffic. Connect the most suitable social accounts through Npati Hub at https://www.npati.com/hub/?utm_source=NPATI_Agent, then tell me and I’ll check the connection."),
       suggestedActions: [],
       model: result.model ?? input.ai.model,
     };

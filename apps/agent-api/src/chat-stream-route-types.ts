@@ -16,6 +16,7 @@ import type { ProjectPreviewService } from "./project-preview-service";
 import type { ProjectSandboxService } from "./project-sandbox-service";
 import type { ProjectService } from "./project-service";
 import type { ResearchProgressListener } from "@npati/web-research";
+import type { ChatTurnProgressListener } from "./chat-spreadsheet-progress";
 import type { AuthContext } from "@npati/workspace";
 import type { CodeRunCancellationRegistry } from "./code-run-cancellation";
 import type { CodeSessionRunExecutor } from "./code-session-run-executor";
@@ -23,6 +24,7 @@ import type { CodeSessionRunExecutor } from "./code-session-run-executor";
 export interface ChatStreamRouteDeps {
   aiEngine: import("@npati/omniroute-adapter").AIEngine;
   projectMediaService?: import("./project-media-service").ProjectMediaService;
+  mediaWorkspace?: import("./website-chat-media").ProjectChatMediaWorkspace;
   chatFiles?: ReturnType<typeof createCoreServices>["chatFiles"];
   browserTool?: import("./browser-tool").BrowserUseClient;
   resolveProjectIntent?: import("./chat-project-intent").ChatProjectIntentResolver;
@@ -53,7 +55,7 @@ export interface ChatStreamRouteDeps {
   projectSandbox: ProjectSandboxService | undefined;
   projectService: ProjectService;
   runBusinessMessage: (auth: AuthContext, businessId: string, message: string, conversationId: string | undefined, log: { warn(value: unknown, message?: string): void }, progress?: ResearchProgressListener, attachments?: ChatAttachmentInput[], memoryPolicy?: NoMemoryEvaluationResult, signal?: AbortSignal, coreRoute?: import("./chat-project-intent").CoreChatRoute) => Promise<{ message: string; companyAction?: { companyId: string; action: string } }>;
-  runNeutralMessage: (auth: AuthContext, message: string, conversationId: string | undefined, attachments?: ChatAttachmentInput[], progress?: ResearchProgressListener, memoryPolicy?: NoMemoryEvaluationResult, onDelta?: (chunk: string) => void, signal?: AbortSignal, managementCompany?: { id: string; name: string }, projectContext?: Pick<import("@npati/workspace").Project, "id" | "name" | "description" | "framework"> & { capabilityIds?: string[] }, coreRoute?: import("./chat-project-intent").CoreChatRoute) => Promise<{ message: string; companyAction?: { companyId: string; action: string } }>;
+  runNeutralMessage: (auth: AuthContext, message: string, conversationId: string | undefined, attachments?: ChatAttachmentInput[], progress?: ChatTurnProgressListener, memoryPolicy?: NoMemoryEvaluationResult, onDelta?: (chunk: string) => void, signal?: AbortSignal, managementCompany?: { id: string; name: string }, projectContext?: Pick<import("@npati/workspace").Project, "id" | "name" | "description" | "framework"> & { capabilityIds?: string[] }, coreRoute?: import("./chat-project-intent").CoreChatRoute) => Promise<{ message: string; companyAction?: { companyId: string; action: string } }>;
   chatDevelopment?: import("./chat-development-service").ChatDevelopmentService;
   workspaceStore: ReturnType<typeof createCoreServices>["workspaceStore"];
   boundedResponseChunks: (value: string, maxCharacters?: number) => Iterable<string>;

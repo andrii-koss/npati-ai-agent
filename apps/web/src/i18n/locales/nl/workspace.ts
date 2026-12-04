@@ -272,9 +272,9 @@ export const workspace = {
     },
     "services": {
       "omniroute": {
-        "name": "NPATI AI-routering",
-        "desc": "A2A-coördinatie, combinatieroutering, fusie, pijplijn en embeddingengine (v3.8.52).",
-        "details": "v3.8.52-kern",
+        "name": "Npati AI-routering",
+        "desc": "A2A-coördinatie, combinatieroutering, fusie, pijplijn en embeddingengine (v3.8.54).",
+        "details": "v3.8.54-kern",
         "versionPrefix": "Versie"
       },
       "postgres": {
@@ -313,7 +313,7 @@ export const workspace = {
     "eyebrow": "Ondernemingscontext en kennis",
     "backToSettings": "Terug naar instellingen",
     "title": "Ondernemingsgeheugen",
-    "heroCopy": "Beheer blijvende feiten, geverifieerde doelgroep-profielen, merkstemregels en strategische beslissingen die NPATI Agent in alle chats en taken gebruikt.",
+    "heroCopy": "Beheer blijvende feiten, geverifieerde doelgroep-profielen, merkstemregels en strategische beslissingen die Npati Agent in alle chats en taken gebruikt.",
     "addFactBtn": "+ Geheugenfeit toevoegen",
     "addFactTitle": "Een nieuw ondernemingsfeit of een beslissing toevoegen",
     "searchPlaceholder": "Zoek geheugen op trefwoord, titel, feitinhoud of bron...",
@@ -349,7 +349,7 @@ export const workspace = {
     },
     "empty": {
       "title": "Nog geen blijvende geheugenitems",
-      "description": "Voeg kernfeiten over je onderneming, doelgroep, merktoon of afgesproken beslissingen toe. NPATI Agent haalt deze automatisch terug bij het redeneren in chats zonder feiten te verzinnen.",
+      "description": "Voeg kernfeiten over je onderneming, doelgroep, merktoon of afgesproken beslissingen toe. Npati Agent haalt deze automatisch terug bij het redeneren in chats zonder feiten te verzinnen.",
       "addFirstBtn": "+ Eerste feit toevoegen"
     },
     "emptyFiltered": {
@@ -392,7 +392,7 @@ export const workspace = {
       "titleLabel": "Titel *",
       "titlePlaceholder": "Bijv. primaire doelgroep: B2B-oprichters in Europa",
       "contentLabel": "Feitinhoud / richtlijnen *",
-      "contentPlaceholder": "Beschrijf de geverifieerde feiten, cijfers, grenzen of regels waaraan NPATI Agent zich moet houden...",
+      "contentPlaceholder": "Beschrijf de geverifieerde feiten, cijfers, grenzen of regels waaraan Npati Agent zich moet houden...",
       "confidenceSection": "Betrouwbaarheidsniveau",
       "confidenceLabel": "Verificatieniveau",
       "confidenceOptions": {
@@ -429,7 +429,7 @@ export const workspace = {
     "eyebrow": "Instellingen · Vaardigheden",
     "backToSettings": "Terug naar instellingen",
     "title": "Agentvaardigheden",
-    "heroCopy": "Bekijk de ingebouwde ondernemingsmogelijkheden die NPATI Agent automatisch voor je verzoeken selecteert.",
+    "heroCopy": "Bekijk de ingebouwde ondernemingsmogelijkheden die Npati Agent automatisch voor je verzoeken selecteert.",
     "badgeBuiltin": "Ingebouwde catalogus",
     "stats": {
       "availableSkills": "beschikbare vaardigheden",
@@ -465,7 +465,7 @@ export const workspace = {
       },
       "webResearch": {
         "name": "Webonderzoek",
-        "desc": "Zoekt en leest openbare webbronnen binnen de beveiligde grenzen van NPATI Web Research."
+        "desc": "Zoekt en leest openbare webbronnen binnen de beveiligde grenzen van Npati Web Research."
       },
       "businessStartup": {
         "name": "Ondernemingsstart",

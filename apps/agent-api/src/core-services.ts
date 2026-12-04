@@ -73,6 +73,10 @@ export function createCoreServices(input: CoreServicesInput) {
             : {}),
         });
       } },
+      // OmniRoute 3.8.54+ takes the private SearXNG address only from its stored connection.
+      prepareSearxng: (baseUrl) => marketplace.ensureSearchProviderBaseUrl("searxng-search", baseUrl)
+        .then((result) => { if (result !== "unchanged") log.info({ result }, "SearXNG connection registered with OmniRoute"); },
+          (error: unknown) => { log.warn({ err: error }, "SearXNG connection could not be registered with OmniRoute"); throw error; }),
     })
     : undefined;
   const webResearch = config.webResearch ?? researchBundle?.service;

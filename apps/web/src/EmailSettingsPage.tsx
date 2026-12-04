@@ -3,7 +3,7 @@ import { invalidateIntegrationsCatalog } from "./integrations/cache";
 import { ALL_COMPANIES } from "./company-scope";
 import { readEmailCollection } from "./email-company-scope";
 import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link } from "react-router";
 import { readCachedCompanies, writeCachedCompanies } from "./active-company";
 import { confirmModal } from "./ConfirmDialog";
 import { useTranslation } from "./i18n";

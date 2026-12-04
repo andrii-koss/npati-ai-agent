@@ -379,9 +379,10 @@ a {
 }
 
 .workspace {
+  --workspace-sidebar-width: 230px;
   min-height: 100vh;
   display: grid;
-  grid-template-columns: 230px 1fr;
+  grid-template-columns: var(--workspace-sidebar-width) 1fr;
   background: var(--npati-gray-50);
 }
 
@@ -401,7 +402,7 @@ a {
   position: fixed;
   top: 0;
   inset-inline-start: 0;
-  width: 230px;
+  width: var(--workspace-sidebar-width, 230px);
   z-index: 50;
   height: 100vh;
   height: 100dvh;
@@ -429,7 +430,7 @@ a {
 
 .sidebar nav {
   display: grid;
-  gap: 4px;
+  gap: 2px;
 }
 
 .sidebar nav a {
@@ -570,7 +571,7 @@ a {
 
 .sidebar-group-head,
 .sidebar nav a.sidebar-settings-link {
-  box-shadow: 0 1px 3px rgba(17, 17, 17, 0.09);
+  box-shadow: 0 1px 4px rgb(0 0 0 / 10%);
 }
 
 .sidebar-main-action,

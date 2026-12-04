@@ -9,7 +9,7 @@ export const activity = {
       "title": "Modelprofielen: conservatief alternatief.",
       "emptyHint": "Er is geen code.model_profile.<id>-vlag ingeschakeld voor deze context. Daarom gebruikt elke uitvoering het conservatieve profiel (één hulpmiddelaanroep tegelijk, automatisch gedetecteerde hulpmiddelaanroepen), ook wanneer het model overeenkomt met een van de {{count}} registerprofielen. Schakel de vlaggen in van de profielen die deze implementatie toestaat om de uitrol te starten."
     },
-    "heroCopy": "Verken en controleer de 306 canonieke mogelijkheden van NPATI Agent. Controleer de grenzen van de Effective Capability Resolver, zichtbaarheid van hulpmiddelen en risicobeleid in de daadwerkelijke uitvoeromgeving.",
+    "heroCopy": "Verken en controleer de 306 canonieke mogelijkheden van Npati Agent. Controleer de grenzen van de Effective Capability Resolver, zichtbaarheid van hulpmiddelen en risicobeleid in de daadwerkelijke uitvoeromgeving.",
     "stats": {
       "totalLabel": "totaal aantal mogelijkheden",
       "totalDesc": "Geverifieerde canonieke ID's 1..306",
@@ -94,7 +94,7 @@ export const activity = {
       "kicker": "Geverifieerde productintegraties",
       "title": "Geïmplementeerde berichtenkanalen",
       "manage": "Integraties beheren",
-      "sharedRuntime": "Gedeelde NPATI Agent-uitvoeromgeving",
+      "sharedRuntime": "Gedeelde Npati Agent-uitvoeromgeving",
       "loading": "Integratiestatus laden...",
       "notice": "De integratiestatus is beschikbaar wanneer de Agent API verbonden is."
     }

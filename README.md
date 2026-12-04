@@ -94,7 +94,7 @@ Try adding and removing items right in Live Preview, and see the total update as
 
 ## Quick start
 
-You need Docker with Compose v2 and Git. The shared preview runner also needs the [Docker host requirements](docker/DOKPLOY_DEPLOYMENT.md#website-builder-shared-runtime-on-this-vps).
+You need Docker with Compose v2, Git and Node.js (only to generate the secrets). The shared preview runner also needs the [Docker host requirements](docker/DOKPLOY_DEPLOYMENT.md#website-builder-shared-runtime-on-this-vps).
 
 </div>
 
@@ -102,13 +102,14 @@ You need Docker with Compose v2 and Git. The shared preview runner also needs th
 git clone https://github.com/andrii-koss/npati-ai-agent
 cd npati-ai-agent
 cp .env.example .env
+node scripts/generate-local-secrets.mjs
 docker compose up --build
 ```
 
 <div align="center">
 
 Open **http://localhost:3000** and sign in. The chat is at **http://localhost:3000/chat**.<br/>
-To use another port, change `NPATI_WEB_PORT`, `NPATI_WEB_ORIGIN` and `NPATI_AGENT_PUBLIC_DOMAIN` in `.env`. On Windows Command Prompt use `copy .env.example .env`.<br/>
+To use another port, change `NPATI_WEB_PORT`, `NPATI_WEB_ORIGIN` and `NPATI_AGENT_PUBLIC_DOMAIN` in `.env`. On Windows Command Prompt use `copy .env.example .env`. The second command fills `.env` with fresh random passwords and keys; Compose does not start without them.<br/>
 Standard Docker Compose starts 13 services, including [project publication](docker/SELF_HOSTED_PRODUCTION.md). Dokploy starts 11 services for the agent and project previews. See the [Dokploy guide](docker/DOKPLOY_DEPLOYMENT.md).<br/>
 Before you open the installation to other people, change every password and key in `.env`.
 

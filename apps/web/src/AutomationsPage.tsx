@@ -6,8 +6,9 @@ import { useSettingsRecordsPage } from "./use-settings-records-page";
 import { CompanyScopeSelect } from "./CompanyScopeSelect";
 import { PageGuideLink } from "./PageGuideLink";
 import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
-import { Link, useSearchParams } from "react-router-dom";
-import { writeActiveCompanyId, writeCachedCompanies } from "./active-company";
+import { Link, useSearchParams } from "react-router";
+import { chooseAvailableCompanyId, readActiveCompanyId, writeActiveCompanyId, writeCachedCompanies } from "./active-company";
+import { type Agent } from "./automations/types";
 import { confirmModal } from "./ConfirmDialog";
 import { useTranslation } from "./i18n";
 import {
@@ -35,11 +36,12 @@ export function AutomationsPage() {
   // Editor Drawer State
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
+  const [creationChoice, setCreationChoice] = useState<string>();
   const [formName, setFormName] = useState("");
   const [formDescription, setFormDescription] = useState("");
   const [formPrompt, setFormPrompt] = useState("");
   const [formCron, setFormCron] = useState("0 9 * * *");
-  const [formAgentId, setFormAgentId] = useState("");
+  const [formAgentId, setFormAgentId] = useState<string>();
   const [saving, setSaving] = useState(false);
 
   // Run History Drawer State
@@ -93,6 +95,32 @@ export function AutomationsPage() {
   const agents = metadata?.agents ?? [];
   const campaignOptions = metadata?.campaignOptions ?? [];
   const selectedCompany = companies.find(company => company.id === companyId);
+  const creationCompanyId = drawerOpen && !editingId ? chooseAvailableCompanyId(companies, { requested: creationChoice }) : undefined;
+  const creationCompany = companies.find(company => company.id === creationCompanyId);
+  const targetCompanyId = editingId ? companyId : creationCompany?.id;
+  const selectedAgentId = formAgentId ?? creationCompany?.mainAgentId ?? "";
+  const [creationAgents, setCreationAgents] = useState<{ companyId: string; agents: Agent[] }>();
+  const drawerAgents = targetCompanyId === companyId ? agents : creationAgents?.companyId === targetCompanyId ? creationAgents?.agents ?? [] : [];
+
+  useEffect(() => {
+    if (!creationCompanyId || !creationCompany || creationCompanyId === companyId) return;
+    const controller = new AbortController();
+    async function loadAgents(id: string) {
+      const agents: Agent[] = [];
+      let cursor: string | null = null;
+      do {
+        const result: { agents: Agent[]; pagination?: { nextCursor: string | null } } = await api(
+          `/companies/${encodeURIComponent(id)}/agents?limit=100${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ""}`,
+          { signal: controller.signal },
+        );
+        agents.push(...result.agents);
+        cursor = result.pagination?.nextCursor ?? null;
+      } while (cursor);
+      if (!controller.signal.aborted) setCreationAgents({ companyId: id, agents });
+    }
+    void loadAgents(creationCompanyId).catch((error: Error) => { if (!controller.signal.aborted) setNotice(error.message); });
+    return () => controller.abort();
+  }, [creationCompany?.id, companyId]);
   const [liveSchedule, setLiveSchedule] = useState<{ companyId: string; records: Map<string, CompanyAutomation> }>();
   const automations = (page?.items ?? []).map(item => {
     const live = liveSchedule?.companyId === item.companyId ? liveSchedule.records.get(item.id) : undefined;
@@ -154,13 +182,13 @@ export function AutomationsPage() {
   };
 
   const openCreateDrawer = () => {
-    if (selectedCompanyId === ALL_COMPANIES) return;
     setEditingId(null);
+    setCreationChoice(companyId ?? (readActiveCompanyId() || undefined));
     setFormName("");
     setFormDescription("");
     setFormPrompt("");
     setFormCron("0 9 * * *");
-    setFormAgentId(selectedCompany?.mainAgentId || "");
+    setFormAgentId(undefined);
     setDrawerOpen(true);
   };
 
@@ -177,14 +205,14 @@ export function AutomationsPage() {
 
   const saveAutomation = async (e: FormEvent) => {
     e.preventDefault();
-    if (!selectedCompanyId) return;
+    if (!targetCompanyId) return;
     setSaving(true);
     setNotice(null);
 
     try {
       if (editingId) {
         await api(
-          `/companies/${selectedCompanyId}/automations/${editingId}`,
+          `/companies/${targetCompanyId}/automations/${editingId}`,
           {
             method: "PATCH",
             body: JSON.stringify({
@@ -192,13 +220,13 @@ export function AutomationsPage() {
               description: formDescription,
               prompt: formPrompt,
               cronExpression: formCron,
-              agentId: formAgentId || null,
+              agentId: selectedAgentId || null,
             }),
           }
         );
       } else {
         await api(
-          `/companies/${selectedCompanyId}/automations`,
+          `/companies/${targetCompanyId}/automations`,
           {
             method: "POST",
             body: JSON.stringify({
@@ -206,7 +234,7 @@ export function AutomationsPage() {
               description: formDescription,
               prompt: formPrompt,
               cronExpression: formCron,
-              agentId: formAgentId || undefined,
+              agentId: selectedAgentId || undefined,
             }),
           }
         );
@@ -449,7 +477,7 @@ export function AutomationsPage() {
                 ))}
               </CompanyScopeSelect>
             )}
-            <button type="button" className="button-primary automations-action-primary" onClick={openCreateDrawer} disabled={selectedCompanyId === ALL_COMPANIES} title={selectedCompanyId === ALL_COMPANIES ? (language === "uk" ? "Виберіть компанію" : "Select a company") : undefined}>
+            <button type="button" className="button-primary automations-action-primary" onClick={openCreateDrawer}>
               {t("automations.newAutomationBtn")}
             </button>
           </div>
@@ -588,17 +616,22 @@ export function AutomationsPage() {
         isOpen={drawerOpen}
         onClose={() => setDrawerOpen(false)}
         editingId={editingId}
+        creation={{
+          options: companies.map(company => ({ value: company.id, name: company.name })),
+          value: creationCompany?.id ?? "",
+          onChange: value => { setCreationChoice(value); setFormAgentId(undefined); },
+        }}
         formName={formName}
         setFormName={setFormName}
         formDescription={formDescription}
         setFormDescription={setFormDescription}
-        formAgentId={formAgentId}
+        formAgentId={selectedAgentId}
         setFormAgentId={setFormAgentId}
         formCron={formCron}
         setFormCron={setFormCron}
         formPrompt={formPrompt}
         setFormPrompt={setFormPrompt}
-        agents={agents}
+        agents={drawerAgents}
         presets={presets}
         saving={saving}
         onSave={saveAutomation}

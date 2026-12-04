@@ -1,0 +1,75 @@
+import type { CreatorsSchema } from "../schema/creators";
+import { cabinetFr, settingsCardFr } from "./creators-cabinet-fr";
+
+export const creatorsFr: CreatorsSchema = {
+  settingsCard: settingsCardFr,
+  cabinet: cabinetFr,
+  common: { kicker: "Creator Program", back: "Retour", loading: "Chargement", retry: "Réessayer", unavailable: "Le Creator Program n'est pas disponible sur cette installation.", loadFailed: "Impossible de charger votre statut dans le Creator Program." },
+  apply: {
+    title: "Candidater au Creator Program",
+    intro: "Parlez-nous de votre chaîne. Chaque candidature est examinée par une personne ; rien n'est accordé automatiquement.",
+    signInTitle: "Connectez-vous pour candidater",
+    signInText: "Les candidatures sont liées à votre compte Npati. Après la connexion, vous revenez sur ce formulaire.",
+    signIn: "Se connecter avec Npati",
+    formTitle: "Votre candidature",
+    required: "Obligatoire",
+    fields: {
+      displayName: "Nom de créateur ou de chaîne", displayNameHint: "Le nom sous lequel votre public vous connaît.",
+      email: "E-mail", emailHint: "Celui de votre compte Npati. Nous vous écrivons à cette adresse au sujet de votre candidature.",
+      platform: "Plateforme principale", platformYoutube: "YouTube",
+      channelUrl: "URL de la chaîne", channelUrlHint: "Par exemple https://www.youtube.com/@yourchannel",
+      language: "Langue du contenu", topic: "Thème", topicHint: "Par exemple : petites entreprises, programmation, productivité.",
+      about: "Que prévoyez-vous de créer ?", aboutHint: "Quelques phrases sur les vidéos que vous prévoyez avec Npati Agent (20 à 1000 caractères).",
+    },
+    youtube: {
+      title: "Connecter la chaîne YouTube",
+      text: "La connexion prouve que vous gérez la chaîne. Npati ne lit que les données publiques de la chaîne et ne conserve aucun jeton Google.",
+      connectAfter: "Connecter ma chaîne YouTube avec Google juste après l'envoi",
+      notConfigured: "La connexion YouTube n'est pas encore disponible. Votre chaîne sera vérifiée par une personne.",
+      googleNotice: "Google vous demande de confirmer un accès en lecture seule. Tant que Google n'a pas fini de vérifier l'application Npati, un avertissement peut s'afficher ; vous pouvez arrêter à tout moment.",
+    },
+    consent: {
+      terms: "J'accepte les conditions du Creator Program, y compris l'obligation de signaler dans mon contenu les avantages reçus.",
+      termsLink: "Lire les conditions",
+      privacy: "J'ai lu l'avis de confidentialité sur l'utilisation des données de ma candidature.",
+      privacyLink: "Avis de confidentialité",
+    },
+    submit: "Envoyer la candidature", submitting: "Envoi", openingGoogle: "Ouverture de Google pour confirmer votre chaîne",
+    invalid: {
+      displayName: "Saisissez votre nom de créateur ou de chaîne.", contentLanguage: "Choisissez la langue de votre contenu.", contentTopic: "Saisissez le thème de votre contenu.",
+      channelUrl: "Saisissez l'adresse de votre chaîne ou profil sur la plateforme choisie.",
+      about: "Décrivez le contenu prévu en 20 à 1000 caractères.", acceptTerms: "Acceptez les conditions du Creator Program pour candidater.",
+      acceptPrivacy: "Confirmez que vous avez lu l'avis de confidentialité.",
+    },
+    errors: {
+      generic: "La candidature n'a pas pu être envoyée. Réessayez.", network: "Pas de connexion à Npati. Vérifiez votre connexion et réessayez.",
+      EMAIL_NOT_VERIFIED: "Confirmez d'abord votre adresse e-mail sur npati.com, puis renvoyez la candidature.",
+      TERMS_OUTDATED: "Les conditions ont changé pendant que vous remplissiez le formulaire. Rechargez la page pour les voir.",
+      APPLICATION_EXISTS: "Vous avez déjà une candidature en cours d'examen.", ALREADY_APPROVED: "Vous êtes déjà un créateur approuvé.",
+      REAPPLY_COOLDOWN: "Vous pourrez candidater à nouveau après le {{date}}.", CREATOR_ACCESS_REVOKED: "L'accès créateur a été révoqué pour ce compte.",
+      CREATOR_PROGRAM_DISABLED: "Le Creator Program n'accepte pas de candidatures pour le moment.", ACCOUNT_NOT_ACTIVE: "Ce compte ne peut pas candidater.",
+      INVALID_CHANNEL: "Vérifiez l'adresse de la chaîne.", RATE_LIMITED: "Trop de tentatives. Patientez un peu et réessayez.",
+    },
+    existing: {
+      title: "Votre candidature", pending: "Votre candidature est en cours d'examen. Nous vous écrirons quand une personne l'aura consultée.",
+      approved: "Vous êtes un créateur approuvé.", cooldown: "Vous pourrez candidater à nouveau après le {{date}}.",
+      revoked: "L'accès créateur a été révoqué pour ce compte.", disabled: "Le Creator Program n'accepte pas de candidatures pour le moment.", open: "Ouvrir les paramètres créateur",
+    },
+  },
+  status: {
+    title: "Creator Program", intro: "Le statut de votre candidature et votre chaîne connectée.", application: "Candidature", submittedOn: "Envoyée le {{date}}",
+    states: { pending: "En cours d'examen", approved: "Approuvée", rejected: "Non approuvée", withdrawn: "Retirée" },
+    pendingText: "Une personne examine votre candidature. Rien ne change dans votre forfait avant son approbation.",
+    rejectedReason: "Motif : {{reason}}", none: "Vous n'avez pas encore candidaté.", apply: "Candidater au Creator Program",
+    applied: "Candidature envoyée. Statut : en cours d'examen.", youtubeTitle: "Chaîne YouTube", youtubeConnected: "Connectée",
+    youtubeNone: "Aucune chaîne connectée pour l'instant.", youtubeConnect: "Connecter la chaîne YouTube",
+    youtubeNotConfigured: "La connexion YouTube n'est pas encore disponible. Votre chaîne sera vérifiée par une personne.",
+    youtubeReturned: "Votre chaîne YouTube est connectée.", youtubeFailed: "La chaîne YouTube n'a pas été connectée.",
+    youtubeReasons: {
+      access_denied: "Vous avez annulé la confirmation sur Google.", invalid_state: "Le lien de confirmation a expiré. Recommencez.",
+      channel_taken: "Cette chaîne est connectée à un autre compte.", too_many_channels: "Vous avez connecté le nombre maximal de chaînes.",
+      no_channel: "Ce compte Google n'a pas de chaîne YouTube.", not_configured: "La connexion YouTube n'est pas encore disponible.",
+      not_allowed: "Ce compte ne peut pas connecter de chaîne pour le moment.", google_error: "Google n'a pas confirmé l'accès. Réessayez.",
+    },
+  },
+};

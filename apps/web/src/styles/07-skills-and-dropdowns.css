@@ -420,7 +420,8 @@
 
 /* Hover state: EXACT "Manage" style from /settings/ai */
 .onboarding-live-composer .chat-send-btn:hover:not(:disabled),
-.chat-send-btn:hover:not(:disabled) {
+.chat-send-btn:hover:not(:disabled),
+.chat-limit-notice-upgrade:hover {
   transform: translateY(-2px) !important;
   box-shadow: 0 5px 15px rgba(216, 52, 56, 0.25) !important;
   border-color: rgba(216, 52, 56, 0.42) !important;
@@ -434,7 +435,8 @@
 }
 
 .onboarding-live-composer .chat-send-btn:active:not(:disabled),
-.chat-send-btn:active:not(:disabled) {
+.chat-send-btn:active:not(:disabled),
+.chat-limit-notice-upgrade:active {
   transform: translateY(0) !important;
   box-shadow: 0 1px 3px rgba(216, 52, 56, 0.15) !important;
 }

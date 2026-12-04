@@ -1,0 +1,75 @@
+import type { CreatorsSchema } from "../../schema/creators";
+import { cabinetAr, settingsCardAr } from "./creators-cabinet";
+
+export const creatorsAr: CreatorsSchema = {
+  settingsCard: settingsCardAr,
+  cabinet: cabinetAr,
+  common: { kicker: "Creator Program", back: "رجوع", loading: "جارٍ التحميل", retry: "إعادة المحاولة", unavailable: "برنامج Creator Program غير متاح في هذا التثبيت.", loadFailed: "تعذّر تحميل حالتك في Creator Program." },
+  apply: {
+    title: "التقديم إلى Creator Program",
+    intro: "أخبرنا عن قناتك. يراجع شخصٌ كل طلب؛ ولا يُمنح أي شيء تلقائيًا.",
+    signInTitle: "سجّل الدخول للتقديم",
+    signInText: "يرتبط الطلب بحسابك في Npati. بعد تسجيل الدخول تعود إلى هذا النموذج.",
+    signIn: "تسجيل الدخول عبر Npati",
+    formTitle: "طلبك",
+    required: "مطلوب",
+    fields: {
+      displayName: "اسم صانع المحتوى أو القناة", displayNameHint: "الاسم الذي يعرفك به جمهورك.",
+      email: "البريد الإلكتروني", emailHint: "من حسابك في Npati. نراسلك على هذا العنوان بشأن طلبك.",
+      platform: "المنصة الرئيسية", platformYoutube: "YouTube",
+      channelUrl: "رابط القناة", channelUrlHint: "مثلًا https://www.youtube.com/@yourchannel",
+      language: "لغة المحتوى", topic: "الموضوع", topicHint: "مثلًا: الأعمال الصغيرة، البرمجة، الإنتاجية.",
+      about: "ما الذي تخطط لإنتاجه؟", aboutHint: "بضع جمل عن مقاطع الفيديو التي تخطط لها مع Npati Agent (من 20 إلى 1000 حرف).",
+    },
+    youtube: {
+      title: "ربط قناة YouTube",
+      text: "يثبت الربط أنك تدير القناة. يقرأ Npati بيانات القناة العامة فقط ولا يحتفظ بأي رمز من Google.",
+      connectAfter: "ربط قناتي على YouTube عبر Google فور الإرسال",
+      notConfigured: "ربط YouTube غير متاح بعد. سيتحقق شخصٌ من قناتك.",
+      googleNotice: "تطلب Google منك تأكيد صلاحية القراءة فقط. وإلى أن تنهي Google التحقق من تطبيق Npati قد يظهر تحذير؛ ويمكنك التوقف في أي وقت.",
+    },
+    consent: {
+      terms: "أوافق على شروط Creator Program، بما في ذلك الإفصاح في محتواي عن المزايا التي أحصل عليها.",
+      termsLink: "قراءة الشروط",
+      privacy: "قرأت إشعار الخصوصية حول كيفية استخدام بيانات طلبي.",
+      privacyLink: "إشعار الخصوصية",
+    },
+    submit: "إرسال الطلب", submitting: "جارٍ الإرسال", openingGoogle: "جارٍ فتح Google لتأكيد قناتك",
+    invalid: {
+      displayName: "أدخل اسم صانع المحتوى أو القناة.", contentLanguage: "اختر لغة المحتوى.", contentTopic: "أدخل موضوع المحتوى.",
+      channelUrl: "أدخل عنوان قناتك أو ملفك الشخصي على المنصة المختارة.",
+      about: "صف المحتوى الذي تخطط له في 20 إلى 1000 حرف.", acceptTerms: "وافق على شروط Creator Program لتقديم الطلب.",
+      acceptPrivacy: "أكّد أنك قرأت إشعار الخصوصية.",
+    },
+    errors: {
+      generic: "تعذّر إرسال الطلب. حاول مرة أخرى.", network: "لا يوجد اتصال بـ Npati. تحقق من اتصالك وحاول مرة أخرى.",
+      EMAIL_NOT_VERIFIED: "أكّد عنوان بريدك الإلكتروني على npati.com أولًا، ثم أرسل الطلب مرة أخرى.",
+      TERMS_OUTDATED: "تغيّرت الشروط أثناء ملئك النموذج. أعد تحميل الصفحة للاطلاع عليها.",
+      APPLICATION_EXISTS: "لديك طلب قيد المراجعة بالفعل.", ALREADY_APPROVED: "تمت الموافقة عليك بالفعل كصانع محتوى.",
+      REAPPLY_COOLDOWN: "يمكنك التقديم مجددًا بعد {{date}}.", CREATOR_ACCESS_REVOKED: "أُلغي وصول صانع المحتوى لهذا الحساب.",
+      CREATOR_PROGRAM_DISABLED: "لا يستقبل Creator Program طلبات حاليًا.", ACCOUNT_NOT_ACTIVE: "لا يمكن لهذا الحساب التقديم.",
+      INVALID_CHANNEL: "تحقق من عنوان القناة.", RATE_LIMITED: "محاولات كثيرة جدًا. انتظر قليلًا ثم حاول مرة أخرى.",
+    },
+    existing: {
+      title: "طلبك", pending: "طلبك قيد المراجعة. سنراسلك عندما يطّلع عليه شخص.",
+      approved: "تمت الموافقة عليك كصانع محتوى.", cooldown: "يمكنك التقديم مجددًا بعد {{date}}.",
+      revoked: "أُلغي وصول صانع المحتوى لهذا الحساب.", disabled: "لا يستقبل Creator Program طلبات حاليًا.", open: "فتح إعدادات صانع المحتوى",
+    },
+  },
+  status: {
+    title: "Creator Program", intro: "حالة طلبك وقناتك المرتبطة.", application: "الطلب", submittedOn: "أُرسل في {{date}}",
+    states: { pending: "قيد المراجعة", approved: "مقبول", rejected: "غير مقبول", withdrawn: "مسحوب" },
+    pendingText: "يراجع شخصٌ طلبك. لا يتغيّر شيء في خطتك حتى تتم الموافقة.",
+    rejectedReason: "السبب: {{reason}}", none: "لم تقدّم طلبًا بعد.", apply: "التقديم إلى Creator Program",
+    applied: "أُرسل الطلب. حالته: قيد المراجعة.", youtubeTitle: "قناة YouTube", youtubeConnected: "مرتبطة",
+    youtubeNone: "لا توجد قناة مرتبطة بعد.", youtubeConnect: "ربط قناة YouTube",
+    youtubeNotConfigured: "ربط YouTube غير متاح بعد. سيتحقق شخصٌ من قناتك.",
+    youtubeReturned: "تم ربط قناتك على YouTube.", youtubeFailed: "لم يتم ربط قناة YouTube.",
+    youtubeReasons: {
+      access_denied: "ألغيت التأكيد على Google.", invalid_state: "انتهت صلاحية رابط التأكيد. ابدأ من جديد.",
+      channel_taken: "هذه القناة مرتبطة بحساب آخر.", too_many_channels: "وصلت إلى الحد الأقصى لعدد القنوات المرتبطة.",
+      no_channel: "لا يملك حساب Google هذا قناة على YouTube.", not_configured: "ربط YouTube غير متاح بعد.",
+      not_allowed: "لا يمكن لهذا الحساب ربط قناة الآن.", google_error: "لم تؤكد Google الوصول. حاول مرة أخرى.",
+    },
+  },
+};

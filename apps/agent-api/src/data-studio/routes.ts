@@ -8,8 +8,11 @@ import type { BackupService } from "./backup-service";
 import type { QuotaService } from "./quota-service";
 import type { DataEnvironmentName } from "./types";
 import type { CatalogQuery } from "./catalog";
+import { billingErrorBody, findBillingError } from "../billing/billing-service";
 
 export function fail(reply: FastifyReply, error: unknown) {
+  const billing = findBillingError(error);
+  if (billing) return reply.code(billing.status).send({ error: billingErrorBody(billing) });
   error = normalizeDataQueryError(error);
   if (error instanceof AuthenticationError) return reply.code(error.status).send({ error: { code: error.code, message: error.message } });
   if (error instanceof DataStudioError) return reply.code(error.status).send({ error: { code: error.code, message: error.message, step: error.step, retryable: error.retryable } });

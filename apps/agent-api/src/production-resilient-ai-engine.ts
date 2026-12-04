@@ -1,5 +1,6 @@
 import { isNonChatSpecialtyModel, observeProviderAttempt, type AIEngine, type ChatRequest, type ChatResult } from "@npati/omniroute-adapter";
 import { AdaptiveAdmissionQueue, SelfHealingAutoCombo, SelfHealingExhaustedError, type PriorityTier } from "./resilience-admission-queue";
+import { findBillingError } from "./billing/billing-service";
 
 function providerFromModel(model: string) {
   const separator = model.indexOf("/");
@@ -25,6 +26,7 @@ function failedAttempt(modelId: string, error: unknown): InferenceRouteAttempt {
 }
 
 export function isRetryableInferenceFailure(error: unknown) {
+  if (findBillingError(error)) return false;
   const message = error instanceof Error ? error.message : String(error);
   // provider_stream_error: an upstream error frame inside an open stream, the streamed form of a failed response.
   return /HTTP (?:400|401|403|404|408|409|429|5\d\d)|quota|rate.?limit|timeout|timed out|unavailable|overload|unsupported|model.*(?:missing|disabled|locked|does not support|invalid)|ECONNRESET|ECONNREFUSED|fetch failed|provider_stream_error/i.test(message);

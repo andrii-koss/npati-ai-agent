@@ -14,7 +14,7 @@ import { verifyWebsiteRuntime } from "./website-runtime-acceptance";
 import { captureNativeThumbnail, needsNativeThumbnail } from "./native-project-thumbnail";
 import { gamePlayActions } from "./game-play-check";
 import { behaviourMessage, captureBehaviour, compareBehaviour, requestsBehaviourKeeping, type BehaviourBaseline } from "./website-behaviour-check";
-import { resolveCodingConversationLanguage } from "./company-chat-i18n";
+import { codingResponseLanguage } from "./company-chat-i18n";
 import { registerCodeIntentRoutes } from "./code-intent-routing";
 import { collectCodeMetrics } from "./code-metrics";
 import { registerCodeMetricsRoutes } from "./code-metrics-routes";
@@ -410,7 +410,7 @@ export function registerCodeLifecycleRoutes(app: FastifyInstance, input: Registe
         const outcome = await compareBehaviour(baseline, actions => inputDeps.projectBrowserQaService!.inspect(input.ctx, input.session.companyId, {
           projectId: input.session.projectId, runId: input.runId, actions, checks: ["console"], agentId: "system" })).catch(() => undefined);
         if (outcome) {
-          const language = resolveCodingConversationLanguage(String(input.toolContext?.userMessage ?? input.prompt ?? ""));
+          const language = codingResponseLanguage(input);
           const note = behaviourMessage(language, outcome);
           finished = outcome.findings.length
             ? { ...ready, status: "failed", reason: "website_preview_qa_failed", behaviourCheck: { status: "failed", checked: outcome.checked, findings: outcome.findings },
@@ -454,7 +454,7 @@ export function registerCodeLifecycleRoutes(app: FastifyInstance, input: Registe
         const prov = await marketplace?.provider(codePrefs.activeAgentId).catch(() => null);
         if (!prov || !prov.connected) {
           throw new Error(
-            `The selected coding agent "${codePrefs.activeAgentName || codePrefs.activeAgentId}" is not connected. Please connect it in Settings > Code or switch to NPATI Coding Agent.`
+            `The selected coding agent "${codePrefs.activeAgentName || codePrefs.activeAgentId}" is not connected. Please connect it in Settings > Code or switch to Npati Coding Agent.`
           );
         }
         if (codePrefs.activeModelId) return codePrefs.activeModelId;

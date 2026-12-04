@@ -9,8 +9,8 @@ const connection = [{ id: "connection-1", providerId: "openai", active: true, st
 
 describe("AI marketplace normalization", () => {
   it("1. loads the provider catalog from the pinned OmniRoute registry", () => {
-    expect(PINNED_PROVIDER_CATALOG.sourceVersion).toBe("v3.8.52");
-    expect(PINNED_PROVIDER_CATALOG.providers).toHaveLength(371);
+    expect(PINNED_PROVIDER_CATALOG.sourceVersion).toBe("v3.8.54");
+    expect(PINNED_PROVIDER_CATALOG.providers).toHaveLength(389);
   });
 
   it("2. normalizes provider auth, model counts, and capabilities", () => {
@@ -42,12 +42,12 @@ describe("AI marketplace normalization", () => {
 
   it("5. filters the actual local provider category", () => {
     const local = filterProviders(normalizeCatalog(manifest, connection), manifest, { tab: "local" });
-    expect(local).toHaveLength(14);
+    expect(local).toHaveLength(15);
     expect(local.map((provider) => provider.id)).toContain("ollama-local");
   });
 
   it("6. keeps the full registry for All", () => {
-    expect(filterProviders(normalizeCatalog(manifest, connection), manifest, { tab: "all" })).toHaveLength(371);
+    expect(filterProviders(normalizeCatalog(manifest, connection), manifest, { tab: "all" })).toHaveLength(389);
   });
 
   it("7. searches by provider and model metadata", () => {

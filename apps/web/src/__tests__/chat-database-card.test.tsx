@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
-import { MemoryRouter } from "react-router-dom";
+import { MemoryRouter } from "react-router";
 import { ChatDatabaseCard } from "../ChatDatabaseCard";
 
 // V6 step 14 (owner): a created database shows its own block: the name, "PostgreSQL · Data Studio", status, Open,

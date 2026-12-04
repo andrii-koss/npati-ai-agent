@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import React, { act } from "react";
 import { createRoot } from "react-dom/client";
-import { MemoryRouter } from "react-router-dom";
+import { MemoryRouter } from "react-router";
 import { describe, expect, it, vi } from "vitest";
 import { WebsiteProjectCard } from "./website-builder-card";
 import { websiteBuilderCopy } from "./website-builder-constants";
@@ -31,7 +31,8 @@ describe("catalog Preview actions", () => {
       expect(host.querySelectorAll('button[aria-label="Open Live Preview"]')).toHaveLength(1);
       expect(host.querySelector('.website-preview-viewport')?.textContent).not.toContain("Open Live Preview");
       await act(async () => button.click());
-      expect(replace).toHaveBeenCalledWith("/api/companies/c/projects/p/preview/proxy/?token=scoped-token");
+      // Opened on the project's own Preview origin (locally <project>.preview.localhost), never on the app's origin.
+      expect(replace).toHaveBeenCalledWith("http://p.preview.localhost:3000/api/companies/c/projects/p/preview/proxy/?token=scoped-token");
       expect(fetch.mock.calls.some(([url]) => url.endsWith("/preview/start"))).toBe(true);
       expect(popup.opener).toBeNull();
       const thumbnailLink = host.querySelector<HTMLAnchorElement>('.website-preview-viewport a')!;
@@ -83,5 +84,20 @@ describe("catalog Preview actions", () => {
       await act(async () => root.unmount());
       vi.unstubAllGlobals();
     }
+  });
+});
+
+describe("catalog Preview origin", () => {
+  it("opens the Preview on the origin the server announces (NPATI_PREVIEW_ORIGIN), not on the app's origin", async () => {
+    const meta = document.createElement("meta");
+    meta.name = "npati-preview-origin"; meta.content = "https://{project}.pv.npati.com";
+    document.head.append(meta);
+    vi.stubGlobal("fetch", vi.fn(async (url: string) => url.endsWith("/status") ? Response.json({ isRunning: true }) : Response.json({ token: "t" })));
+    try {
+      const { openableProjectPreview } = await import("./catalog-project-preview");
+      await expect(openableProjectPreview("c", "0A044DB1-917e")).resolves.toBe(
+        "https://0a044db1-917e.pv.npati.com/api/companies/c/projects/0A044DB1-917e/preview/proxy/?token=t",
+      );
+    } finally { meta.remove(); vi.unstubAllGlobals(); }
   });
 });

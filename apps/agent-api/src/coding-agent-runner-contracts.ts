@@ -179,6 +179,8 @@ export interface CodingAgentToolContext {
   userMessage?: string;
   /** The project has a Data Studio backend attached (`project.dataBackendId`). */
   dataBackendAttached?: boolean;
+  /** The chat router identified a database or schema change. */
+  dataModelRequested?: boolean;
 }
 
 export interface CodingAgentApprovedToolCall {

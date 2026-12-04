@@ -78,6 +78,12 @@ export const core = {
   },
   "common": {
     "save": "저장",
+    "pageError": {
+      "title": "이 페이지를 표시할 수 없습니다",
+      "description": "이 페이지를 표시하는 중 오류가 발생했습니다. Npati의 나머지 기능은 계속 작동합니다.",
+      "retry": "다시 시도",
+      "reload": "페이지 새로고침"
+    },
     "cancel": "취소",
     "delete": "삭제",
     "edit": "수정",
@@ -170,7 +176,7 @@ export const core = {
   },
   "chat": {
     "emptyTitle": "어떤 작업을 할까요?",
-    "emptySubtitle": "NPATI Agent에 무엇이든 물어보거나 아이디어를 구상하세요.",
+    "emptySubtitle": "Npati Agent에 무엇이든 물어보거나 아이디어를 구상하세요.",
     "placeholder": "Npati에 질문하기…",
     "businessEmptySubtitle": "{{name}}의 맥락을 활용하며, 없는 사실을 만들어 내지 않습니다.",
     "businessPlaceholder": "비즈니스, 목표, 고객층 또는 다음 단계에 대해 질문하세요…",
@@ -215,8 +221,8 @@ export const core = {
   },
   "settings": {
     "title": "설정",
-    "eyebrow": "NPATI 작업 공간",
-    "description": "NPATI Agent가 로컬에서 사용하는 서비스와 환경설정을 관리합니다.",
+    "eyebrow": "Npati 작업 공간",
+    "description": "Npati Agent가 로컬에서 사용하는 서비스와 환경설정을 관리합니다.",
     "cards": {
       "aiProviders": {
         "title": "AI 제공업체",
@@ -264,7 +270,7 @@ export const core = {
       },
       "skills": {
         "title": "스킬",
-        "desc": "NPATI Agent가 사용할 수 있는 기능을 살펴봅니다."
+        "desc": "Npati Agent가 사용할 수 있는 기능을 살펴봅니다."
       }
     }
   },
@@ -275,9 +281,9 @@ export const core = {
     "signIn": "로그인",
     "createAccount": "계정 만들기",
     "chatEmptyTitle": "어떤 작업을 할까요?",
-    "chatEmptySubtitle": "NPATI Agent에 무엇이든 물어보거나 아이디어를 구상하세요.",
-    "footerPrefix": "Source-available NPATI Agent · 제작:",
-    "footerLink": "NPATI",
+    "chatEmptySubtitle": "Npati Agent에 무엇이든 물어보거나 아이디어를 구상하세요.",
+    "footerPrefix": "Source-available Npati Agent · 제작:",
+    "footerLink": "Npati",
     "actions": {
       buildWebsite: { title: "웹사이트 만들기", desc: "코드와 Live Preview를 갖춘 웹사이트와 랜딩 페이지를 만드세요." },
       buildApplication: { title: "앱 개발하기", desc: "설명을 바탕으로 웹 앱, CRM 및 비즈니스 도구를 개발하세요." },

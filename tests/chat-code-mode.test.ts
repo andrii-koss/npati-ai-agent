@@ -23,8 +23,8 @@ async function run(mode: "chat" | "code" | undefined) {
         const args = { intent: "EDIT_WEBSITE", confidence: 0.99, targets: [], entityRead: null, coreCapability: null, coreMutation: false, assignsWorkToCompanyAgent: false };
         return { content: "", toolCalls: [{ id: "route", type: "function", function: { name: "npati_classify_chat_intent", arguments: JSON.stringify(args) } }] };
       }
-      const system = request.messages[0];
-      if (system?.role === "system" && String(system.content).startsWith("You are NPATI Agent")) main.push(request);
+      // Every other model call of the turn: in Code mode the request goes to the coding agent, not the chat prompt.
+      main.push(request);
       return { content: "Готово." };
     },
     async *stream() { yield "Готово."; },
@@ -62,6 +62,7 @@ describe("Code mode", () => {
   it("works on the selected project without a classifier call or record modules", async () => {
     const { classifierCalls, main } = await run("code");
     expect(classifierCalls).toHaveLength(0);
+    // Here the project agent has no orchestration and makes no model call; any call it does make must carry no records.
     const system = main.map((request) => String(request.messages[0]!.content)).join("\n");
     expect(system).not.toContain("USER'S CURRENT BUSINESSES");
   });

@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { buildApp } from "../apps/agent-api/src/app";
 import { InMemoryWorkspaceStore } from "@npati/workspace";
 import Fastify, { type FastifyInstance } from "fastify";
-import { mkdtemp, mkdir, writeFile, rm } from "node:fs/promises";
+import { mkdtemp, mkdir, readFile, writeFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { Readable } from "node:stream";
@@ -130,6 +130,7 @@ describe("public landing page", () => {
       expect(page.body).toContain('<meta name="npati-landing" content="/" />');
     }
   });
+
 });
 
 it("does not mark the app page when there is no landing page", async () => {

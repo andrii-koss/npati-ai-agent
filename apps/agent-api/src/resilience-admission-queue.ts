@@ -211,8 +211,8 @@ export interface SelfHealingExecutionResult<T> {
 }
 
 export class SelfHealingExhaustedError extends Error {
-  constructor(readonly attempts: SelfHealingAttempt[]) {
-    super(attempts.at(-1)?.error ?? ("SELF_HEALING_EXHAUSTED: All " + attempts.length + " candidate models failed"));
+  constructor(readonly attempts: SelfHealingAttempt[], cause?: unknown) {
+    super(attempts.at(-1)?.error ?? ("SELF_HEALING_EXHAUSTED: All " + attempts.length + " candidate models failed"), { cause });
     this.name = "SelfHealingExhaustedError";
   }
 }
@@ -224,6 +224,7 @@ export class SelfHealingAutoCombo {
   ): Promise<SelfHealingExecutionResult<T>> {
     if (!candidates.length) throw new SelfHealingExhaustedError([]);
     const attempts: SelfHealingAttempt[] = [];
+    let lastError: unknown;
     for (let index = 0; index < candidates.length; index += 1) {
       if (options.signal?.aborted) throw options.signal.reason ?? new DOMException("Cancelled", "AbortError");
       const candidate = candidates[index]!;
@@ -233,11 +234,12 @@ export class SelfHealingAutoCombo {
         attempts.push({ modelId: candidate.modelId, provider: candidate.provider, durationMs: Date.now() - startedAt, success: true });
         return { result, wasHealed: index > 0, attempts, finalModelId: candidate.modelId };
       } catch (error) {
+        lastError = error;
         attempts.push({ modelId: candidate.modelId, provider: candidate.provider, durationMs: Date.now() - startedAt, success: false, error: error instanceof Error ? error.message : String(error) });
         if (options.signal?.aborted) throw options.signal.reason ?? error;
         if (index < candidates.length - 1 && options.shouldRetry && !options.shouldRetry(error)) throw error;
       }
     }
-    throw new SelfHealingExhaustedError(attempts);
+    throw new SelfHealingExhaustedError(attempts, lastError);
   }
 }

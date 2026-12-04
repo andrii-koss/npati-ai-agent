@@ -1,5 +1,5 @@
 import { Globe, Mail, Pencil, Plug, Trash2 } from "lucide-react";
-import { Link } from "react-router-dom";
+import { Link } from "react-router";
 import type { Agent, EmailAccount } from "./EmailSettingsPage";
 import "./email-accounts-table.css";
 

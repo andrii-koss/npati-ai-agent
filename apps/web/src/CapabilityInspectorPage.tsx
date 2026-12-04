@@ -1,6 +1,6 @@
 import { PageGuideLink } from "./PageGuideLink";
 import { useEffect, useMemo, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link } from "react-router";
 import { getStoredAuthToken } from "./AuthContext";
 import { getChannelIcon } from "./integration-icons";
 import { useTranslation } from "./i18n";

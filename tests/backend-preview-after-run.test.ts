@@ -18,7 +18,8 @@ it("keeps the agent's answer and adds the reason when a backend Preview does not
   ) as { status: string; message: string; backendPreview: { status: string } };
   expect(result.status).toBe("completed");
   expect(result.message.startsWith("Створено FastAPI-сервіс із формою.")).toBe(true);
-  expect(result.message).toContain("Сервер не запустився в Preview: Preview server did not become HTTP-ready");
+  expect(result.message).toContain("**Сервер не запустився в Preview**");
+  expect(result.message).toContain("`Preview server did not become HTTP-ready`");
   expect(result.backendPreview.status).toBe("failed");
   expect(failed).toEqual(["p"]);
 });

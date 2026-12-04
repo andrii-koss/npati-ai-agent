@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, useMemo, useCallback } from "react";
-import { Link, useParams } from "react-router-dom";
+import { Link, useParams } from "react-router";
 import { getStoredAuthToken } from "./AuthContext";
 import { confirmModal, promptModal, alertModal } from "./ConfirmDialog";
 import { useTranslation } from "./i18n";

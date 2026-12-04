@@ -1,5 +1,5 @@
 import { ReactNode, useCallback, useEffect, useState } from "react";
-import { Link, Navigate, useLocation, useNavigate } from "react-router-dom";
+import { Link, Navigate, useLocation, useNavigate } from "react-router";
 import { useAuth } from "../AuthContext";
 import { AuthModal } from "../AuthModal";
 import { useWorkspace } from "../BusinessWorkspace";

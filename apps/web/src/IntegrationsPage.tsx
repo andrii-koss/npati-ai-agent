@@ -1,6 +1,9 @@
 import { PageGuideLink } from "./PageGuideLink";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { useMemo, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { queryKeys } from "./query/keys";
+import { useQueryUser } from "./query/user-context";
+import { Link, useNavigate } from "react-router";
 import { useTranslation } from "./i18n";
 import { readIntegrationsCatalog, requestIntegrationsCatalog, type IntegrationsCatalog } from "./integrations/cache";
 import { IntegrationDrawer } from "./integrations/IntegrationDrawer";
@@ -16,46 +19,29 @@ const EMPTY_CATALOG: IntegrationsCatalog = { channels: [], connections: [], comp
 
 export function IntegrationsPage() {
   const { t } = useTranslation();
-  const [catalog, setCatalog] = useState(readIntegrationsCatalog);
+  // Read every 5 s while the tab is shown (TanStack Query, docs/TANSTACK_QUERY.md). The settings snapshot shows the last
+  // catalog at once after a reload; it is only the starting value, and a fresh read follows immediately.
+  const queryUser = useQueryUser();
+  const catalogQuery = useQuery({
+    queryKey: queryKeys.integrationsCatalog(queryUser),
+    queryFn: requestIntegrationsCatalog,
+    initialData: () => readIntegrationsCatalog() ?? undefined,
+    initialDataUpdatedAt: 0,
+    staleTime: 0,
+    refetchInterval: 5000,
+  });
+  const catalog = catalogQuery.data ?? null;
   const { channels, connections, companies } = catalog ?? EMPTY_CATALOG;
   const [search, setSearch] = useState("");
   const [tab, setTab] = useState<"all" | "available" | "coming" | "connected">("all");
   const [selected, setSelected] = useState<Channel | null>(null);
   const [selectedConnectionId, setSelectedConnectionId] = useState<string | null>(null);
-  const [error, setError] = useState("");
-  const [loading, setLoading] = useState(() => !catalog);
+  const error = catalogQuery.error ? (catalogQuery.error instanceof Error ? catalogQuery.error.message : String(catalogQuery.error)) : "";
+  const loading = catalogQuery.isPending;
   const navigate = useNavigate();
-  const mounted = useRef(false);
-  const pending = useRef<Promise<void> | null>(null);
 
-  const load = useCallback(() => {
-    if (pending.current) return pending.current;
-    const request = requestIntegrationsCatalog().then(next => {
-      if (!mounted.current) return;
-      setCatalog(current => JSON.stringify(current) === JSON.stringify(next) ? current : next);
-      setError("");
-    }).catch(cause => {
-      if (mounted.current) setError(cause instanceof Error ? cause.message : String(cause));
-    }).finally(() => {
-      pending.current = null;
-      if (mounted.current) setLoading(false);
-    });
-    pending.current = request;
-    return request;
-  }, []);
-
-  const refreshAfterChange = async () => {
-    // A poll started before the action completed cannot show its result.
-    if (pending.current) await pending.current;
-    if (mounted.current) await load();
-  };
-
-  useEffect(() => {
-    mounted.current = true;
-    void load();
-    const timer = window.setInterval(() => void load(), 5000);
-    return () => { mounted.current = false; window.clearInterval(timer); };
-  }, [load]);
+  // A read started before the action completed cannot show its result, so a fresh one replaces it.
+  const refreshAfterChange = async () => { await catalogQuery.refetch({ cancelRefetch: true }); };
 
   const connectedChannels = useMemo(() => new Set(connections.map((connection) => connection.channel)), [connections]);
   const visible = useMemo(

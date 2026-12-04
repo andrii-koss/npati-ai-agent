@@ -1,5 +1,5 @@
 import { type ReactNode, useEffect, useState } from "react";
-import { Navigate } from "react-router-dom";
+import { Navigate } from "react-router";
 import { getStoredAuthToken } from "./AuthContext";
 
 // The same set the server checks (apps/agent-api/src/admin-access.ts): the self-hosted owner, NPATI administrators

@@ -5,6 +5,7 @@ import { buildApp } from "../apps/agent-api/src/app";
 import { CompanyDelegationRuntime } from "../apps/agent-api/src/company-runtime";
 import { decideCoreChatRouting } from "../apps/agent-api/src/chat-core-routing";
 import { CORE_CHAT_TOOLS } from "../apps/agent-api/src/chat-tool-orchestrator";
+import { ProjectBrowserQaService } from "../apps/agent-api/src/project-browser-qa-service";
 
 const auth: AuthContext = { userId: "core-route-user", workspaceId: "core-route-workspace", permissions: ["workspace:read", "workspace:write", "business:manage", "tools:execute"] };
 const toolCall = (id: string, name: string, args: Record<string, unknown>): ChatToolCall => ({ id, type: "function", function: { name, arguments: JSON.stringify(args) } });
@@ -343,8 +344,30 @@ it("answers a question about NPATI's AI models from the user's settings, not thr
     const response = await app.inject({ method: "POST", url: "/chat", payload: { message: "Яка модель ШІ зараз використовується за замовчуванням?", contextType: "company", companyId: company.id } });
     expect(response.statusCode).toBe(200);
     expect(delegation).not.toHaveBeenCalled();
-    expect(JSON.stringify(requests.map(request => request.messages[0]?.content))).toContain("NPATI AI settings of this user");
+    expect(JSON.stringify(requests.map(request => request.messages[0]?.content))).toContain("Npati AI settings of this user");
   } finally { delegation.mockRestore(); await app.close(); }
+});
+
+it.each(["/chat", "/chat/stream"])("explains the screenshot capability without capturing a screenshot for an availability question: %s", async url => {
+  const store = new InMemoryWorkspaceStore();
+  const { company } = await companyWithAgents(store);
+  const { project } = await store.createProject(auth, company.id, { name: "Minimalist Website", type: "code_project" }, "screenshot-project");
+  const requests: ChatRequest[] = [];
+  const answer = "Так. Для скріншота сторінки проєкту потрібен запущений Live Preview.";
+  const ai = engine({ intent: "CHAT", coreCapability: null, npatiQuestion: true, externalResearch: false }, async () => ({ content: answer }), requests);
+  const inspect = vi.spyOn(ProjectBrowserQaService.prototype, "inspect");
+  const app = buildApp({ workspaceStore: store, authProvider: { authenticate: async () => auth }, aiEngine: ai, marketplace });
+  try {
+    const response = await app.inject({ method: "POST", url, payload: { message: "Ти можеш робити скріншоти із сайта ? чи ні ?", contextType: "project", companyId: company.id, projectId: project.id } });
+    expect(response.statusCode).toBe(200);
+    expect(response.body).toContain(answer);
+    const prompt = String(requests.find(request => String(request.messages[0]?.content).includes("You are Npati Agent"))?.messages[0]?.content);
+    expect(prompt).toContain("running Live Preview with Browser QA (code.preview.screenshot)");
+    expect(prompt).toContain("Company Agent with Browser Use enabled");
+    expect(prompt).toContain("question about availability alone requires no capture");
+    expect(inspect).not.toHaveBeenCalled();
+    expect((await store.overview(auth)).onboarding).toBeFalsy();
+  } finally { inspect.mockRestore(); await app.close(); }
 });
 
 it("hands work addressed to a named Company Agent to the Company runtime even if a capability is also returned", async () => {

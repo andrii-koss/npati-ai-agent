@@ -15,8 +15,9 @@ import type { Business, BusinessInput, BusinessOnboardingSession } from "./types
 import { ONBOARDING_FLOWS, onboardingBusinessPatch } from "./onboarding";
 import { companyPageLimit, decodeBusinessCursor, encodeBusinessCursor } from "./pagination";
 import { businessColumns, onboardingColumns } from "./postgres-store-schema";
+import { projectDeletionSettingKey } from "./types/project";
 
-export async function createProject(pool: Pool, context: AuthContext, companyId: string, input: ProjectInput, idempotencyKey: string) {
+export async function createProject(pool: Pick<Pool, "query">, context: AuthContext, companyId: string, input: ProjectInput, idempotencyKey: string) {
     await assertCompany(pool, context, companyId);
     const created = await pool.query<Project>(`INSERT INTO projects
       (id,workspace_id,company_id,created_by,name,description,type,create_request_key,data_backend_id,app_scheme,
@@ -88,9 +89,16 @@ export async function archiveProject(pool: Pool, context: AuthContext, companyId
 
 export async function deleteProject(pool: Pool, context: AuthContext, companyId: string, projectId: string) {
     await getProject(pool, context, companyId, projectId);
-    const result = await pool.query(`DELETE FROM projects
-      WHERE id=$1 AND workspace_id=$2 AND company_id=$3 AND created_by=$4`,
-      [projectId,context.workspaceId,companyId,context.userId]);
+    // Keep the deletion date for chat history in the same statement that removes the project.
+    const result = await pool.query(`WITH removed AS (
+      DELETE FROM projects WHERE id=$1 AND workspace_id=$2 AND company_id=$3 AND created_by=$4
+      RETURNING deleted_at
+    ), recorded AS (
+      INSERT INTO workspace_user_settings (workspace_id, user_id, setting_key, value)
+      SELECT $2, $4, $5, to_jsonb(COALESCE(deleted_at, statement_timestamp())) FROM removed
+      ON CONFLICT DO NOTHING
+    ) SELECT 1 FROM removed`,
+      [projectId, context.workspaceId, companyId, context.userId, projectDeletionSettingKey(projectId)]);
     return Boolean(result.rowCount);
   }
 
@@ -516,7 +524,7 @@ export async function listCodeContextSummaries(pool: Pool, input: ListCodeContex
     return result.rows.map((row) => mapCodeContextSummaryRow(row));
   }
 
-export async function createCodeSession(pool: Pool, context: AuthContext, companyId: string, projectId: string, input: CodeSessionInput): Promise<CodeSession> {
+export async function createCodeSession(pool: Pool, context: AuthContext, companyId: string, projectId: string, input: CodeSessionInput, reservedSessionId?: string): Promise<CodeSession> {
     const project = await getProject(pool, context, companyId, projectId);
     await assertProjectAgent(pool, context, companyId, input.agentId);
     if (input.parentSessionId) {
@@ -529,7 +537,7 @@ export async function createCodeSession(pool: Pool, context: AuthContext, compan
       throw new WorkspaceAccessError("Session data classification cannot be lower than the project classification");
     }
     const id = input.childKey && input.parentSessionId
-      ? codeChildSessionId(context, companyId, projectId, input.parentSessionId, input.childKey) : randomUUID();
+      ? codeChildSessionId(context, companyId, projectId, input.parentSessionId, input.childKey) : reservedSessionId ?? randomUUID();
     const session = await pool.query<CodeSession>(`INSERT INTO code_sessions
       (id, workspace_id, company_id, project_id, user_id, agent_id, mode, model_profile, status, parent_session_id,
        summary, data_classification, retention_class, tool_manifest_version)
@@ -651,6 +659,11 @@ export async function setCurrentBusiness(pool: Pool, context: AuthContext, busin
     return business;
   }
 export async function createBusiness(pool: Pool, context: AuthContext, input: BusinessInput, idempotencyKey?: string) {
+    const business = await insertBusiness(pool, context, input, idempotencyKey);
+    await setCurrentBusiness(pool, context, business.id);
+    return business;
+  }
+export async function insertBusiness(pool: Pick<Pool, "query">, context: AuthContext, input: BusinessInput, idempotencyKey?: string) {
     if (context.companyId) throw new WorkspaceAccessError("Company-scoped API keys cannot create businesses");
     await assertMember(pool, context);
     const id = randomUUID();
@@ -662,7 +675,6 @@ export async function createBusiness(pool: Pool, context: AuthContext, input: Bu
       RETURNING ${businessColumns}`, values);
     const business = result.rows[0] ?? (idempotencyKey ? (await pool.query<Business>(`SELECT ${businessColumns} FROM businesses WHERE workspace_id=$1 AND owner_user_id=$2 AND create_request_key=$3`, [context.workspaceId, context.userId, idempotencyKey])).rows[0] : undefined);
     if (!business) throw new Error('Could not create company');
-    await setCurrentBusiness(pool, context, business.id);
     return business;
   }
 export async function updateBusiness(pool: Pool, context: AuthContext, businessId: string, input: Partial<BusinessInput>) {

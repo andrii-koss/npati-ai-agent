@@ -1,10 +1,9 @@
 // @vitest-environment jsdom
 import React, { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { MemoryRouter } from "react-router-dom";
+import { MemoryRouter } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { WebsiteBuilderDashboard } from "./WebsiteBuilderDashboard";
-import { getCachedWebsites, updateCachedWebsites } from "./website-builder-cache";
 const authState = vi.hoisted(() => ({ token: "test", serial: 0 }));
 vi.mock("./AuthContext", () => ({ getStoredAuthToken: () => authState.token, getStoredAuthUser: () => ({ id: "test" }) }));
 vi.mock("./i18n", () => ({ useTranslation: () => ({ language: "en", t: (s: string) => s }) }));
@@ -207,10 +206,6 @@ describe("Projects catalog company scope and freshness", () => {
     await render();
     expect(host.querySelector("[data-project]")?.textContent).toBe("immediate-first-page");
     await act(async () => { finishCompanies(new Response(JSON.stringify({ companies: [], pagination: { nextCursor: null } }))); });
-  });
-  it("does not use another company's latest cache for an uncached company", () => {
-    updateCachedWebsites("a", [project("a-project", "a")]);
-    expect(getCachedWebsites("b")).toBeNull();
   });
   it("loads all company pages so projects of later companies are reachable", async () => {
     vi.stubGlobal("fetch", vi.fn(async (url: string) => new Response(JSON.stringify(url.includes("/projects") ? { projects: [] }

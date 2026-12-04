@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate } from "react-router";
 import { getStoredAuthToken } from "./AuthContext";
 
 export type CodeExecutionMode = "global" | "company" | "sandbox";
@@ -16,11 +16,11 @@ export function CodeExecutionModeControl({ companyId, isUk, value, canManage, on
   const [busy, setBusy] = useState(false);
   const mode = value?.mode ?? "company";
   const copy = isUk ? {
-    global: "Вихідний код NPATI та інтерфейс усіх вкладок у Creator Workspace.",
+    global: "Вихідний код Npati та інтерфейс усіх вкладок у Creator Workspace.",
     company: "Агенти компанії, чат, код-проєкти, sandbox і Data Studio.",
     sandbox: "Лише sandbox і Data Studio вибраного проєкту.",
   } : {
-    global: "NPATI source code and the interface of every tab in Creator Workspace.",
+    global: "Npati source code and the interface of every tab in Creator Workspace.",
     company: "Company agents, chat, code projects, sandbox and Data Studio.",
     sandbox: "Only the selected project's sandbox and Data Studio.",
   };
@@ -79,11 +79,11 @@ export function CodeExecutionModeControl({ companyId, isUk, value, canManage, on
       {mode === "global" && (
         <div>
           {value?.creatorConfigured && !value.sourceAccessGranted && <p className="ds-muted">{isUk
-            ? "Для роботи з вихідним кодом NPATI потрібен доступ власника цієї інсталяції."
-            : "Access to NPATI source code requires authorization from this installation's owner."}</p>}
+            ? "Для роботи з вихідним кодом Npati потрібен доступ власника цієї інсталяції."
+            : "Access to Npati source code requires authorization from this installation's owner."}</p>}
           {!value?.creatorConfigured && <p className="ds-muted">{isUk
-            ? "Підключіть копію репозиторію NPATI до цієї інсталяції, щоб відкрити Creator Workspace."
-            : "Connect an NPATI source checkout to this installation to open Creator Workspace."}</p>}
+            ? "Підключіть копію репозиторію Npati до цієї інсталяції, щоб відкрити Creator Workspace."
+            : "Connect an Npati source checkout to this installation to open Creator Workspace."}</p>}
           <button type="button" className="button-primary" disabled={busy || !value?.creatorConfigured || !value.sourceAccessGranted}
             onClick={() => void openCreator()}>{busy ? (isUk ? "Відкриття…" : "Opening…") : (isUk ? "Відкрити Creator Workspace" : "Open Creator Workspace")}</button>
         </div>

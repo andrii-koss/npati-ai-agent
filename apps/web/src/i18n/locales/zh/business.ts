@@ -4,18 +4,36 @@ export const business = {
   "aiMarketplace": {
     "eyebrow": "设置 · AI",
     "title": "AI 提供商",
-    "description": "连接 AI 提供商，选择 NPATI Agent 可使用的模型。",
+    "description": "连接 AI 提供商，选择 Npati Agent 可使用的模型。",
     "stats": {
       "providersAvailable": "个可用提供商",
       "modelsAvailable": "个可用模型",
       "providersConnected": "个已连接提供商",
       "modelsAdded": "个已添加模型"
     },
+    "usage": {
+      "requestsToday": "今日请求",
+      "requestsWeek": "本周请求",
+      "tokensMonth": "本月令牌",
+      "costMonth": "本月费用",
+      "unpriced": "{{count}} 个请求使用了无定价的模型"
+    },
+    "health": {
+      "label": "模型状态",
+      "healthy": "可用",
+      "degraded": "性能下降",
+      "rateLimited": "已达请求上限",
+      "modelLocked": "已暂停",
+      "authFailed": "密钥被拒绝",
+      "providerDown": "提供商不可用",
+      "connectionBlocked": "连接已被阻止",
+      "unknown": "状态未知"
+    },
     "routing": {
       "kicker": "AI 模式",
       "manualTitle": "手动选择模型",
       "autoTitle": "自动 AI",
-      "manualDesc": "NPATI 仅使用“我的模型”中选定的模型。",
+      "manualDesc": "Npati 仅使用“我的模型”中选定的模型。",
       "autoDesc": "Npati 路由：{{route}}",
       "automatic": "自动",
       "recommended": "推荐",
@@ -48,7 +66,7 @@ export const business = {
       "heading": "我的模型",
       "addedCount": "已添加 {{count}} 个",
       "emptyTitle": "尚未添加模型。",
-      "emptyDesc": "连接提供商，浏览其模型，添加 NPATI 应使用的模型。",
+      "emptyDesc": "连接提供商，浏览其模型，添加 Npati 应使用的模型。",
       "defaultBadge": "默认",
       "setDefault": "设为默认",
       "remove": "移除"
@@ -65,7 +83,7 @@ export const business = {
       "noFoundDesc": "尝试其他搜索词或筛选条件。",
       "exploreProviders": "探索提供商",
       "engineUnavailable": "AI 引擎不可用",
-      "engineErrorPrefix": "NPATI Agent 目前无法加载提供商。",
+      "engineErrorPrefix": "Npati Agent 目前无法加载提供商。",
       "retry": "重试",
       "loadingProviders": "正在加载提供商…"
     },
@@ -193,7 +211,7 @@ export const business = {
       "noModelsTitle": "未返回任何模型。",
       "noModelsDescConnected": "尝试刷新模型或检查提供商连接。",
       "noModelsDescNotConnected": "连接此提供商以发现实时可用的模型。",
-      "addToNpati": "添加至 NPATI",
+      "addToNpati": "添加至 Npati",
       "added": "已添加",
       "connectFirst": "请先连接",
       "connectionHealthy": "连接正常",
@@ -225,7 +243,7 @@ export const business = {
       "openProviderSignIn": "打开提供商登录页面 ↗",
       "openProviderDoc": "打开提供商文档 ↗",
       "optional": "可选",
-      "notConfiguredRuntime": "当前 NPATI 运行环境无法配置此提供商。",
+      "notConfiguredRuntime": "当前 Npati 运行环境无法配置此提供商。",
       "readyToConnect": "准备连接",
       "credentialsRequired": "需要凭据",
       "loginRequired": "需要登录",
@@ -236,7 +254,7 @@ export const business = {
     },
     "oauthCallback": {
       "completing": "正在完成提供商连接…",
-      "missingCode": "回调缺少流程标识或授权码。请返回 NPATI 并粘贴回调 URL。",
+      "missingCode": "回调缺少流程标识或授权码。请返回 Npati 并粘贴回调 URL。",
       "success": "连接成功",
       "failed": "OAuth 连接失败",
       "closeWindow": "您可以关闭此窗口，返回 AI 提供商市场。",
@@ -246,12 +264,12 @@ export const business = {
   "businessSettings": {
     "eyebrow": "设置 · 业务",
     "title": "业务档案",
-    "description": "管理 NPATI 在聊天和建议中使用的业务档案、市场、受众和运营上下文。",
+    "description": "管理 Npati 在聊天和建议中使用的业务档案、市场、受众和运营上下文。",
     "newBusinessTitle": "新业务",
     "newBusinessCopy": "手动创建完整业务档案。您可以稍后更新所有字段。",
     "editDraftCopy": "编辑此业务创意的已保存详情。",
-    "editCopy": "保持 NPATI 所依据的业务事实准确、完整。",
-    "loadingCopy": "管理 NPATI 在聊天和建议中使用的业务上下文。",
+    "editCopy": "保持 Npati 所依据的业务事实准确、完整。",
+    "loadingCopy": "管理 Npati 在聊天和建议中使用的业务上下文。",
     "notFoundError": "此业务不存在，或您的账户无权访问。",
     "backToSettings": "返回设置",
     "backToProfiles": "返回业务档案",
@@ -261,7 +279,7 @@ export const business = {
       "businessProfiles": "个业务档案",
       "allActiveDesc": "所有活跃档案与草稿",
       "activeBusinesses": "个活跃业务",
-      "readyToUse": "可供 NPATI Agent 使用",
+      "readyToUse": "可供 Npati Agent 使用",
       "setupDrafts": "个设置草稿",
       "awaitingCompletion": "待完善的档案",
       "currentContext": "当前上下文",
@@ -274,7 +292,7 @@ export const business = {
     },
     "empty": {
       "title": "尚无业务档案",
-      "description": "创建首个业务档案，为 NPATI 提供所需上下文，以便给出相关建议。"
+      "description": "创建首个业务档案，为 Npati 提供所需上下文，以便给出相关建议。"
     },
     "card": {
       "setupDraft": "设置草稿",
@@ -301,7 +319,7 @@ export const business = {
     },
     "form": {
       "sectionTitle": "业务档案",
-      "sectionDesc": "向 NPATI 提供充足上下文，以便获得相关建议。您可以稍后完善。",
+      "sectionDesc": "向 Npati 提供充足上下文，以便获得相关建议。您可以稍后完善。",
       "businessName": "业务名称",
       "businessNamePlaceholder": "业务名称",
       "optionalForNow": "暂时可选",
@@ -503,7 +521,7 @@ export const business = {
     "runtime": {
       "kicker": "运行环境",
       "title": "委派任务",
-      "subtitle": "主智能体通过 A2A 规划；执行使用 NPATI Auto、流水线或融合模式。",
+      "subtitle": "主智能体通过 A2A 规划；执行使用 Npati Auto、流水线或融合模式。",
       "taskPlaceholder": "向您的 AI 公司分配任务（例如分析竞争对手的产品、综合理想客户画像并生成营销方案）…",
       "executionMode": "执行模式：",
       "autoMode": "由主智能体自动处理",
@@ -539,7 +557,7 @@ export const business = {
     "knowledge": {
       "kicker": "上下文",
       "title": "公司知识",
-      "subtitle": "私密 MinIO 文档、NPATI 嵌入与重排序。",
+      "subtitle": "私密 MinIO 文档、Npati 嵌入与重排序。",
       "documentsTitle": "知识文档",
       "uploadDoc": "上传文档",
       "uploading": "正在上传…",
@@ -597,11 +615,11 @@ export const business = {
       "description": "描述",
       "ai": "AI",
       "model": "模型",
-      "autoNpati": "自动  -  NPATI",
+      "autoNpati": "自动  -  Npati",
       "fallbackModel": "备用模型",
       "loadingModels": "正在加载已连接的模型…",
       "couldNotLoadModels": "无法加载已连接的模型：",
-      "noModelsHint": "“我的模型”中没有模型。自动模式使用 NPATI 路由；请在 AI 提供商中添加模型。",
+      "noModelsHint": "“我的模型”中没有模型。自动模式使用 Npati 路由；请在 AI 提供商中添加模型。",
       "instructions": "指令",
       "systemInstruction": "系统指令",
       "promptGuidelines": "提示指南",

@@ -9,7 +9,7 @@ export const activity = {
       "title": "モデルプロファイル：保守的な代替設定。",
       "emptyHint": "このコンテキストではcode.model_profile.<id>フラグが有効になっていないため、モデルが{{count}} 件の登録済みプロファイルのいずれかに一致しても、すべての実行で保守的なプロファイル（ツール呼び出しは一度に1件、ツール呼び出し機能は自動検出）が使われます。段階的に導入するには、この環境で許可するプロファイルのフラグを有効にしてください。"
     },
-    "heroCopy": "NPATI Agentの306の標準機能を調査・監査します。実際の実行環境でEffective Capability Resolverの境界、ツールの公開範囲、リスクポリシーを検証します。",
+    "heroCopy": "Npati Agentの306の標準機能を調査・監査します。実際の実行環境でEffective Capability Resolverの境界、ツールの公開範囲、リスクポリシーを検証します。",
     "stats": {
       "totalLabel": "機能総数",
       "totalDesc": "検証済みの標準ID 1..306",
@@ -94,7 +94,7 @@ export const activity = {
       "kicker": "検証済みの製品連携",
       "title": "実装済みのメッセージングチャネル",
       "manage": "連携を管理",
-      "sharedRuntime": "共有のNPATI Agent実行環境",
+      "sharedRuntime": "共有のNpati Agent実行環境",
       "loading": "連携状態を読み込み中...",
       "notice": "Agent APIに接続すると、連携状態を確認できます。"
     }

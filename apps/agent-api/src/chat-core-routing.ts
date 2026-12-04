@@ -7,6 +7,12 @@ import { CompanyChatActions } from "./company-chat-actions";
 import { EmailChatActions } from "./email-chat-actions";
 import { WorkspaceChatActions } from "./workspace-chat-actions";
 
+export const NPATI_WEBSITE_SCREENSHOT_HELP = "\n\nWhen asked whether Npati can take website screenshots, answer from these product capabilities in the user's language: " +
+  "The Coding Agent can capture a page of an existing project's running Live Preview with Browser QA (code.preview.screenshot), when enabled. " +
+  "A Company Agent with Browser Use enabled can capture a public webpage as a PNG and attach it to the chat. " +
+  "Explain the applicable path directly. A question about availability alone requires no capture or project changes. " +
+  "Do not infer that the capability is missing from the product because this chat turn has no direct screenshot tool, and do not claim a capture succeeded without a result.";
+
 /** A semantic decision narrows existing capabilities; it never grants permission. */
 export function coreRouteOwns(route: CoreChatRoute | undefined, capability: CoreChatCapability): boolean {
   return !route || route.capability === capability || Boolean(route.also?.includes(capability));

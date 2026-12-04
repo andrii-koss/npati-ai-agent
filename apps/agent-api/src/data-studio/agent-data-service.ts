@@ -133,19 +133,18 @@ export class AgentDataStudioService {
     private readonly authService?: ProjectAuthService,
     /** D7: dev → prod promote (approval-gated). */
     private readonly promote?: PromoteService,
-    private readonly backendCreator?: (ctx: AuthContext, companyId: string, projectId: string, name: string) => Promise<{ created: boolean; backend: { id: string; name: string; status: string }; environment: Record<string,string> }>,
+    private readonly backendCreator?: (ctx: AuthContext, companyId: string, projectId: string, name: string, replaceSharedBackendId?: string) => Promise<{ created: boolean; backend: { id: string; name: string; status: string }; environment: Record<string,string> }>,
   ) {}
 
 
   async createBackend(ctx: AuthContext, companyId: string, projectId: string, input: { name: string; reason: string; separate?: boolean }) {
     const project = await this.store.getProject(ctx, companyId, projectId);
     // Creating reuses the attached database, so a project that shares one first leaves it; the other project keeps it.
-    if (input.separate && project.dataBackendId && this.store.listProjects) {
-      const shared = (await this.store.listProjects(ctx, companyId)).some((other) => other.id !== projectId && other.dataBackendId === project.dataBackendId);
-      if (shared) await this.repository.attach(ctx, companyId, projectId, null, project.dataBackendId);
-    }
+    const shared = input.separate && project.dataBackendId && this.store.listProjects
+      ? (await this.store.listProjects(ctx, companyId)).some((other) => other.id !== projectId && other.dataBackendId === project.dataBackendId)
+      : false;
     if (!this.backendCreator) throw new DataStudioError(503,"create_backend","Database provisioning is unavailable",true,"PROJECT_DATABASE_UNAVAILABLE");
-    const result = await this.backendCreator(ctx, companyId, projectId, input.name);
+    const result = await this.backendCreator(ctx, companyId, projectId, input.name, shared ? project.dataBackendId ?? undefined : undefined);
     const { backend } = await this.context(ctx, companyId, projectId);
     await syncProjectMdSchema(ctx, companyId, projectId, backend.name, await this.provider.introspectSchema(backend,"dev"), this.workspace);
     return { ...result, apiContract: PROJECT_DATA_API_CONTRACT, ...(result.environment?.PROJECT_PUBLISHABLE_KEY ? { browserAccess: projectBrowserAccess(projectId, result.environment.PROJECT_PUBLISHABLE_KEY) } : {}), reason: input.reason, userMessage: result.created ? "Created database: " + result.backend.name : "Using existing database: " + result.backend.name };

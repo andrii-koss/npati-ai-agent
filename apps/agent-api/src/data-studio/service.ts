@@ -22,7 +22,7 @@ export class DataBackendService {
 
 
   /** Explicit agent request only; retries resume the same reserved database. */
-  async ensureForProject(ctx: AuthContext, companyId: string, projectId: string, name: string, onReady?: (backend: DataBackend) => Promise<Record<string,string>>) {
+  async ensureForProject(ctx: AuthContext, companyId: string, projectId: string, name: string, onReady?: (backend: DataBackend) => Promise<Record<string,string>>, replaceSharedBackendId?: string) {
     await this.store.getProject(ctx, companyId, projectId);
     name = name.trim();
     if (!name || name.length > 200) throw new DataStudioError(400,"create_backend","Name must be 1-200 characters",false,"INVALID_NAME");
@@ -35,7 +35,7 @@ export class DataBackendService {
       if (!locked) throw new DataStudioError(409, "create_backend", "Database creation for this project is already in progress; retry shortly", true, "DATABASE_CREATION_BUSY");
       const project = await this.store.getProject(ctx, companyId, projectId);
       if (project.status === "archived" || ["soft_deleted","purging","deleted"].includes(project.status)) throw new DataStudioError(409,"create_backend","Inactive project cannot create a database",false,"PROJECT_INACTIVE");
-      if (project.dataBackendId) {
+      if (project.dataBackendId && project.dataBackendId !== replaceSharedBackendId) {
         const backend = await this.repository.get(ctx, companyId, project.dataBackendId);
         const created = backend.status !== "ready";
         const ready = created ? await this.activate(ctx, companyId, backend.id) : backend;
@@ -43,7 +43,7 @@ export class DataBackendService {
       }
       this.available();
       // Attach the metadata reservation before provisioning so failures/restarts can resume it.
-      const backend = await this.repository.reserveForProject(ctx, companyId, projectId, name);
+      const backend = await this.repository.reserveForProject(ctx, companyId, projectId, name, replaceSharedBackendId);
       const ready = await this.activate(ctx, companyId, backend.id);
       return { created: true, backend: { id: ready.id, name: ready.name, status: ready.status }, ...(onReady ? { environment: await onReady(ready) } : {}) };
     } finally {

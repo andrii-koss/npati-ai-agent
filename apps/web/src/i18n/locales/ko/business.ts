@@ -4,18 +4,36 @@ export const business = {
   "aiMarketplace": {
     "eyebrow": "설정 · AI",
     "title": "AI 제공업체",
-    "description": "AI 제공업체를 연결하고 NPATI Agent가 사용할 모델을 선택하세요.",
+    "description": "AI 제공업체를 연결하고 Npati Agent가 사용할 모델을 선택하세요.",
     "stats": {
       "providersAvailable": "사용 가능한 제공업체",
       "modelsAvailable": "사용 가능한 모델",
       "providersConnected": "연결된 제공업체",
       "modelsAdded": "추가된 모델"
     },
+    "usage": {
+      "requestsToday": "오늘 요청",
+      "requestsWeek": "이번 주 요청",
+      "tokensMonth": "이번 달 토큰",
+      "costMonth": "이번 달 비용",
+      "unpriced": "가격이 없는 모델 요청 {{count}}건"
+    },
+    "health": {
+      "label": "모델 상태",
+      "healthy": "사용 가능",
+      "degraded": "성능 저하",
+      "rateLimited": "요청 한도 도달",
+      "modelLocked": "일시 중지됨",
+      "authFailed": "키가 거부됨",
+      "providerDown": "공급자 중단",
+      "connectionBlocked": "연결 차단됨",
+      "unknown": "상태 알 수 없음"
+    },
     "routing": {
       "kicker": "AI 모드",
       "manualTitle": "수동 모델",
       "autoTitle": "자동 AI",
-      "manualDesc": "NPATI는 내 모델에서 선택한 모델만 사용합니다.",
+      "manualDesc": "Npati는 내 모델에서 선택한 모델만 사용합니다.",
       "autoDesc": "Npati 경로: {{route}}",
       "automatic": "자동",
       "recommended": "권장",
@@ -48,7 +66,7 @@ export const business = {
       "heading": "내 모델",
       "addedCount": "{{count}}개 추가됨",
       "emptyTitle": "추가된 모델이 아직 없습니다.",
-      "emptyDesc": "제공업체를 연결하고 모델을 살펴본 후 NPATI가 사용할 모델을 추가하세요.",
+      "emptyDesc": "제공업체를 연결하고 모델을 살펴본 후 Npati가 사용할 모델을 추가하세요.",
       "defaultBadge": "기본",
       "setDefault": "기본값으로 설정",
       "remove": "제거"
@@ -65,7 +83,7 @@ export const business = {
       "noFoundDesc": "다른 검색어나 필터를 사용해 보세요.",
       "exploreProviders": "제공업체 탐색",
       "engineUnavailable": "AI 엔진을 사용할 수 없음",
-      "engineErrorPrefix": "지금은 NPATI Agent가 제공업체를 불러올 수 없습니다.",
+      "engineErrorPrefix": "지금은 Npati Agent가 제공업체를 불러올 수 없습니다.",
       "retry": "다시 시도",
       "loadingProviders": "제공업체 불러오는 중…"
     },
@@ -193,7 +211,7 @@ export const business = {
       "noModelsTitle": "반환된 모델이 없습니다.",
       "noModelsDescConnected": "모델을 새로고침하거나 제공업체 연결을 확인하세요.",
       "noModelsDescNotConnected": "이 제공업체를 연결하여 현재 사용 가능한 모델을 확인하세요.",
-      "addToNpati": "NPATI에 추가",
+      "addToNpati": "Npati에 추가",
       "added": "추가됨",
       "connectFirst": "먼저 연결하세요",
       "connectionHealthy": "연결이 정상입니다",
@@ -225,7 +243,7 @@ export const business = {
       "openProviderSignIn": "제공업체 로그인 열기 ↗",
       "openProviderDoc": "제공업체 문서 열기 ↗",
       "optional": "선택 사항",
-      "notConfiguredRuntime": "현재 NPATI 실행 환경에서는 이 제공업체를 구성할 수 없습니다.",
+      "notConfiguredRuntime": "현재 Npati 실행 환경에서는 이 제공업체를 구성할 수 없습니다.",
       "readyToConnect": "연결 준비 완료",
       "credentialsRequired": "인증 정보 필요",
       "loginRequired": "로그인 필요",
@@ -236,7 +254,7 @@ export const business = {
     },
     "oauthCallback": {
       "completing": "제공업체 연결 완료 중…",
-      "missingCode": "콜백에 흐름 또는 인증 코드가 없습니다. NPATI로 돌아가 콜백 URL을 붙여 넣으세요.",
+      "missingCode": "콜백에 흐름 또는 인증 코드가 없습니다. Npati로 돌아가 콜백 URL을 붙여 넣으세요.",
       "success": "연결 완료",
       "failed": "OAuth 연결 실패",
       "closeWindow": "이 창을 닫고 AI 제공업체 마켓플레이스로 돌아갈 수 있습니다.",
@@ -246,12 +264,12 @@ export const business = {
   "businessSettings": {
     "eyebrow": "설정 · 비즈니스",
     "title": "비즈니스 프로필",
-    "description": "NPATI가 채팅과 추천에 사용하는 비즈니스 프로필, 시장, 고객층 및 운영 맥락을 관리합니다.",
+    "description": "Npati가 채팅과 추천에 사용하는 비즈니스 프로필, 시장, 고객층 및 운영 맥락을 관리합니다.",
     "newBusinessTitle": "새 비즈니스",
     "newBusinessCopy": "완전한 비즈니스 프로필을 직접 만드세요. 모든 항목은 나중에 수정할 수 있습니다.",
     "editDraftCopy": "이 사업 아이디어의 저장된 세부 정보를 수정하세요.",
-    "editCopy": "NPATI가 참고하는 비즈니스 정보를 정확하고 완전하게 유지하세요.",
-    "loadingCopy": "NPATI가 채팅과 추천에 사용하는 비즈니스 맥락을 관리합니다.",
+    "editCopy": "Npati가 참고하는 비즈니스 정보를 정확하고 완전하게 유지하세요.",
+    "loadingCopy": "Npati가 채팅과 추천에 사용하는 비즈니스 맥락을 관리합니다.",
     "notFoundError": "이 비즈니스가 없거나 현재 사용자에게 접근 권한이 없습니다.",
     "backToSettings": "설정으로 돌아가기",
     "backToProfiles": "비즈니스 프로필로 돌아가기",
@@ -261,7 +279,7 @@ export const business = {
       "businessProfiles": "비즈니스 프로필",
       "allActiveDesc": "활성 프로필 및 초안 전체",
       "activeBusinesses": "활성 비즈니스",
-      "readyToUse": "NPATI Agent에서 사용 준비 완료",
+      "readyToUse": "Npati Agent에서 사용 준비 완료",
       "setupDrafts": "설정 초안",
       "awaitingCompletion": "완성을 기다리는 프로필",
       "currentContext": "현재 맥락",
@@ -274,7 +292,7 @@ export const business = {
     },
     "empty": {
       "title": "비즈니스 프로필이 아직 없습니다",
-      "description": "첫 비즈니스 프로필을 만들어 NPATI가 관련성 높은 추천을 할 수 있도록 맥락을 제공하세요."
+      "description": "첫 비즈니스 프로필을 만들어 Npati가 관련성 높은 추천을 할 수 있도록 맥락을 제공하세요."
     },
     "card": {
       "setupDraft": "설정 초안",
@@ -301,7 +319,7 @@ export const business = {
     },
     "form": {
       "sectionTitle": "비즈니스 프로필",
-      "sectionDesc": "관련성 높은 추천을 위해 NPATI에 충분한 맥락을 제공하세요. 나중에 보완할 수 있습니다.",
+      "sectionDesc": "관련성 높은 추천을 위해 Npati에 충분한 맥락을 제공하세요. 나중에 보완할 수 있습니다.",
       "businessName": "비즈니스 이름",
       "businessNamePlaceholder": "비즈니스 이름",
       "optionalForNow": "지금은 선택 사항",
@@ -503,7 +521,7 @@ export const business = {
     "runtime": {
       "kicker": "실행 환경",
       "title": "작업 위임",
-      "subtitle": "주 에이전트가 A2A로 계획하고 NPATI 자동, 파이프라인 또는 융합 방식으로 실행합니다.",
+      "subtitle": "주 에이전트가 A2A로 계획하고 Npati 자동, 파이프라인 또는 융합 방식으로 실행합니다.",
       "taskPlaceholder": "AI 회사에 작업을 지시하세요(예: 경쟁사 제안 감사, 이상적인 고객 프로필 종합 및 마케팅 계획 작성)...",
       "executionMode": "실행 모드:",
       "autoMode": "주 에이전트가 자동 선택",
@@ -539,7 +557,7 @@ export const business = {
     "knowledge": {
       "kicker": "맥락",
       "title": "회사 지식",
-      "subtitle": "비공개 MinIO 문서, NPATI 임베딩 및 재순위화.",
+      "subtitle": "비공개 MinIO 문서, Npati 임베딩 및 재순위화.",
       "documentsTitle": "지식 문서",
       "uploadDoc": "문서 업로드",
       "uploading": "업로드 중...",
@@ -597,11 +615,11 @@ export const business = {
       "description": "설명",
       "ai": "AI",
       "model": "모델",
-      "autoNpati": "자동  -  NPATI",
+      "autoNpati": "자동  -  Npati",
       "fallbackModel": "대체 모델",
       "loadingModels": "연결된 모델 불러오는 중...",
       "couldNotLoadModels": "연결된 모델을 불러오지 못했습니다:",
-      "noModelsHint": "내 모델에 모델이 없습니다. 자동 모드는 NPATI 라우팅을 사용합니다. AI 제공업체에서 모델을 추가하세요.",
+      "noModelsHint": "내 모델에 모델이 없습니다. 자동 모드는 Npati 라우팅을 사용합니다. AI 제공업체에서 모델을 추가하세요.",
       "instructions": "지침",
       "systemInstruction": "시스템 지침",
       "promptGuidelines": "프롬프트 지침",

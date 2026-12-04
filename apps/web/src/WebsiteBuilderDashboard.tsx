@@ -1,6 +1,6 @@
 import { CompanyScopeSelect } from "./CompanyScopeSelect";
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router";
 import { getStoredAuthToken } from "./AuthContext";
 import { writeProjectFile } from "./project-files-client";
 import { confirmModal, promptModal } from "./ConfirmDialog";
@@ -17,7 +17,6 @@ import {
   slugifyProjectName,
   getWebsiteAdapter,
   type WebsiteDocument,
-  type WebsiteDomainConfig,
 } from "@npati/shared";
 import {
   chooseAvailableCompanyId,
@@ -46,6 +45,7 @@ import { CatalogScrollToTop } from "./CatalogScrollToTop";
 import { apiGet, apiSend } from "./code-workspace-page-types";
 import { productionEndpoint, useProjectProduction, type ProductionDraftLimits, type ProductionStatus } from "./code-workspace/project-production";
 import { projectDomain, useProductionCapabilities } from "./website-builder-production";
+import { buildWebsiteDeploymentSettings } from "./website-deployment-settings";
 
 export function WebsiteBuilderDashboard() {
   const navigate = useNavigate();
@@ -266,47 +266,11 @@ export function WebsiteBuilderDashboard() {
     setError("");
     let createdForPublication: WebsiteProject | null = null;
     try {
-      // Determine domain: use custom domain if provided, otherwise generate temporary technical preview domain
-      const slug = name.trim().toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "site";
-      const userDomainTrimmed = projectDomain(domain);
-      const randomSuffix = Math.random().toString(36).substring(2, 6);
-      const technicalDomain = `${slug}-${randomSuffix}.preview.npati.com`;
-      const finalDomain = userDomainTrimmed || technicalDomain;
-      const isTechnical = !userDomainTrimmed;
-      const aliasDomain = projectDomain(alias.domain);
-
-      const domainConfig: WebsiteDomainConfig = {
-        domain: finalDomain,
-        isTechnicalDomain: isTechnical,
-        path: internalPath.trim() || "/",
-        stripPath,
-        port: containerPort,
-        customEntrypoint: useCustomEntrypoint,
-        entrypoints: useCustomEntrypoint
-          ? customEntrypoint.split(",").map((s) => s.trim()).filter(Boolean)
-          : ["web", "websecure"],
-        sslCertificate: autoSsl && canUseSsl,
-        certificateProvider: autoSsl && canUseSsl ? "letsencrypt" : "none",
-      };
-      const entrypoints = [...new Set(domainConfig.entrypoints)].sort().join(",");
-      const entrypoint = !useCustomEntrypoint || entrypoints === "web,websecure" ? "auto" : entrypoints;
-      let environment: unknown;
-      if (publish && runtimeEnvironment.trim()) {
-        try { environment = JSON.parse(runtimeEnvironment); }
-        catch { throw new Error(language === "uk" ? "Введіть змінні середовища як об’єкт JSON." : "Enter runtime environment variables as a JSON object."); }
-      }
-      const settings = {
-        domain: userDomainTrimmed, aliasDomain, redirectAlias: alias.redirect,
-        path: domainConfig.path ?? "/", stripPath, port: domainConfig.port,
-        entrypoint, tls: domainConfig.sslCertificate, limits,
-        environment,
-      };
-      const deploymentConfigData = JSON.stringify({
-        domain: finalDomain, isTechnicalDomain: isTechnical, path: domainConfig.path, stripPath,
-        port: domainConfig.port, entrypoints: domainConfig.entrypoints, customEntrypoint: useCustomEntrypoint,
-        ssl: domainConfig.sslCertificate ? "Let's Encrypt" : "Disabled",
-        ...(productionEnabled ? { productionLimits: limits, aliasDomain, redirectAlias: alias.redirect } : {}),
-      }, null, 2);
+      // Domain (custom, or a temporary technical preview domain), Production settings and deployment.json.
+      const { userDomainTrimmed, aliasDomain, finalDomain, domainConfig, settings, deploymentConfigData } = buildWebsiteDeploymentSettings({
+        name, domain, alias, internalPath, stripPath, containerPort, useCustomEntrypoint, customEntrypoint,
+        sslCertificate: autoSsl && canUseSsl, runtimeEnvironment, publish, productionEnabled, limits, language,
+      });
       const publishProject = (project: WebsiteProject) => apiSend<ProductionStatus>("POST",
         productionEndpoint(project.companyId, project.id), settings);
 
@@ -350,7 +314,7 @@ export function WebsiteBuilderDashboard() {
         }
         if ((primaryChanged || aliasChanged) && !(await production.control({
           action: "domains",
-          ...(primaryChanged ? { domain: userDomainTrimmed, tls: settings.tls, entrypoint } : {}),
+          ...(primaryChanged ? { domain: userDomainTrimmed, tls: settings.tls, entrypoint: settings.entrypoint } : {}),
           ...(aliasChanged ? { aliasDomain, redirectAlias: alias.redirect } : {}),
         }, setError))) return;
         if (!productionEnabled) void apiFetch(

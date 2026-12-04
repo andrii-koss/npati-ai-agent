@@ -1,4 +1,4 @@
-import type { ChatMessage, ChatToolCall, ModelInfo } from "./types";
+import type { ChatMessage, ChatToolCall, ModelInfo, OmniRouteResilienceSnapshot, WebSearchResponse } from "./types";
 
 export function requestSignal(signal: AbortSignal | undefined, timeoutMs: number) {
   const timeout = AbortSignal.timeout(timeoutMs);
@@ -173,7 +173,8 @@ export function chatUsage(payload: Record<string, unknown>) {
   const totalTokens = Number(usage.total_tokens ?? usage.totalTokenCount ?? promptTokens + completionTokens);
   const promptTokensDetails = usage.prompt_tokens_details as Record<string, unknown> | undefined;
   const inputTokensDetails = usage.input_tokens_details as Record<string, unknown> | undefined;
-  const cachedTokens = Number(usage.cached_tokens ?? promptTokensDetails?.cached_tokens ?? inputTokensDetails?.cached_tokens ?? 0);
+  // DeepSeek reports cache hits as prompt_cache_hit_tokens; OpenAI-style providers in prompt_tokens_details.
+  const cachedTokens = Number(usage.cached_tokens ?? promptTokensDetails?.cached_tokens ?? inputTokensDetails?.cached_tokens ?? usage.prompt_cache_hit_tokens ?? 0);
   if (![promptTokens, completionTokens, totalTokens, cachedTokens].every(Number.isFinite)) return undefined;
   return {
     promptTokens,
@@ -181,6 +182,28 @@ export function chatUsage(payload: Record<string, unknown>) {
     totalTokens,
     ...(cachedTokens > 0 ? { cachedTokens } : {}),
   };
+}
+
+/** Output tokens reserved for a metered call that sets no max_tokens (the actual usage is charged afterwards). */
+export const METERED_DEFAULT_OUTPUT_TOKENS = 8192;
+
+/**
+ * Estimate text and visual inputs separately for the credit hold. The charge uses the provider?s reported usage.
+ */
+export function estimatePromptTokens(messages: ChatMessage[], tools: unknown, model: string): number {
+  // DeepSeek Flash resizes each image and caps it at 1024 tokens (its Vision API guide).
+  const perImage = model === "deepseek/deepseek-flash" ? 1024 : 8192;
+  let imageTokens = 0;
+  const estimateMessages = messages.map((message) => Array.isArray(message.content) ? {
+    ...message,
+    content: message.content.map((part) => {
+      if (part.type !== "image_url") return part;
+      imageTokens += perImage;
+      return { ...part, image_url: { ...part.image_url, url: "" } };
+    }),
+  } : message);
+  const text = JSON.stringify(estimateMessages) + (tools ? JSON.stringify(tools) : "");
+  return Math.ceil(text.length / 4) + imageTokens;
 }
 
 export function matchesAscii(data: Uint8Array, offset: number, value: string) {
@@ -227,4 +250,63 @@ export function normalizeM4aContainer(data: Uint8Array, filename: string) {
     if (matchesAscii(normalized, offset, "3gp")) normalized.set(m4aBrand, offset);
   }
   return normalized;
+}
+
+/** True for an absolute http(s) URL with a host; search results without one cannot be cited or opened. */
+export function isAbsoluteWebUrl(value: string): boolean {
+  // Checked on the raw text: the URL parser reads `http:///go/v1/x` as host "go" because it collapses the slashes.
+  if (!/^https?:\/\/[^/\\?#\s]/i.test(value)) return false;
+  try {
+    const url = new URL(value);
+    return (url.protocol === "https:" || url.protocol === "http:") && url.hostname.length > 0;
+  } catch {
+    return false;
+  }
+}
+
+type SearchPayload = {
+  provider?: string; query?: string; cached?: boolean;
+  results?: Array<{ title?: string; url?: string; snippet?: string; position?: number; published_at?: string | null; citation?: { provider?: string; retrieved_at?: string } }>;
+};
+
+/** OmniRoute /v1/search answer as NPATI reports it. */
+export function normalizeWebSearch(payload: SearchPayload, query: string): WebSearchResponse {
+  return {
+    provider: payload.provider ?? "unknown",
+    query: payload.query ?? query,
+    cached: payload.cached === true,
+    // A result must point at a real page: a search engine that breaks can return a relative or host-less link
+    // (SearXNG's Brave engine produced `http:///go/v1/...`), which an agent can neither cite nor open.
+    results: (payload.results ?? []).filter((item) => typeof item.url === "string" && typeof item.title === "string" && isAbsoluteWebUrl(item.url)).map((item) => ({
+      title: item.title!, url: item.url!, snippet: item.snippet || undefined,
+      source: item.citation?.provider ?? payload.provider,
+      publishedAt: item.published_at ?? undefined,
+      position: item.position,
+      retrievedAt: item.citation?.retrieved_at,
+    })),
+  };
+}
+
+/** OmniRoute /api/resilience and /api/monitoring/health as the routing status NPATI shows. */
+export function resilienceSnapshot(configuration: OmniRouteResilienceSnapshot["configuration"], runtime: Record<string, unknown>): OmniRouteResilienceSnapshot {
+  return {
+    source: "omniroute",
+    configuration: {
+      requestQueue: configuration.requestQueue,
+      connectionCooldown: configuration.connectionCooldown,
+      providerBreaker: configuration.providerBreaker,
+      waitForCooldown: configuration.waitForCooldown,
+      comboCooldownWait: configuration.comboCooldownWait,
+      quotaShareConcurrencyLimit: configuration.quotaShareConcurrencyLimit,
+      providerCooldown: configuration.providerCooldown,
+      providerQuotaOverrides: configuration.providerQuotaOverrides,
+    },
+    runtime: {
+      status: typeof runtime.status === "string" ? runtime.status : "unknown",
+      providerBreakers: Array.isArray(runtime.providerBreakers) ? runtime.providerBreakers : [],
+      lockouts: Array.isArray(runtime.lockouts) ? runtime.lockouts : [],
+      adaptiveAdmission: runtime.adaptiveAdmission ?? null,
+      chatAdmission: runtime.chatAdmission ?? null,
+    },
+  };
 }

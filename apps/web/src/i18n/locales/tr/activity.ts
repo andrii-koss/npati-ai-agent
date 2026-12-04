@@ -9,7 +9,7 @@ export const activity = {
       "title": "Model profilleri: temkinli yedek yaklaşım.",
       "emptyHint": "Bu bağlamda hiçbir code.model_profile.<id> bayrağı etkin olmadığından, model {{count}} kayıtlı profilden biriyle eşleşse bile her çalıştırma temkinli profili kullanır (bir kerede tek araç çağrısı, otomatik algılanan araç çağırma desteği). Kullanıma almayı başlatmak için bu dağıtımın izin verdiği profillerin bayraklarını etkinleştirin."
     },
-    "heroCopy": "NPATI Agent'ın 306 standart yeteneğini keşfedin ve denetleyin. Gerçek çalışma ortamında Effective Capability Resolver sınırlarını, araç görünürlüğünü ve risk politikalarını doğrulayın.",
+    "heroCopy": "Npati Agent'ın 306 standart yeteneğini keşfedin ve denetleyin. Gerçek çalışma ortamında Effective Capability Resolver sınırlarını, araç görünürlüğünü ve risk politikalarını doğrulayın.",
     "stats": {
       "totalLabel": "toplam yetenek",
       "totalDesc": "Doğrulanmış 1..306 standart kimlik",
@@ -94,7 +94,7 @@ export const activity = {
       "kicker": "Doğrulanmış ürün entegrasyonları",
       "title": "Uygulanmış mesajlaşma kanalları",
       "manage": "Entegrasyonları yönet",
-      "sharedRuntime": "Paylaşılan NPATI Agent çalışma ortamı",
+      "sharedRuntime": "Paylaşılan Npati Agent çalışma ortamı",
       "loading": "Entegrasyon durumu yükleniyor...",
       "notice": "Entegrasyon durumu Agent API bağlandığında kullanılabilir."
     }

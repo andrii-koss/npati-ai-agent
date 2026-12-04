@@ -1,0 +1,376 @@
+/* NPATI Agent plans & credits: the AI page panel, /settings/billing and the Credits dialog. */
+
+.billing-panel {
+  margin-bottom: 18px;
+  padding: 24px 26px;
+  background: white;
+  border: 1px solid var(--npati-gray-100);
+  border-radius: 20px;
+  display: grid;
+  gap: 16px;
+}
+.billing-panel-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+.billing-panel-head h2 { margin: 2px 0 4px; font-size: 20px; }
+.billing-panel-head p { margin: 0; color: var(--npati-gray-500); }
+.billing-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+
+.billing-meter { height: 10px; border-radius: 999px; background: var(--npati-gray-100); overflow: hidden; }
+.billing-meter > span { display: block; height: 100%; background: var(--npati-black); border-radius: inherit; transition: width .3s ease; }
+.billing-meter.warn > span { background: #d97706; }
+.billing-meter.empty > span { background: var(--npati-red); }
+
+.billing-wallets { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 10px; }
+.billing-wallets div { padding: 12px 14px; border-radius: 14px; background: var(--npati-gray-50); }
+.billing-wallets strong { display: block; font-size: 18px; }
+.billing-wallets span { color: var(--npati-gray-500); font-size: 13px; }
+
+.billing-notice { padding: 12px 14px; border-radius: 12px; background: var(--npati-gray-50); color: var(--npati-gray-700); font-size: 14px; }
+.billing-notice.success { background: #ecfdf3; color: #05603a; }
+.billing-notice.error { background: #fef3f2; color: #b42318; }
+.billing-notice.warn { background: #fffaeb; color: #93370d; }
+
+.billing-page { display: grid; gap: 24px; container-type: inline-size; }
+.billing-page > .marketplace-hero { margin-bottom: 0; }
+
+.billing-interval {
+  display: inline-flex;
+  justify-self: center;
+  gap: 4px;
+  padding: 4px;
+  border: 1px solid var(--npati-gray-100);
+  border-radius: 999px;
+  background: var(--npati-gray-50);
+}
+.billing-interval button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 14px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--npati-gray-700);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 650;
+  cursor: pointer;
+}
+.billing-interval button.active { background: #fff; color: var(--npati-black); box-shadow: 0 1px 3px rgb(0 0 0 / 10%); }
+.billing-interval small { padding: 2px 6px; border-radius: 999px; background: #fff1f2; color: var(--npati-red); font-size: 11px; font-weight: 700; }
+
+.billing-plans {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+  width: min(1040px, 100%);
+  justify-self: center;
+}
+.billing-plan {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: 20px 22px;
+  border: 1px solid #e5e5e5;
+  border-radius: var(--npati-radius);
+  background: #fff;
+  box-shadow: 0 8px 24px rgb(15 23 42 / 7%), 0 0 0 1px rgb(0 0 0 / 2%);
+}
+.billing-plan.recommended { border-color: #e32c26; }
+/* The plan chosen on the landing page (?plan=…). */
+.billing-plan.selected { border-color: #e32c26; box-shadow: 0 0 0 3px rgb(227 44 38 / 18%), 0 8px 24px rgb(15 23 42 / 7%); }
+.billing-plan-badge {
+  position: absolute;
+  inset-block-start: -12px;
+  inset-inline-start: 20px;
+  padding: 3px 12px;
+  border: 1px solid #f2b6bd;
+  border-radius: 999px;
+  background: #fff;
+  color: var(--npati-red);
+  box-shadow: 0 4px 14px rgb(17 17 17 / 5%);
+  font-size: 10.5px;
+  font-weight: 750;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+}
+.billing-plan h3 { margin: 0; font-size: 18px; line-height: 1.2; letter-spacing: -.02em; }
+.billing-plan-audience,
+.billing-plan-sub { margin: 2px 0 0; color: #404040; font-size: 13px; line-height: 1.45; }
+.billing-plan-price { display: flex; align-items: baseline; gap: 6px; margin-top: 12px; }
+.billing-plan-price strong { font-size: 32px; font-weight: 800; line-height: 1; letter-spacing: -.04em; }
+.billing-plan-price span { color: #404040; font-size: 13px; }
+.billing-plan-sub { min-height: 1.45em; }
+.billing-plan ul { display: grid; align-content: start; flex: 1; gap: 6px; margin: 14px 0 0; padding: 0; list-style: none; }
+.billing-plan li { display: flex; align-items: flex-start; gap: 10px; color: var(--npati-black); font-size: 13.5px; line-height: 1.45; }
+.billing-plan li svg { flex: none; margin-top: 2px; color: #e32c26; }
+.billing-plan li.muted { color: var(--npati-gray-500); }
+.billing-plan-unavailable { flex: none; width: 14px; text-align: center; }
+.billing-plan > button { width: 100%; min-height: 42px; margin-top: 16px; padding: 10px 16px; font-size: 15px; line-height: 1.2; }
+
+.billing-plan-placeholder { min-height: 29rem; }
+.billing-plan-placeholder span, .billing-detail-placeholder span {
+  display: block;
+  max-width: 100%;
+  border-radius: 6px;
+  background: var(--npati-gray-100);
+}
+.billing-placeholder-title { width: 34%; height: 18px; }
+.billing-placeholder-caption { width: 72%; height: 11px; margin-top: 8px; }
+.billing-placeholder-price { width: 24%; height: 28px; margin-top: 14px; }
+.billing-placeholder-features { display: grid; align-content: start; flex: 1; gap: 12px; margin-top: 20px; }
+.billing-placeholder-features span { width: 82%; height: 11px; }
+.billing-placeholder-features span:nth-child(even) { width: 66%; }
+.billing-placeholder-button { height: 42px; margin-top: 16px; }
+
+.billing-page > .billing-policy { text-align: center; }
+.billing-history-table { overflow-x: auto; }
+@container (max-width: 780px) {
+  .billing-plans { grid-template-columns: minmax(0, 1fr); max-width: 520px; gap: 24px; }
+}
+
+.billing-section { padding: 24px; border: 1px solid var(--npati-gray-100); border-radius: 20px; background: white; display: grid; gap: 14px; }
+.billing-section h2 { margin: 0; font-size: 20px; }
+.billing-section > p { margin: 0; color: var(--npati-gray-500); }
+.billing-page > .billing-section { width: min(1040px, 100%); min-width: 0; justify-self: center; }
+.billing-detail {
+  gap: 16px;
+  padding: clamp(16px, 3vw, 24px);
+  border-color: #e5e5e5;
+  border-radius: var(--npati-radius);
+  box-shadow: 0 8px 24px rgb(15 23 42 / 7%), 0 0 0 1px rgb(0 0 0 / 2%);
+}
+.billing-detail-header { display: flex; align-items: center; gap: 12px; }
+.billing-detail-header p { margin: 4px 0 0; font-size: 14px; line-height: 1.5; color: var(--npati-gray-600); }
+.billing-detail-icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  color: var(--npati-red);
+}
+.billing-detail-message, .billing-refund-policy { display: flex; align-items: flex-start; gap: 10px; }
+.billing-detail-message svg, .billing-refund-policy svg { flex: none; margin-top: 1px; }
+.billing-detail-placeholder, .billing-detail > .billing-detail-empty {
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--npati-gray-50);
+  color: var(--npati-gray-700);
+  font-size: 14px;
+}
+.billing-detail-placeholder span { width: 160px; height: 18px; }
+.billing-refund-policy { padding-top: 14px; border-top: 1px solid var(--npati-gray-100); color: var(--npati-gray-600); }
+.billing-refund-policy p { margin: 0; font-size: 13px; line-height: 1.55; }
+.billing-detail .billing-history-table { border: 1px solid var(--npati-gray-100); border-radius: 12px; }
+.billing-detail .billing-table th { background: var(--npati-gray-50); }
+.billing-detail .billing-table :is(th, td) { padding-inline: 12px; }
+.billing-detail .billing-table tbody tr:last-child td { border-bottom: 0; }
+.billing-detail .billing-table td:nth-child(3) { white-space: nowrap; }
+
+.billing-packs { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr)); gap: 12px; }
+.billing-pack { padding: 16px; border-radius: 16px; border: 1px solid var(--npati-gray-200); display: grid; gap: 6px; }
+.billing-pack strong { font-size: 20px; }
+.billing-pack span { color: var(--npati-gray-500); font-size: 13px; }
+.billing-pack .billing-actions { margin-top: 6px; }
+
+.billing-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(180px, 100%), 1fr)); gap: 12px; align-items: end; }
+.billing-form label { display: grid; gap: 6px; font-size: 13px; color: var(--npati-gray-600); }
+.billing-form label.inline { display: flex; align-items: center; gap: 8px; grid-column: 1 / -1; font-size: 14px; color: var(--npati-black); }
+.billing-form input, .billing-form select { padding: 9px 10px; border: 1px solid var(--npati-gray-200); border-radius: 10px; font: inherit; }
+
+.billing-table { width: 100%; border-collapse: collapse; font-size: 14px; }
+.billing-table th, .billing-table td { padding: 10px 8px; text-align: left; border-bottom: 1px solid var(--npati-gray-100); }
+.billing-table th { color: var(--npati-gray-500); font-weight: 600; }
+.billing-policy { font-size: 13px; color: var(--npati-gray-500); margin: 0; }
+
+.billing-dialog-backdrop { position: fixed; inset: 0; background: rgba(15, 15, 15, .45); display: grid; place-items: center; z-index: 1000; padding: 16px; }
+.billing-dialog { width: min(460px, 100%); background: white; border-radius: 20px; padding: 26px; display: grid; gap: 14px; box-shadow: 0 20px 60px rgba(0,0,0,.25); }
+.billing-dialog h2 { margin: 0; }
+.billing-dialog p { margin: 0; color: var(--npati-gray-600); }
+.billing-dialog .billing-actions { flex-direction: column; }
+.billing-dialog .billing-actions > * { width: 100%; justify-content: center; text-align: center; }
+
+.billing-button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 10px 16px; border-radius: 12px; border: 1px solid var(--npati-gray-200); background: white; color: var(--npati-black); font-weight: 600; cursor: pointer; text-decoration: none; font-size: 14px; }
+.billing-button.primary { background: var(--npati-black); border-color: var(--npati-black); color: white; }
+.billing-button.danger { color: var(--npati-red); }
+.billing-button:disabled { opacity: .55; cursor: not-allowed; }
+
+/* Administrators: the "Automatic" toggle on a My Models row (offers the model to every account in NPATI Auto). */
+.automatic-toggle { border: 1px solid var(--npati-gray-200); background: white; color: var(--npati-gray-700); border-radius: 999px; padding: 3px 10px; font-size: 12px; font-weight: 700; cursor: pointer; }
+.automatic-toggle.on { background: var(--npati-black); border-color: var(--npati-black); color: white; }
+.automatic-toggle:disabled { opacity: .55; cursor: wait; }
+
+/* ---------------------------------------------------------------- NPATI Auto statistics (/settings/ai/platform)
+   Same layout as the AI page: .ai-marketplace, .marketplace-hero, .overview-grid, .my-models / .routing-panel cards. */
+.platform-stats-page .marketplace-hero { align-items: flex-end; }
+.platform-period-switch { grid-template-columns: repeat(3, 1fr); flex-shrink: 0; }
+.platform-period-switch button { min-width: 108px; }
+
+.platform-table-wrap { overflow-x: auto; border: 1px solid var(--npati-gray-100); border-radius: 14px; }
+.platform-table th { background: var(--npati-gray-50); font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: var(--npati-gray-500); }
+.platform-table td { padding: 12px 14px; }
+.platform-table tr:last-child td { border-bottom: 0; }
+.platform-table .num { text-align: right; font-variant-numeric: tabular-nums; }
+.platform-table .muted { color: var(--npati-gray-500); white-space: nowrap; }
+
+.platform-user { display: flex; align-items: center; gap: 12px; }
+.platform-user strong, .platform-user small { display: block; }
+.platform-user small { color: var(--npati-gray-500); font-size: 11px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+.platform-avatar { width: 34px; height: 34px; flex-shrink: 0; display: grid; place-items: center; border-radius: 50%; background: var(--npati-black); color: white; font-size: 12px; font-weight: 800; letter-spacing: .02em; }
+.platform-avatar .chat-user-avatar-image { border-radius: 50%; }
+.platform-avatar img { display: block; width: 100%; height: 100%; object-fit: cover; }
+
+.platform-credits { display: grid; gap: 6px; min-width: 140px; }
+.platform-credits strong { font-variant-numeric: tabular-nums; }
+.platform-usage-bar { display: block; height: 6px; border-radius: 999px; background: var(--npati-gray-100); overflow: hidden; }
+.platform-usage-bar > span { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, var(--npati-red), #ff5a6a); transition: width .3s ease; }
+.platform-usage-bar.large { height: 10px; margin-top: 14px; max-width: 520px; }
+.platform-usage-bar > span.warn { background: linear-gradient(90deg, #d97706, #f59e0b); }
+
+.platform-two-columns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }
+.platform-two-columns > .my-models { margin-bottom: 18px; display: flex; flex-direction: column; }
+.platform-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.platform-list li { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 14px 16px; border: 1px solid var(--npati-gray-100); border-radius: 14px; transition: border-color 160ms ease, box-shadow 160ms ease; }
+.platform-list li:hover { border-color: rgba(225, 29, 46, 0.3); box-shadow: 0 6px 16px -6px rgba(225, 29, 46, 0.18); }
+.platform-list li > span:first-child strong, .platform-list li > span:first-child small { display: block; }
+.platform-list li > span:first-child small { margin-top: 2px; color: var(--npati-gray-500); font-size: 12px; }
+.platform-features { margin-top: 14px; display: flex; flex-wrap: wrap; gap: 8px; }
+.platform-manage-link { margin-top: auto; align-self: flex-start; text-decoration: none; }
+.platform-two-columns .platform-list + .platform-manage-link,
+.platform-two-columns .empty-inline + .platform-manage-link { margin-top: 16px; }
+
+.platform-safety { align-items: flex-end; }
+.platform-safety > div:first-child { flex: 1; }
+.platform-safety-actions { display: flex; align-items: flex-end; gap: 10px; flex-wrap: wrap; justify-content: flex-end; }
+.platform-budget-field { display: grid; gap: 6px; font-size: 12px; font-weight: 600; color: var(--npati-gray-500); }
+.platform-budget-field input { width: 140px; padding: 10px 12px; border: 1px solid #d4d4d4; border-radius: 12px; font: inherit; font-size: 15px; }
+.platform-budget-field input:focus { outline: none; border-color: var(--npati-black); }
+.platform-danger { color: var(--npati-red) !important; border-color: rgba(225, 29, 46, 0.35) !important; }
+
+@media (max-width: 900px) {
+  .platform-stats-page .marketplace-hero { flex-direction: column; align-items: stretch; }
+  .platform-two-columns { grid-template-columns: 1fr; }
+  .platform-safety { flex-direction: column; align-items: stretch; }
+  .platform-safety-actions { justify-content: flex-start; }
+}
+
+/* ---------------------------------------------------------------- Plan limits in the AI mode panel (Settings → AI)
+   Name, progress line and share used on the first row, with the renewal date below. */
+.plan-limits { display: grid; align-content: start; }
+.plan-limits > .billing-notice { margin-bottom: 10px; }
+.plan-limit-row { display: grid; grid-template-columns: minmax(150px, 0.9fr) minmax(0, 2fr) auto; grid-template-areas: "name line used" "renewal renewal renewal"; align-items: center; gap: 4px 24px; padding: 14px 0; color: inherit; }
+.plan-limit-row:first-child, .billing-notice + .plan-limit-row { padding-top: 4px; }
+.plan-limit-name { grid-area: name; font-size: 15px; font-weight: 600; color: var(--npati-black); }
+.plan-limit-code-label { position: relative; display: inline-block; cursor: help; }
+.plan-limit-tooltip {
+  position: absolute;
+  z-index: 10;
+  inset-block-start: 100%;
+  inset-inline-start: 0;
+  width: min(260px, calc(100vw - 64px));
+  padding: 9px 11px;
+  border: 1px solid var(--npati-gray-100);
+  border-radius: 10px;
+  background: white;
+  box-shadow: 0 4px 16px rgb(17 17 17 / 12%);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.4;
+  visibility: hidden;
+}
+.plan-limit-code-label:is(:hover, :focus-visible) > .plan-limit-tooltip { visibility: visible; }
+.plan-limit-renewal { grid-area: renewal; font-size: 13px; color: var(--npati-gray-500); }
+.plan-limit-line { grid-area: line; display: block; height: 4px; border-radius: 999px; background: var(--npati-gray-100); overflow: hidden; }
+.plan-limit-line > span { display: block; height: 100%; min-width: 0; border-radius: inherit; background: var(--npati-black); transition: width .3s ease; }
+.plan-limit-used { grid-area: used; font-size: 14px; color: var(--npati-gray-500); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.plan-limit-placeholder > :not(.plan-limit-line) { border-radius: 4px; background: var(--npati-gray-100); }
+.plan-limit-placeholder .plan-limit-name { width: min(80px, 100%); height: 18px; }
+.plan-limit-placeholder .plan-limit-used { width: 54px; height: 16px; }
+.plan-limit-placeholder .plan-limit-renewal { width: min(134px, 100%); height: 15px; }
+.plan-limit-row.warn .plan-limit-line > span { background: #d97706; }
+.plan-limit-row.empty .plan-limit-line > span { background: var(--npati-red); }
+.plan-limit-row.empty .plan-limit-used { color: var(--npati-red); }
+@media (max-width: 720px) {
+  .plan-limit-row { grid-template-columns: minmax(0, 1fr) minmax(36px, 1fr) auto; column-gap: 12px; }
+}
+
+.chat-limit-notice-wrap {
+  position: relative;
+  flex: none;
+  width: min(90%, calc(100% - 26px));
+  min-width: 0;
+  margin-block: 0 8px;
+  margin-inline: auto max(5%, 26px);
+}
+.chat-limit-notice {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 12px;
+  padding-inline-start: 8px;
+  border: 1px solid #e5e7eb;
+  border-radius: 26px;
+  background: transparent;
+  color: var(--npati-black);
+  box-shadow: 0 4px 20px rgb(0 0 0 / 6%);
+  font-size: .8125rem;
+  line-height: 1.35;
+  white-space: nowrap;
+}
+.chat-limit-notice-status {
+  margin-inline-start: clamp(0px, calc(100% - 265px), 2%);
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 8px;
+  min-width: 0;
+}
+.chat-limit-notice-label {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+}
+.chat-limit-notice-label span {
+  overflow: hidden;
+  color: var(--npati-gray-600);
+  text-overflow: ellipsis;
+}
+.chat-limit-notice-status time { color: var(--npati-gray-500); }
+.chat-limit-notice-upgrade {
+  flex: none;
+  padding: 3px 8px;
+  border: 1px solid var(--npati-black);
+  border-radius: 999px;
+  background: var(--npati-black);
+  color: #fff;
+  font-size: .6875rem;
+  font-weight: 600;
+  text-decoration: none;
+  transition: all 180ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+.chat-limit-notice-close {
+  position: absolute;
+  inset-block-start: 50%;
+  inset-inline-start: calc(100% + 3px);
+  transform: translateY(-50%);
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--npati-gray-600);
+  cursor: pointer;
+}
+.chat-limit-notice-close:hover { background: var(--npati-gray-100); color: var(--npati-black); }
+@media (max-width: 720px) {
+  .chat-limit-notice { border-radius: 20px; gap: 5px; padding-inline-end: 7px; padding-inline-start: 5px; font-size: .75rem; }
+  .chat-limit-notice-label { gap: 5px; }
+  .chat-limit-notice-upgrade { padding-inline: 7px; font-size: .65625rem; }
+}

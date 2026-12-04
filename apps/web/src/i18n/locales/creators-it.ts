@@ -1,0 +1,75 @@
+import type { CreatorsSchema } from "../schema/creators";
+import { cabinetIt, settingsCardIt } from "./creators-cabinet-it";
+
+export const creatorsIt: CreatorsSchema = {
+  settingsCard: settingsCardIt,
+  cabinet: cabinetIt,
+  common: { kicker: "Creator Program", back: "Indietro", loading: "Caricamento", retry: "Riprova", unavailable: "Il Creator Program non è disponibile in questa installazione.", loadFailed: "Impossibile caricare il tuo stato nel Creator Program." },
+  apply: {
+    title: "Candidatura al Creator Program",
+    intro: "Raccontaci del tuo canale. Ogni candidatura viene esaminata da una persona; nulla viene concesso automaticamente.",
+    signInTitle: "Accedi per candidarti",
+    signInText: "Le candidature sono legate al tuo account Npati. Dopo l'accesso torni a questo modulo.",
+    signIn: "Accedi con Npati",
+    formTitle: "La tua candidatura",
+    required: "Obbligatorio",
+    fields: {
+      displayName: "Nome del creator o del canale", displayNameHint: "Il nome con cui ti conosce il tuo pubblico.",
+      email: "Email", emailHint: "Dal tuo account Npati. Ti scriviamo a questo indirizzo riguardo alla candidatura.",
+      platform: "Piattaforma principale", platformYoutube: "YouTube",
+      channelUrl: "URL del canale", channelUrlHint: "Ad esempio https://www.youtube.com/@yourchannel",
+      language: "Lingua dei contenuti", topic: "Argomento", topicHint: "Ad esempio: piccole imprese, programmazione, produttività.",
+      about: "Cosa intendi realizzare?", aboutHint: "Qualche frase sui video che pianifichi con Npati Agent (da 20 a 1000 caratteri).",
+    },
+    youtube: {
+      title: "Collega il canale YouTube",
+      text: "Il collegamento dimostra che gestisci il canale. Npati legge solo i dati pubblici del canale e non conserva alcun token Google.",
+      connectAfter: "Collega il mio canale YouTube con Google subito dopo l'invio",
+      notConfigured: "Il collegamento a YouTube non è ancora disponibile. Il tuo canale sarà verificato da una persona.",
+      googleNotice: "Google ti chiede di confermare l'accesso in sola lettura. Finché Google non completa la verifica dell'app Npati potrebbe mostrare un avviso; puoi fermarti in qualsiasi momento.",
+    },
+    consent: {
+      terms: "Accetto i termini del Creator Program, inclusa l'indicazione nei miei contenuti dei vantaggi ricevuti.",
+      termsLink: "Leggi i termini",
+      privacy: "Ho letto l'informativa sulla privacy relativa all'uso dei dati della mia candidatura.",
+      privacyLink: "Informativa sulla privacy",
+    },
+    submit: "Invia candidatura", submitting: "Invio in corso", openingGoogle: "Apertura di Google per confermare il tuo canale",
+    invalid: {
+      displayName: "Inserisci il nome del creator o del canale.", contentLanguage: "Scegli la lingua dei tuoi contenuti.", contentTopic: "Inserisci l'argomento dei tuoi contenuti.",
+      channelUrl: "Inserisci l'indirizzo del tuo canale o profilo sulla piattaforma scelta.",
+      about: "Descrivi i contenuti previsti in 20-1000 caratteri.", acceptTerms: "Accetta i termini del Creator Program per candidarti.",
+      acceptPrivacy: "Conferma di aver letto l'informativa sulla privacy.",
+    },
+    errors: {
+      generic: "Impossibile inviare la candidatura. Riprova.", network: "Nessuna connessione a Npati. Controlla la connessione e riprova.",
+      EMAIL_NOT_VERIFIED: "Conferma prima il tuo indirizzo email su npati.com, poi invia di nuovo la candidatura.",
+      TERMS_OUTDATED: "I termini sono cambiati mentre compilavi il modulo. Ricarica la pagina per vederli.",
+      APPLICATION_EXISTS: "Hai già una candidatura in esame.", ALREADY_APPROVED: "Sei già un creator approvato.",
+      REAPPLY_COOLDOWN: "Potrai candidarti di nuovo dopo il {{date}}.", CREATOR_ACCESS_REVOKED: "L'accesso creator è stato revocato per questo account.",
+      CREATOR_PROGRAM_DISABLED: "Il Creator Program al momento non accetta candidature.", ACCOUNT_NOT_ACTIVE: "Questo account non può candidarsi.",
+      INVALID_CHANNEL: "Controlla l'indirizzo del canale.", RATE_LIMITED: "Troppi tentativi. Attendi un po' e riprova.",
+    },
+    existing: {
+      title: "La tua candidatura", pending: "La tua candidatura è in esame. Ti scriveremo quando una persona l'avrà vista.",
+      approved: "Sei un creator approvato.", cooldown: "Potrai candidarti di nuovo dopo il {{date}}.",
+      revoked: "L'accesso creator è stato revocato per questo account.", disabled: "Il Creator Program al momento non accetta candidature.", open: "Apri le impostazioni creator",
+    },
+  },
+  status: {
+    title: "Creator Program", intro: "Lo stato della tua candidatura e il canale collegato.", application: "Candidatura", submittedOn: "Inviata il {{date}}",
+    states: { pending: "In esame", approved: "Approvata", rejected: "Non approvata", withdrawn: "Ritirata" },
+    pendingText: "Una persona sta esaminando la tua candidatura. Nel tuo piano non cambia nulla finché non viene approvata.",
+    rejectedReason: "Motivo: {{reason}}", none: "Non ti sei ancora candidato.", apply: "Candidati al Creator Program",
+    applied: "Candidatura inviata. Stato: in esame.", youtubeTitle: "Canale YouTube", youtubeConnected: "Collegato",
+    youtubeNone: "Nessun canale ancora collegato.", youtubeConnect: "Collega il canale YouTube",
+    youtubeNotConfigured: "Il collegamento a YouTube non è ancora disponibile. Il tuo canale sarà verificato da una persona.",
+    youtubeReturned: "Il tuo canale YouTube è collegato.", youtubeFailed: "Il canale YouTube non è stato collegato.",
+    youtubeReasons: {
+      access_denied: "Hai annullato la conferma su Google.", invalid_state: "Il link di conferma è scaduto. Ricomincia.",
+      channel_taken: "Questo canale è collegato a un altro account.", too_many_channels: "Hai collegato il numero massimo di canali.",
+      no_channel: "Questo account Google non ha un canale YouTube.", not_configured: "Il collegamento a YouTube non è ancora disponibile.",
+      not_allowed: "Questo account al momento non può collegare un canale.", google_error: "Google non ha confermato l'accesso. Riprova.",
+    },
+  },
+};

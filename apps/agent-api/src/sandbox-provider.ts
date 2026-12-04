@@ -1,17 +1,39 @@
 import { request as httpRequest } from "node:http";
 import { request as httpsRequest } from "node:https";
-import { createHmac, randomUUID } from "node:crypto";
+import { signRunnerRequest } from "./runner-readiness";
 
 /** Frozen decision: docs/audit/website-builder/SHARED_PROJECT_RUNTIME.md. Transport locality
  * and execution architecture are separate; shared must never fall back to Docker. */
 export type ProjectRuntimeMode = "shared" | "isolated";
+/**
+ * The shared runtime runs every project in one container on one kernel: fine for one organisation's own server, not for
+ * a hosted service where those projects belong to different customers (audit 2026-11-24, F1). A hosted deployment that
+ * still runs on it until its isolated runners exist names that risk with NPATI_HOSTED_ALLOW_SHARED_RUNTIME=true.
+ */
+export const HOSTED_SHARED_RUNTIME_OVERRIDE = "NPATI_HOSTED_ALLOW_SHARED_RUNTIME";
+export function hostedSharedRuntimeOverridden(env: Record<string, string | undefined> = process.env): boolean {
+  return env.NPATI_DEPLOYMENT_TYPE === "npati_hosted" && env.NPATI_PROJECT_RUNTIME_MODE === "shared" && env[HOSTED_SHARED_RUNTIME_OVERRIDE] === "true";
+}
 export function projectRuntimeMode(env: Record<string, string | undefined> = process.env): ProjectRuntimeMode {
   const configured = env.NPATI_PROJECT_RUNTIME_MODE;
   if (configured && configured !== "shared" && configured !== "isolated") throw new Error("Invalid NPATI_PROJECT_RUNTIME_MODE");
-  // Account registration type does not override the explicitly selected execution architecture.
+  if (configured === "shared" && env.NPATI_DEPLOYMENT_TYPE === "npati_hosted" && env[HOSTED_SHARED_RUNTIME_OVERRIDE] !== "true") {
+    throw new Error(`NPATI_DEPLOYMENT_TYPE=npati_hosted runs customers' code and requires isolated project runtimes: set NPATI_PROJECT_RUNTIME_MODE=isolated (or, only until isolated runners exist, ${HOSTED_SHARED_RUNTIME_OVERRIDE}=true)`);
+  }
   if (configured === "shared" || configured === "isolated") return configured;
   if (env.NPATI_DEPLOYMENT_TYPE === "npati_hosted") return "isolated";
   return env.NPATI_DEPLOYMENT_TYPE === "self_hosted" || env.NPATI_SANDBOX_RUNNER_MODE === "local" ? "shared" : "isolated";
+}
+/**
+ * Startup check for the API, the worker and the runtimes: a hosted deployment configured for the shared runtime does not
+ * start, and one that overrides that refusal says so in its log at every start.
+ */
+export function assertDeploymentRuntimePolicy(env: Record<string, string | undefined> = process.env, warn: (message: string) => void = console.warn): ProjectRuntimeMode {
+  const mode = projectRuntimeMode(env);
+  if (hostedSharedRuntimeOverridden(env)) {
+    warn(`[runtime-policy] ${HOSTED_SHARED_RUNTIME_OVERRIDE}=true: this hosted deployment runs every customer's projects in one shared runtime on one kernel. Move to isolated runners.`);
+  }
+  return mode;
 }
 export function assertProjectRuntimeProvider(kind: ProjectRuntimeMode, env: Record<string, string | undefined> = process.env): void {
   if (projectRuntimeMode(env) !== kind) throw new SandboxProviderError("runtime_architecture_violation", `Configured ${projectRuntimeMode(env)} runtime cannot use ${kind} provider`, 503, "provider_selection");
@@ -59,6 +81,12 @@ export interface SandboxCommandResult {
   retryable: boolean;
   processId?: string;
 }
+/**
+ * Sandbox audit 2026-11-24, stage 4: an upload of only the changed files. `keep` lists every path the project has (a
+ * runtime deletes what is not in it), `removed` the paths deleted since the previous upload. Without options the
+ * upload is the whole project, as before.
+ */
+export interface SandboxUploadOptions { keep?: string[]; removed?: string[] }
 export interface SandboxCommandOptions { timeoutMs: number; outputLimitBytes: number; environment?: Record<string, string>; cwd?: string; processId?: string; }
 /**
  * C15: a bind mount of one **mounted local project folder** into a container.
@@ -117,7 +145,7 @@ export interface SandboxProvider {
   /** Removes every project runtime whose project id is not listed and is older than `olderThanMs`. */
   pruneProjects?(keepProjectIds: readonly string[], olderThanMs: number): Promise<{ removed: string[] }>;
   executeCommand(scope: SandboxScope, sandboxId: string, command: string, options: SandboxCommandOptions): Promise<SandboxCommandResult>;
-  uploadFiles(scope: SandboxScope, sandboxId: string, files: SandboxFile[]): Promise<void>;
+  uploadFiles(scope: SandboxScope, sandboxId: string, files: SandboxFile[], options?: SandboxUploadOptions): Promise<void>;
   downloadFiles(scope: SandboxScope, sandboxId: string): Promise<SandboxFile[]>;
   exposePort(scope: SandboxScope, sandboxId: string, port: number): Promise<{ port: number; internalHost: string }>;
   getLogs(scope: SandboxScope, sandboxId: string, processId?: string): Promise<string>;
@@ -161,7 +189,9 @@ export class RemoteSandboxProvider implements SandboxProvider {
   get executionMode(): ProjectRuntimeMode { return this.runtimeMode ?? projectRuntimeMode(); }
   processCapabilities(scope: SandboxScope) { return this.request<{ durableIdentity: boolean; terminalStatus: boolean; foregroundCancellation?: boolean }>("processCapabilities", { scope }); }
   private readonly endpoint: URL;
-  constructor(url: string, private readonly secret: string, private readonly transport: typeof fetch = runnerFetch, private readonly mode: "local" | "remote" = (process.env.NPATI_SANDBOX_RUNNER_MODE === "local" ? "local" : "remote"), private readonly runtimeMode?: ProjectRuntimeMode) {
+  constructor(url: string, private readonly secret: string, private readonly transport: typeof fetch = runnerFetch, private readonly mode: "local" | "remote" = (process.env.NPATI_SANDBOX_RUNNER_MODE === "local" ? "local" : "remote"), private readonly runtimeMode?: ProjectRuntimeMode,
+    /** The driver the runner must report (sandbox audit 2026-11-24, stage 2); a node that runs another one is refused. */
+    private readonly expectation: { driver?: string } = {}) {
     if (process.env.NPATI_SANDBOX_RUNNER_MODE && !["local", "remote"].includes(process.env.NPATI_SANDBOX_RUNNER_MODE)) throw new Error("Invalid sandbox runner mode");
     this.endpoint = new URL(url);
     const loopback = ["127.0.0.1", "localhost"].includes(this.endpoint.hostname);
@@ -184,13 +214,17 @@ export class RemoteSandboxProvider implements SandboxProvider {
         // Authenticated readiness proves which implementation is behind the runner URL.
         // Check every admission; an API reconnect must not silently reach a replaced isolated runner.
         const body = JSON.stringify({});
-        const timestamp = String(Date.now()), nonce = randomUUID();
-        const signature = createHmac("sha256", this.secret).update(`${timestamp}.${nonce}.${body}`).digest("hex");
-        const response = await this.transport(new URL("/v1/readiness", this.endpoint), {
-          method: "POST", headers: { "content-type": "application/json", "x-npati-timestamp": timestamp, "x-npati-nonce": nonce, "x-npati-signature": signature },
+        const url = new URL("/v1/readiness", this.endpoint);
+        const response = await this.transport(url, {
+          method: "POST", headers: signRunnerRequest({ secret: this.secret, body, method: "POST", path: url.pathname + url.search }),
           body, signal: AbortSignal.timeout(READINESS_REQUEST_MS),
         });
-        const report = await response.json() as { overall_ready?: boolean; reasons?: string[]; details?: { runtimeMode?: string } };
+        const report = await response.json() as { overall_ready?: boolean; reasons?: string[]; details?: { runtimeMode?: string; driver?: string } };
+        // A runner from before drivers were reported runs the driver of its runtime mode.
+        const driver = report.details?.driver ?? (report.details?.runtimeMode === "shared" ? "shared" : "docker");
+        if (response.ok && this.expectation.driver && report.details?.runtimeMode && driver !== this.expectation.driver) {
+          throw new SandboxProviderError("runtime_architecture_violation", `The runner node was configured as ${this.expectation.driver}, but it runs ${driver}`, 503, "provider_selection");
+        }
         if (response.ok && report.overall_ready === true && report.details?.runtimeMode === expected) return;
         if (response.ok && report.details?.runtimeMode && report.details.runtimeMode !== expected) {
           throw new SandboxProviderError("runtime_architecture_violation", `Configured ${expected} runtime requires its matching provider, but the runner is ${report.details.runtimeMode}`, 503, "provider_selection");
@@ -214,12 +248,13 @@ export class RemoteSandboxProvider implements SandboxProvider {
     const runnerEndpoint = new URL("/v1/sandbox", this.endpoint).origin + "/v1/sandbox";
     const requestScope = payload.scope as SandboxScope | undefined;
     const identifiers = { operation, endpoint: runnerEndpoint, projectId: requestScope?.projectId ?? null, sandboxId: typeof payload.sandboxId === "string" ? payload.sandboxId : null };
-    const timestamp = String(Date.now()), nonce = randomUUID();
-    const signature = createHmac("sha256", this.secret).update(`${timestamp}.${nonce}.${body}`).digest("hex");
+    const timestamp = String(Date.now());
+    const url = new URL("/v1/sandbox", this.endpoint);
     let response: Response;
     try {
-      response = await this.transport(new URL("/v1/sandbox", this.endpoint), {
-        method: "POST", headers: { "content-type": "application/json", "x-npati-timestamp": timestamp, "x-npati-nonce": nonce, "x-npati-signature": signature },
+      // Audit 2026-11-24 F6: version 2 signatures cover the method and path as well as the body.
+      response = await this.transport(url, {
+        method: "POST", headers: signRunnerRequest({ secret: this.secret, body, timestamp: Number(timestamp), method: "POST", path: url.pathname + url.search }),
         body, signal: AbortSignal.timeout(timeoutMs),
       });
     } catch (error) {
@@ -256,7 +291,7 @@ export class RemoteSandboxProvider implements SandboxProvider {
   destroySandbox(scope: SandboxScope, sandboxId: string) { return this.request<void>("destroySandbox", { scope, sandboxId }); }
   pruneProjects(keepProjectIds: readonly string[], olderThanMs: number) { return this.request<{ removed: string[] }>("pruneProjects", { keepProjectIds, olderThanMs }, 600_000); }
   executeCommand(scope: SandboxScope, sandboxId: string, command: string, options: SandboxCommandOptions) { return this.request<SandboxCommandResult>("executeCommand", { scope, sandboxId, command, options }, options.timeoutMs + 15_000); }
-  uploadFiles(scope: SandboxScope, sandboxId: string, files: SandboxFile[]) { return this.request<void>("uploadFiles", { scope, sandboxId, files }, 605_000); }
+  uploadFiles(scope: SandboxScope, sandboxId: string, files: SandboxFile[], options?: SandboxUploadOptions) { return this.request<void>("uploadFiles", { scope, sandboxId, files, ...(options ? { options } : {}) }, 605_000); }
   downloadFiles(scope: SandboxScope, sandboxId: string) { return this.request<SandboxFile[]>("downloadFiles", { scope, sandboxId }, 605_000); }
   exposePort(scope: SandboxScope, sandboxId: string, port: number) { return this.request<{ port: number; internalHost: string }>("exposePort", { scope, sandboxId, port }); }
   getLogs(scope: SandboxScope, sandboxId: string, processId?: string) { return this.request<string>("getLogs", { scope, sandboxId, processId }); }

@@ -1,6 +1,9 @@
 import type { ModelTurnUsage } from "@npati/shared";
 import type { ChatMessage } from "@npati/omniroute-adapter";
 import type { AuthContext, CodeSession } from "@npati/workspace";
+import { PlanResourceLimitError } from "@npati/workspace";
+import { chatBillingMessage } from "./chat-billing-notice";
+import { resolveCodingConversationLanguage, type CompanyChatLanguage } from "./company-chat-i18n";
 import type { CodeAgentLimits } from "./code-agent-config";
 import {
   planToolCallWaves,
@@ -609,6 +612,16 @@ export class CodingAgentToolWaves {
         }
         const outcome = await execute(head);
         await appendToolResult(outcome);
+
+        if (!outcome.result.ok && head.name === "code.data.backend.create" && outcome.result.error.code === "PLAN_RESOURCE_LIMIT") {
+          const { limit, used } = outcome.result.error.details ?? {};
+          if (typeof limit === "number" && typeof used === "number") {
+            const language = (input.responseLanguage as CompanyChatLanguage | undefined) ?? resolveCodingConversationLanguage(input.prompt);
+            const notice = chatBillingMessage(new PlanResourceLimitError("databases", limit, used), language);
+            await release("plan_resource_limit");
+            return { action: "stopped", result: await stop("stopped", "refused", notice) };
+          }
+        }
 
         const protectedMove = protectedMoveStopMessage(outcome.call.name, outcome.result, input.responseLanguage, input.prompt, input.requireImplementation);
         if (protectedMove) {

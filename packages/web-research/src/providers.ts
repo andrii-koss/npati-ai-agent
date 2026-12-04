@@ -66,7 +66,22 @@ function objectArray(value: unknown): Array<Record<string, unknown>> {
 }
 
 export class OmniRouteSearchProvider {
-  constructor(private readonly engine: OmniRouteEngine, private readonly outboundGuard?: OutboundGuardPort, private readonly searxngUrl?: string) {}
+  private searxngReady?: Promise<void>;
+  constructor(
+    private readonly engine: OmniRouteEngine,
+    private readonly outboundGuard?: OutboundGuardPort,
+    private readonly searxngUrl?: string,
+    /** Registers `searxngUrl` with OmniRoute, which since 3.8.54 accepts a private instance only from its stored connection. */
+    private readonly prepareSearxng?: (baseUrl: string) => Promise<unknown>,
+  ) {}
+
+  /** Once per process; a failure is retried on the next search and never blocks this one (DuckDuckGo still answers). */
+  private async ensureSearxng(baseUrl: string) {
+    if (!this.prepareSearxng) return;
+    this.searxngReady ??= this.prepareSearxng(baseUrl).then(() => undefined, () => { this.searxngReady = undefined; });
+    await this.searxngReady;
+  }
+
   async search(input: SearchInput): Promise<WebSearchResult[]> {
     const country = input.country?.trim();
     // C5b: the query itself is outbound data — it can carry a fragment of the private code an agent is
@@ -81,6 +96,7 @@ export class OmniRouteSearchProvider {
       language: input.language, bypassCache: input.refresh,
     };
     if (!this.searxngUrl) return (await this.engine.webSearch(base)).results;
+    await this.ensureSearxng(this.searxngUrl);
     // V6 step 11 (owner decision): with no provider named, OmniRoute picked "context7", which searches only library
     // documentation, so general questions got unrelated sources. The stand's SearXNG answers first and OmniRoute's
     // keyless DuckDuckGo is the fallback; when both fail the error is reported instead of documentation hits.

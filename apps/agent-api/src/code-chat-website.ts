@@ -4,10 +4,12 @@ import type { ProjectMediaService } from "./project-media-service";
 import { emitCodingActivity } from "./coding-agent-runner-contracts";
 import type { AuthContext, Project, CodeSession } from "@npati/workspace";
 import type { CodeSessionRunInput } from "./code-session-run-executor";
-import { canonicalFrameworkName, isSupportedProjectFramework, isWebsiteReferenceEdit, isDesktopProjectFramework, isBackendProjectFramework } from "@npati/shared";
+import { canonicalFrameworkName, chatNotice, isSupportedProjectFramework, isWebsiteReferenceEdit, isDesktopProjectFramework, isBackendProjectFramework, type ProjectCardData } from "@npati/shared";
 import type { CodeService } from "./code-service";
 import { CODE_TOOL_MANIFEST_VERSION } from "./code-tool-registry";
 import { previewFailedNotice } from "./code-preview-failure-i18n";
+import { codingResponseLanguage } from "./company-chat-i18n";
+import { browserNoticeCopy } from "./website-browser-notice-i18n";
 
 /** Main Chat may start a current Preview-capable session; existing published pins remain immutable. */
 export async function refreshChatPreviewSession(ctx: AuthContext, project: Pick<Project,"id"|"companyId"|"type"|"framework">, session: CodeSession | null,
@@ -16,6 +18,27 @@ export async function refreshChatPreviewSession(ctx: AuthContext, project: Pick<
   // Each manifest adds tools (site roles, row deletes); a chat pinned to an older one would never see them, so the next
   // request in that chat starts a session on the current set. Published pins are not changed; the old session stays as it was.
   return code.createSession(ctx,project.companyId,project.id,{mode:session.mode});
+}
+
+export async function prepareChatProjectSession(
+  ctx: AuthContext, project: Project, card: ProjectCardData | null, message: string,
+  code: Pick<CodeService, "getSession" | "listSessions" | "detectAndPersist" | "createSession">,
+): Promise<CodeSession | null> {
+  const website = isCodeChatWebsite(project);
+  const mobile = project.type === "mobile_app";
+  if (!website && !mobile && project.type !== "code_project") return null;
+  const { id, companyId } = project;
+  let session: CodeSession | null = null;
+  if (card?.sessionId && (card.projectId ?? card.id) === id && card.companyId === companyId) {
+    const stored = await code.getSession(ctx, companyId, card.sessionId);
+    if (stored.projectId === id && stored.status !== "archived") session = stored;
+  }
+  session ??= (await code.listSessions(ctx, companyId, id, { limit: 1 }))[0] ?? null;
+  if (!session && (website || mobile)) {
+    await code.detectAndPersist(ctx, companyId, id);
+    session = await code.createSession(ctx, companyId, id, { mode: "auto" });
+  }
+  return refreshChatPreviewSession(ctx, project, session, message, code);
 }
 
 /** Website chat uses the existing code loop and preview runtime; no second agent or queue. */
@@ -45,18 +68,33 @@ export const isPreviewableChange = (file: string) => /\.(?:html?|css|scss|less|m
 const previewCommandLabel = (command: string) => command.replace(/^if \[.*?; fi && /, "");
 
 /** Preview of a finished project that declares no framework. It only reports: a Preview that cannot start does not undo the run. */
-async function startFinishedPreview(input: Parameters<typeof emitCodingActivity>[0], ports: { startPreview(ctx: never, companyId: string, projectId: string, signal?: AbortSignal, options?: { development: boolean }): Promise<{ status?: string; command?: string; previewUrl?: string }> }, companyId: string, projectId: string, run: object, result: unknown) {
-  const runId = (result as { runId?: string })?.runId ?? (input as { runId?: string }).runId;
+async function startFinishedPreview(input: CodeSessionRunInput, ports: { startPreview(ctx: AuthContext, companyId: string, projectId: string, signal?: AbortSignal, options?: { development: boolean }): Promise<{ status?: string; command?: string; previewUrl?: string }>; markFailed(ctx: AuthContext, companyId: string, projectId: string): Promise<unknown> }, companyId: string, projectId: string, run: { message?: string }) {
+  const runId = (run as { runId?: string }).runId ?? input.runId;
   const activity = { id: `${runId}:website-preview`, runId, stage: "preview" as const, title: "Starting Live Preview", at: new Date().toISOString(), agentId: "System" };
   await emitCodingActivity(input, { ...activity, status: "running" });
   try {
-    const preview = await ports.startPreview((input as unknown as { ctx: never }).ctx, companyId, projectId, (input as { sink?: { signal?: AbortSignal } }).sink?.signal, { development: false });
+    const preview = await ports.startPreview(input.ctx, companyId, projectId, input.sink?.signal, { development: false });
+    if (preview.status !== "running") throw new Error("Preview did not become ready");
     await emitCodingActivity(input, { ...activity, status: preview.status === "running" ? "completed" : "failed", durationMs: Date.now() - Date.parse(activity.at), ...(preview.command ? { command: previewCommandLabel(preview.command) } : {}), result: `Preview: ${preview.status ?? "unknown"}${preview.previewUrl ? `\nAddress: ${preview.previewUrl}` : ""}` });
     return { ...run, websitePreview: preview };
   } catch (error) {
     await emitCodingActivity(input, { ...activity, status: "failed", error: error instanceof Error ? error.message : "Preview failed" });
-    return result;
+    if (input.sink?.signal.aborted) throw error;
+    await ports.markFailed(input.ctx, companyId, projectId);
+    return websitePreviewFailure(input, run, error);
   }
+}
+
+function websitePreviewFailure(input: CodeSessionRunInput, run: { message?: string }, error: unknown) {
+  const reason = error instanceof Error ? error.message : String(error);
+  const missingResource = error instanceof Error && "code" in error && error.code === "preview_resources_missing";
+  const notice = previewFailedNotice("website", codingResponseLanguage(input), reason);
+  return {
+    ...run, status: "failed", reason: missingResource ? "website_preview_qa_failed" : reason,
+    message: [notice, typeof run.message === "string" ? run.message.trim() : ""].filter(Boolean).join("\n\n"),
+    websitePreview: { status: "failed", error: reason },
+    ...(missingResource ? { functionalAcceptance: { status: "failed", findings: [{ message: reason }] } } : {}),
+  };
 }
 
 /** Current request owns visual scope; historical palette edits must not narrow a redesign. */
@@ -162,7 +200,7 @@ export async function finishCodeChatWebsite(input: CodeSessionRunInput, result: 
       if (input.sink?.signal.aborted) throw error;
       await ports.markFailed(input.ctx, companyId, projectId);
       const reason = error instanceof Error ? error.message : String(error);
-      const notice = previewFailedNotice("backend", input.responseLanguage, reason);
+      const notice = previewFailedNotice("backend", codingResponseLanguage(input), reason);
       const message = typeof run.message === "string" && run.message.trim() ? run.message.trimEnd() + "\n\n" + notice : notice;
       return { ...run, message, backendPreview: { status: "failed", error: reason } };
     }
@@ -171,7 +209,7 @@ export async function finishCodeChatWebsite(input: CodeSessionRunInput, result: 
     // Only a change a browser can show starts Preview. A text file or a package.json alone has nothing to show, and the
     // chat stayed busy for two minutes while such a Preview failed, holding the user's next message.
     const finished = project.type === "code_project" && isPlainProjectFramework(project.framework) && run.status === "completed" && (run.summary?.filesChanged ?? []).some(isPreviewableChange);
-    return finished ? startFinishedPreview(input, ports, companyId, projectId, run, result) : result;
+    return finished ? startFinishedPreview(input, ports, companyId, projectId, run) : result;
   }
   const stylePreview = input.allowStylePreview && run.summary?.stylePreview === true
     && project.framework === "Next.js" && Array.isArray(run.summary.filesChanged)
@@ -184,13 +222,14 @@ export async function finishCodeChatWebsite(input: CodeSessionRunInput, result: 
   if (!stylePreview && project.framework !== "HTML/CSS" && (run.summary?.verification?.status !== "passed"
       || !run.summary.verification.requestedTools?.includes("build"))) {
     await ports.markFailed(input.ctx, companyId, projectId);
-    return { ...run, status: "failed", reason: "website_build_not_verified", message: "Production build has not passed. Live Preview was not started." };
+    return { ...run, status: "failed", reason: "website_build_not_verified", message: chatNotice(browserNoticeCopy[codingResponseLanguage(input)].buildUnverified) };
   }
   const runId = typeof (result as { runId?: unknown })?.runId === "string" ? (result as { runId: string }).runId : input.runId;
   const activity = { id: `${runId}:website-preview`, runId, stage: "preview", title: "Starting Live Preview", at: new Date().toISOString(), agentId: "System" };
   await emitCodingActivity(input, { ...activity, status: "running" });
   try {
     const preview = await ports.startPreview(input.ctx, companyId, projectId, input.sink?.signal, { development: !!stylePreview });
+    if (preview.status !== "running") throw new Error("Preview did not become ready");
     // The row says what ran and how it ended, so the log explains the step.
     const started = preview as { command?: string; port?: number; previewUrl?: string; status?: string };
     await emitCodingActivity(input, { ...activity, status: preview.status === "running" ? "completed" : "failed", durationMs: Date.now() - Date.parse(activity.at),
@@ -203,9 +242,6 @@ export async function finishCodeChatWebsite(input: CodeSessionRunInput, result: 
     if (input.sink?.signal.aborted) throw error;
     // The run still ends failed with the Preview error as its reason, but the reply keeps the finished edit: it was only
     // "Preview server did not become HTTP-ready", in English, for a Ukrainian request whose file change was saved (V6 step 17).
-    const reason = error instanceof Error ? error.message : String(error);
-    const notice = previewFailedNotice("website", input.responseLanguage, reason);
-    const message = typeof run.message === "string" && run.message.trim() ? run.message.trimEnd() + "\n\n" + notice : notice;
-    return { ...run, status: "failed", reason, message, websitePreview: { status: "failed", error: reason } };
+    return websitePreviewFailure(input, run, error);
   }
 }

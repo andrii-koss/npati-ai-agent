@@ -11,6 +11,8 @@ export function defaultProjectKind(type: ProjectType): ProjectKind {
 }
 export type ProjectStatus = "creating" | "ready" | "working" | "building" | "previewing" | "failed" | "archived" | "soft_deleted" | "purging" | "deleted";
 
+export const projectDeletionSettingKey = (projectId: string) => `project-deleted-at:${projectId}`;
+
 
 /** Toolchain metadata detected from the workspace and editable by the owner (C1). */
 export interface CodeVerifyCommands { test?: string; lint?: string; typecheck?: string; build?: string; }

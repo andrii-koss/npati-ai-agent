@@ -53,8 +53,9 @@ export function dispatchProjectApiRequest(payload) {
   return new Promise((resolve, reject) => {
     const outgoing = http.request({ hostname: "127.0.0.1", port: 7865, method: "POST", path: "/v1/project-api/dispatch",
       headers: { "content-type": "application/json", "content-length": Buffer.byteLength(body),
-        "x-npati-timestamp": timestamp, "x-npati-nonce": nonce,
-        "x-npati-signature": createHmac("sha256", secret).update(timestamp + "." + nonce + "." + body).digest("hex") },
+        // Version 2 signature (audit 2026-11-24, F6): method and path are signed with the body.
+        "x-npati-timestamp": timestamp, "x-npati-nonce": nonce, "x-npati-signature-version": "2",
+        "x-npati-signature": createHmac("sha256", secret).update(["v2", "POST", "/v1/project-api/dispatch", timestamp, nonce, body].join("\n")).digest("hex") },
       timeout: 20000 }, response => {
       let size = 0; const chunks = [];
       response.on("data", chunk => { size += chunk.length; if (size > PROJECT_API_RESPONSE_LIMIT * 1.4 + 65536) response.destroy(); else chunks.push(chunk); });

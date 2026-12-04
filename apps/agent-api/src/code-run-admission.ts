@@ -20,6 +20,7 @@
 
 import type { CodeRunQueue, CodeRunLease, CodeRunTicket } from "./code-run-queue";
 import type { CodeRunRateLimiter } from "./code-run-rate-limit";
+import { PlanResourceLimitError } from "@npati/workspace";
 
 export interface CodeRunAdmissionOptions {
   signal?: AbortSignal;
@@ -42,16 +43,48 @@ export interface CodeRunAdmission {
   canAdmit(ticket: Pick<CodeRunTicket, "userId" | "companyId">): boolean;
 }
 
-export function createCodeRunAdmission(queue: CodeRunQueue, rateLimiter: CodeRunRateLimiter): CodeRunAdmission {
+/**
+ * The plan's monthly Npati Code allowance on NPATI's servers (billing). Checked before the periodic limit and the
+ * queue, recorded only once a slot was granted. Absent on installations without billing (self-hosted).
+ */
+export interface CodeRunPlanLimit {
+  assert(ticket: CodeRunTicket): Promise<void>;
+  claim(ticket: CodeRunTicket): Promise<void>;
+  discardUnstarted?(ticket: Pick<CodeRunTicket, "userId" | "sessionId">): Promise<void>;
+}
+
+let processPlanLimit: CodeRunPlanLimit | undefined;
+/** Set once by the app when billing is configured; every admission created afterwards or before consults it. */
+export function setCodeRunPlanLimit(limit: CodeRunPlanLimit | undefined) { processPlanLimit = limit; }
+
+/** A concurrent creation can take the last project slot after preflight but before this run creates its project. */
+export async function createProjectForAdmittedRun<T>(ticket: Pick<CodeRunTicket, "userId" | "sessionId">, create: () => Promise<T>) {
+  try { return await create(); }
+  catch (error) {
+    if (error instanceof PlanResourceLimitError && error.resource === "projects") await processPlanLimit?.discardUnstarted?.(ticket);
+    throw error;
+  }
+}
+
+export function createCodeRunAdmission(queue: CodeRunQueue, rateLimiter: CodeRunRateLimiter, planLimit?: () => CodeRunPlanLimit | undefined): CodeRunAdmission {
+  const plan = planLimit ?? (() => processPlanLimit);
   return {
     canAdmit(ticket) {
       return rateLimiter.check(ticket).allowed && queue.canAdmit(ticket);
     },
     async admit(ticket, options = {}) {
+      const limit = plan();
+      await limit?.assert(ticket);
       rateLimiter.assertWithinLimit(ticket);
       const lease = await queue.acquire(ticket, options);
-      rateLimiter.record(ticket);
-      return lease;
+      try {
+        await limit?.claim(ticket);
+        rateLimiter.record(ticket);
+        return lease;
+      } catch (error) {
+        lease.release();
+        throw error;
+      }
     },
   };
 }

@@ -143,7 +143,7 @@ describe("PHASE 1: Active Context Specification & Isolation", () => {
       });
       // Neutral chat did not create onboarding or business memory
       expect(data.onboarding).toBeUndefined();
-      expect(lastChatInput.messages[0].content).toContain("NPATI Agent");
+      expect(lastChatInput.messages[0].content).toContain("Npati Agent");
       expect(lastChatInput.messages[0].content).toContain("without referencing any specific business or company data");
     });
 

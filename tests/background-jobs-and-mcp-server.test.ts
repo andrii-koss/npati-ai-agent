@@ -116,6 +116,6 @@ describe("Model Context Protocol - MCP Server Engine (McpServerEngine)", () => {
     );
 
     expect(res.error).toBeUndefined();
-    expect(res.result.contents[0].text).toContain("NPATI Agent Platform");
+    expect(res.result.contents[0].text).toContain("Npati Agent Platform");
   });
 });

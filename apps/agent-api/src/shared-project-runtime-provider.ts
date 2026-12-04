@@ -8,7 +8,7 @@ import path from "node:path";
 import {
   SandboxProviderError, sandboxProcessEnvironment, type SandboxProvider, type SandboxScope,
   type SandboxStatus, type SandboxCreateOptions, type SandboxCommandOptions, type SandboxCommandResult,
-  type SandboxFile, type PreviewProxyRequest, type PreviewProxyResponse,
+  type SandboxFile, type SandboxUploadOptions, type PreviewProxyRequest, type PreviewProxyResponse,
 } from "./sandbox-provider";
 import { assertBrowserQaOptions, parseBrowserQaResult, browserQaFailure } from "./sandbox-browser-qa";
 import type { SandboxBrowserQaOptions, SandboxBrowserQaResult } from "./sandbox-provider";
@@ -46,6 +46,12 @@ export function projectRuntimeWorkspaceCommand(command: string, directory: strin
  * so canonical file revisions, project context, approvals and audit stay in API. */
 /** prepare-project-dependencies.cjs --plan: no prepared set fits, so a real npm install is needed. */
 const NO_PREPARED_DEPENDENCIES = 75;
+/** Sandbox audit 2026-11-24, stage 1: one project's disk in the shared runtime, as NPATI_PROJECT_DISK_LIMIT_BYTES (default 10 GB). */
+export function projectDiskLimitBytes(env: Record<string, string | undefined> = process.env): number {
+  const configured = Number(env.NPATI_PROJECT_DISK_LIMIT_BYTES);
+  return Number.isSafeInteger(configured) && configured >= 100 * 1024 * 1024 ? configured : 10 * 1024 * 1024 * 1024;
+}
+const DISK_MEASURE_MAX_AGE_MS = 60_000;
 
 export class SharedProjectRuntimeProvider implements SandboxProvider {
   readonly executionMode = "shared" as const;
@@ -64,6 +70,44 @@ export class SharedProjectRuntimeProvider implements SandboxProvider {
   constructor(private readonly root = "/projects", private readonly state = "/runtime-state", private readonly launcher = "/usr/local/bin/npati-project-exec") {
     this.ready = this.initialize();
     void this.ready.catch(() => undefined); // Startup readiness owns the failure.
+    // Stage 1: projects share one disk, so a project past its limit is stopped instead of filling it for everyone.
+    setInterval(() => { void this.enforceDiskLimits().catch(() => undefined); }, DISK_MEASURE_MAX_AGE_MS).unref();
+  }
+  private readonly diskLimit = projectDiskLimitBytes();
+  private readonly diskUsage = new Map<string, { bytes: number; at: number }>();
+  /** Bytes under the project's folder, one filesystem only (the shared caches it hard-links count once). */
+  protected async measureProjectBytes(directory: string): Promise<number> {
+    const { stdout } = await executeFile("du", ["-sxb", directory], { maxBuffer: 64_000 });
+    const bytes = Number(String(stdout).trim().split(/\s+/)[0]);
+    return Number.isFinite(bytes) ? bytes : 0;
+  }
+  private async projectBytes(entry: Entry, maxAgeMs = DISK_MEASURE_MAX_AGE_MS): Promise<number> {
+    const cached = this.diskUsage.get(entry.id);
+    if (cached && Date.now() - cached.at < maxAgeMs) return cached.bytes;
+    const bytes = await this.measureProjectBytes(this.directory(entry));
+    this.diskUsage.set(entry.id, { bytes, at: Date.now() });
+    return bytes;
+  }
+  /** Refuses a new command for a project already past its disk limit. */
+  private async assertDiskWithinLimit(entry: Entry) {
+    const bytes = await this.projectBytes(entry);
+    if (bytes <= this.diskLimit) return;
+    const gb = (value: number) => (value / 1024 ** 3).toFixed(1);
+    throw new SandboxProviderError("project_disk_limit", `The project uses ${gb(bytes)} GB of its ${gb(this.diskLimit)} GB disk. Delete build output or dependencies you no longer need, then try again.`, 507);
+  }
+  /** Stops the work of every project past its disk limit. */
+  async enforceDiskLimits(): Promise<string[]> {
+    await this.ready;
+    const stopped: string[] = [];
+    for (const entry of [...this.entries]) {
+      const busy = (this.jobs.get(entry.id)?.size ?? 0) > 0 || Object.values(entry.processes).some(record => record.status === "running");
+      if (!busy) continue;
+      if (await this.projectBytes(entry, 0).catch(() => 0) <= this.diskLimit) continue;
+      console.warn(`[project-runtime] project ${entry.scope.projectId} passed its disk limit; its commands were stopped`);
+      await this.stopSandbox(entry.scope, entry.id).catch(() => undefined);
+      stopped.push(entry.scope.projectId);
+    }
+    return stopped;
   }
   private async initialize() {
     await mkdir(this.root, { recursive: true, mode: 0o711 });
@@ -349,6 +393,7 @@ export class SharedProjectRuntimeProvider implements SandboxProvider {
   private command(command: string, cwd?: string) { const normalized = normalizeTerminalCommand({ command, cwd }); classifyTerminalCommand({ command: normalized.command, cwd: normalized.cwd }); return normalized; }
   async executeCommand(scope: SandboxScope, id: string, command: string, options: SandboxCommandOptions) {
     const entry = await this.entry(scope, id), normalized = this.command(command, options.cwd);
+    await this.assertDiskWithinLimit(entry);
     if (/^npm (?:install|ci)$/.test(normalized.command) && normalized.cwd === ".") {
       const script = "/opt/npati-runtime/prepare-project-dependencies.cjs", mode = normalized.command.slice(4);
       const plan = await this.collect(entry, "node", [script, mode, "--plan"], "", options);
@@ -427,13 +472,15 @@ export class SharedProjectRuntimeProvider implements SandboxProvider {
       console.warn(`[project-runtime] npm cache link failed: ${error instanceof Error ? error.message : String(error)}`);
     }
   }
-  async uploadFiles(scope: SandboxScope, id: string, files: SandboxFile[]) {
+  async uploadFiles(scope: SandboxScope, id: string, files: SandboxFile[], options?: SandboxUploadOptions) {
     const entry = await this.entry(scope, id);
     const sanitized = files.map(file => ({ path: safeProjectPath(file.path), content: file.content, ...(file.encoding ? { encoding: file.encoding } : {}) }));
+    // Stage 4: an incremental upload sends the changed files and names every path the project keeps.
+    const keepPaths = options?.keep ? options.keep.map(item => safeProjectPath(item)) : sanitized.map(file => file.path);
     // Run file synchronization through the same OS boundary as project code.
     // A malicious symlink/race cannot make the root supervisor write elsewhere.
     const script = `const fs=require('fs'),p=require('path');let b='';process.stdin.on('data',c=>b+=c);process.stdin.on('end',()=>{
-      const files=JSON.parse(b),keep=new Set(files.map(f=>f.path));
+      const input=JSON.parse(b),files=input.files,keep=new Set(input.keep);
       for(const f of files){
         const target=p.resolve(f.path), content=Buffer.from(f.content,f.encoding==='base64'?'base64':'utf8');
         // Compare the actual file, not cached metadata: commands may change it.
@@ -448,7 +495,7 @@ export class SharedProjectRuntimeProvider implements SandboxProvider {
       }
       function clean(dir){for(const item of fs.readdirSync(dir,{withFileTypes:true})){if(${excluded}.test(item.name))continue;const file=p.join(dir,item.name);if(item.isDirectory())clean(file);else if(!keep.has(file))fs.unlinkSync(file)}}clean('.');
     });`;
-    const result = await this.collect(entry, "node", ["-e", script], JSON.stringify(sanitized), { timeoutMs: 600000, outputLimitBytes: 64000 }, ".", true);
+    const result = await this.collect(entry, "node", ["-e", script], JSON.stringify({ files: sanitized, keep: keepPaths }), { timeoutMs: 600000, outputLimitBytes: 64000 }, ".", true);
     if (result.exitCode !== 0) throw new SandboxProviderError("workspace_sync_failed", result.stderr.slice(0, 1000), 403);
   }
   async downloadFiles(scope: SandboxScope, id: string) {
@@ -491,6 +538,7 @@ export class SharedProjectRuntimeProvider implements SandboxProvider {
   }
   async startProcess(scope: SandboxScope, id: string, command: string, options: SandboxCommandOptions): Promise<SandboxCommandResult> {
     const entry = await this.entry(scope, id), normalized = this.command(command, options.cwd);
+    await this.assertDiskWithinLimit(entry);
     if (/\bflutter\b/.test(normalized.command)) await this.linkFlutterSdk(entry);
     sandboxProcessEnvironment(options.environment);
     const processId = options.processId ?? randomUUID();

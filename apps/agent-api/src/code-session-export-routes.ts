@@ -412,7 +412,7 @@ export function renderCodeSessionMarkdown(input: {
 
   lines.push("---");
   lines.push("");
-  lines.push(`_Exported by NPATI Agent · schema \`code.session.export.v1\` · ${cell(input.exportedAt)}_`);
+  lines.push(`_Exported by Npati Agent · schema \`code.session.export.v1\` · ${cell(input.exportedAt)}_`);
   lines.push("");
   return lines.join("\n");
 }

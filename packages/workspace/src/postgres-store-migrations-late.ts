@@ -722,4 +722,101 @@ export async function runPostgresMigrationsPost086(pool: Pool): Promise<void> {
       } catch (error) { await client.query("ROLLBACK"); throw error; }
       finally { client.release(); }
     }
+
+    const placementMigration = await pool.query("SELECT 1 FROM schema_migrations WHERE version='101_sandbox_placements'");
+    if (!placementMigration.rowCount) {
+      const client = await pool.connect();
+      try {
+        await client.query("BEGIN");
+        await client.query("SELECT pg_advisory_xact_lock(hashtext('101_sandbox_placements'))");
+        const { runMigration101 } = await import("./migration-101");
+        await runMigration101(client);
+        await client.query("INSERT INTO schema_migrations(version) VALUES ('101_sandbox_placements') ON CONFLICT DO NOTHING");
+        await client.query("COMMIT");
+      } catch (error) { await client.query("ROLLBACK"); throw error; }
+      finally { client.release(); }
+    }
+    // Added to migration 101 before release; a development database that already ran its first version gets it here.
+    await pool.query("ALTER TABLE IF EXISTS sandbox_placements ADD COLUMN IF NOT EXISTS user_id TEXT");
+
+    const billingMigration = await pool.query("SELECT 1 FROM schema_migrations WHERE version='102_agent_billing'");
+    if (!billingMigration.rowCount) {
+      const client = await pool.connect();
+      try {
+        await client.query("BEGIN");
+        await client.query("SELECT pg_advisory_xact_lock(hashtext('102_agent_billing'))");
+        const { runMigration102 } = await import("./migration-102");
+        await runMigration102(client);
+        await client.query("INSERT INTO schema_migrations(version) VALUES ('102_agent_billing') ON CONFLICT DO NOTHING");
+        await client.query("COMMIT");
+      } catch (error) { await client.query("ROLLBACK"); throw error; }
+      finally { client.release(); }
+    }
+
+    const platformPoolMigration = await pool.query("SELECT 1 FROM schema_migrations WHERE version='103_platform_model_pool'");
+    if (!platformPoolMigration.rowCount) {
+      const client = await pool.connect();
+      try {
+        await client.query("BEGIN");
+        await client.query("SELECT pg_advisory_xact_lock(hashtext('103_platform_model_pool'))");
+        const { runMigration103 } = await import("./migration-103");
+        await runMigration103(client);
+        await client.query("INSERT INTO schema_migrations(version) VALUES ('103_platform_model_pool') ON CONFLICT DO NOTHING");
+        await client.query("COMMIT");
+      } catch (error) { await client.query("ROLLBACK"); throw error; }
+      finally { client.release(); }
+    }
+
+    const libraryPoolMigration = await pool.query("SELECT 1 FROM schema_migrations WHERE version='104_platform_library_models'");
+    if (!libraryPoolMigration.rowCount) {
+      const client = await pool.connect();
+      try {
+        await client.query("BEGIN");
+        await client.query("SELECT pg_advisory_xact_lock(hashtext('104_platform_library_models'))");
+        const { runMigration104 } = await import("./migration-104");
+        await runMigration104(client);
+        await client.query("INSERT INTO schema_migrations(version) VALUES ('104_platform_library_models') ON CONFLICT DO NOTHING");
+        await client.query("COMMIT");
+      } catch (error) { await client.query("ROLLBACK"); throw error; }
+      finally { client.release(); }
+    }
+
+    const codeRunUsageMigration = await pool.query("SELECT 1 FROM schema_migrations WHERE version='105_code_run_usage'");
+    if (!codeRunUsageMigration.rowCount) {
+      const client = await pool.connect();
+      try {
+        await client.query("BEGIN");
+        await client.query("SELECT pg_advisory_xact_lock(hashtext('105_code_run_usage'))");
+        const { runMigration105 } = await import("./migration-105");
+        await runMigration105(client);
+        await client.query("INSERT INTO schema_migrations(version) VALUES ('105_code_run_usage') ON CONFLICT DO NOTHING");
+        await client.query("COMMIT");
+      } catch (error) { await client.query("ROLLBACK"); throw error; }
+      finally { client.release(); }
+    }
+    const billingPlanRequestsMigration = await pool.query("SELECT 1 FROM schema_migrations WHERE version='106_billing_plan_requests'");
+    if (!billingPlanRequestsMigration.rowCount) {
+      const client = await pool.connect();
+      try {
+        await client.query("BEGIN");
+        await client.query("SELECT pg_advisory_xact_lock(hashtext('106_billing_plan_requests'))");
+        const { runMigration106 } = await import("./migration-106");
+        await runMigration106(client);
+        await client.query("INSERT INTO schema_migrations(version) VALUES ('106_billing_plan_requests') ON CONFLICT DO NOTHING");
+        await client.query("COMMIT");
+      } catch (error) { await client.query("ROLLBACK"); throw error; }
+      finally { client.release(); }
+    }
+    if (!(await pool.query("SELECT 1 FROM schema_migrations WHERE version='107_plan_resource_counts'")).rowCount) {
+      const client = await pool.connect();
+      try {
+        await client.query("BEGIN");
+        await client.query("SELECT pg_advisory_xact_lock(hashtext('107_plan_resource_counts'))");
+        const { runMigration107 } = await import("./migration-107");
+        await runMigration107(client);
+        await client.query("INSERT INTO schema_migrations(version) VALUES ('107_plan_resource_counts') ON CONFLICT DO NOTHING");
+        await client.query("COMMIT");
+      } catch (error) { await client.query("ROLLBACK"); throw error; }
+      finally { client.release(); }
+    }
 }

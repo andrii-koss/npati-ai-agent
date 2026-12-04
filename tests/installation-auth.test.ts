@@ -9,7 +9,7 @@ import type {
   NpatiUser,
 } from "@npati/hub-connector";
 import { InstallationAuthStore } from "../apps/agent-api/src/installation-auth";
-import { registerInstallationAuthRoutes } from "../apps/agent-api/src/installation-auth-routes";
+import { creatorReferralCode, registerInstallationAuthRoutes } from "../apps/agent-api/src/installation-auth-routes";
 
 const directories: string[] = [];
 afterEach(async () => {
@@ -177,5 +177,35 @@ describe("central installation authorization", () => {
     expect(client.revoked).toBe(true);
     expect((await app.inject({ method: "GET", url: "/api/auth/installation/status" })).json().data.connected).toBe(false);
     await app.close();
+  });
+});
+
+describe("Creator Program link through the Agent sign-in", () => {
+  async function hostedFixture(deploymentType: "self_hosted" | "npati_hosted") {
+    const directory = await mkdtemp(path.join(tmpdir(), "npati-installation-"));
+    directories.push(directory);
+    const client = new InstallationClient();
+    const app = Fastify();
+    registerInstallationAuthRoutes(app, { authClient: client, store: new InstallationAuthStore(directory), deploymentType, hostedRegistrationToken: "t".repeat(40) });
+    return { app, client };
+  }
+
+  it("normalizes creator link codes and drops anything else", () => {
+    expect(creatorReferralCode(" CR12389 ")).toBe("cr12389");
+    for (const value of ["cr12", "x12389", "cr1234<script>", 42, null, undefined, "cr" + "1".repeat(17)]) expect(creatorReferralCode(value)).toBeNull();
+  });
+
+  it("passes the visitor's code to the backend from the hosted Agent only", async () => {
+    const hosted = await hostedFixture("npati_hosted");
+    await hosted.app.inject({ method: "POST", url: "/api/auth/installation/start", payload: { referralCode: "CR12389" } });
+    await hosted.app.inject({ method: "POST", url: "/api/auth/installation/start", payload: { referralCode: "not-a-code" } });
+    await hosted.app.inject({ method: "POST", url: "/api/auth/installation/start" });
+    expect(hosted.client.starts.map((start) => start.referralCode)).toEqual(["cr12389", undefined, undefined]);
+    await hosted.app.close();
+
+    const selfHosted = await hostedFixture("self_hosted");
+    await selfHosted.app.inject({ method: "POST", url: "/api/auth/installation/start", payload: { referralCode: "cr12389" } });
+    expect(selfHosted.client.starts[0].referralCode).toBeUndefined();
+    await selfHosted.app.close();
   });
 });

@@ -18,7 +18,6 @@
   .workspace-mobile-header {
     display: flex;
     align-items: center;
-    justify-content: space-between;
     position: sticky;
     top: 0;
     left: 0;
@@ -52,43 +51,6 @@
     outline: none;
   }
 
-  .mobile-header-brand {
-    display: flex;
-    align-items: center;
-    text-decoration: none;
-    font-size: 18px;
-    font-weight: 700;
-    color: var(--npati-black);
-  }
-
-  .mobile-header-right {
-    display: flex;
-    align-items: center;
-    justify-content: flex-end;
-    min-width: 38px;
-  }
-
-  .mobile-header-right .chat-user-menu {
-    position: relative;
-    top: auto;
-    right: auto;
-    z-index: 60;
-  }
-
-  .mobile-header-right .chat-user-avatar {
-    width: 36px;
-    height: 36px;
-    font-size: 13px;
-    border-width: 1.5px;
-  }
-
-  .mobile-header-right .chat-user-popover {
-    position: absolute;
-    top: 48px;
-    right: 0;
-    z-index: 120;
-  }
-
   .sidebar {
     position: fixed;
     top: 0;
@@ -112,7 +74,7 @@
   }
 
   .sidebar.mobile-open {
-    transform: translateX(0);
+    transform: none;
     box-shadow: 6px 0 32px rgba(0, 0, 0, 0.22);
   }
 
@@ -142,19 +104,34 @@
   }
 
   .sidebar-mobile-head {
-    display: flex;
+    display: grid;
+    grid-template-columns: minmax(36px, 1fr) auto minmax(36px, 1fr);
+    flex-shrink: 0;
     align-items: center;
-    justify-content: space-between;
     padding: 14px 0 12px;
     border-bottom: 1px solid #f0f0f0;
     margin-bottom: 12px;
   }
 
   .sidebar-mobile-head .brand {
+    grid-area: 1 / 2;
     text-decoration: none;
+    transform: translateX(-4px);
+  }
+
+  .sidebar-mobile-head .npati-agent-logo {
+    font-size: 1.625rem;
+  }
+
+  @media (max-width: 345px) {
+    .sidebar-mobile-head .npati-agent-logo {
+      font-size: 1.25rem;
+    }
   }
 
   .sidebar-close-button {
+    grid-area: 1 / 3;
+    justify-self: end;
     width: 36px;
     height: 36px;
     display: grid;
@@ -184,8 +161,48 @@
     max-width: 100%;
   }
 
-  .chat-workspace-content>.chat-user-menu {
-    display: none !important;
+  .workspace-with-profile { --workspace-profile-footer-height: calc(108px + env(safe-area-inset-bottom)); }
+
+  .sidebar > nav {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+  }
+
+  .sidebar > nav > .sidebar-group {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+  }
+
+  .sidebar > nav .sidebar-group-head,
+  .sidebar > nav > .sidebar-settings-row {
+    flex: none;
+  }
+
+  .sidebar > nav .sidebar-dropdown {
+    min-height: 0;
+  }
+
+  .sidebar > .workspace-profile-footer {
+    position: relative;
+    inset: auto;
+    width: 100%;
+    height: auto;
+    flex: none;
+    margin-top: auto;
+    padding: 12px 0 env(safe-area-inset-bottom);
+    border: 0;
+  }
+
+  .sidebar > .workspace-profile-footer > .chat-user-menu,
+  .sidebar > .workspace-profile-footer .chat-user-popover {
+    width: 100%;
+    box-sizing: border-box;
+  }
+
+  .sidebar > .workspace-profile-footer .chat-user-popover {
+    max-height: calc(100dvh - var(--workspace-profile-footer-height) - 32px);
   }
 
   .workspace-content {

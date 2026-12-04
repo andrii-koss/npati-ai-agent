@@ -234,6 +234,7 @@ export interface CodeRunActivityEvent {
   intentGroups?: string[];
   degradedTools?: string[];
   phase?: "started" | "completed" | "failed";
+  automaticRoute?: true;
   model?: string;
   provider?: string;
   httpStatus?: number;

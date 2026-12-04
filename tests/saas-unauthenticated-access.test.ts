@@ -11,6 +11,9 @@ const PUBLIC: Array<[RegExp, string]> = [
   [/^GET \/(api\/)?health(\/live)?$/, "uptime checks; /health shows only the overall status to anyone who is not an administrator"],
   [/^(GET|POST) \/(api\/)?auth\/installation\//, "signing in starts here"],
   [/^POST \/(api\/)?auth\/(login|register|refresh|logout|sso|exchange)/, "session endpoints used before a session exists"],
+  [/^(GET|POST) \/(api\/)?analytics\/visit$/, "the public landing page asks whether visit analytics is on and reports its own visit; it answers only {enabled}"],
+  [/^POST \/(api\/)?referrals\/click$/, "a visitor arriving with a Creator Program link (?ref=) is counted before any account exists; it answers 204 with no data"],
+  [/^GET \/(api\/)?creator-program\/featured$/, "the public /creators page shows featured creator videos: only public YouTube facts (video id, title, channel title, date) whose authors allowed it"],
 ];
 
 it("no route answers with data to a visitor who has not signed in, except the public ones", async () => {

@@ -7,7 +7,7 @@ import { ChatFileViewerContext, ChatFileViewerProvider, preloadChatFile, type Ch
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 let root: Root | undefined;
-afterEach(async () => { await act(async () => root?.unmount()); root = undefined; vi.unstubAllGlobals(); document.body.innerHTML = ""; });
+afterEach(async () => { await act(async () => root?.unmount()); root = undefined; sessionStorage.clear(); vi.unstubAllGlobals(); document.body.innerHTML = ""; });
 const reply = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
 const files: Record<string, string> = { "index.html": "<h1>index</h1>", "styles.css": "body { color: red; }", "app.js": "console.log('app');" };
 const before: Record<string, string> = { "index.html": "<h1>old</h1>", "styles.css": "body {}", "app.js": "// old" };

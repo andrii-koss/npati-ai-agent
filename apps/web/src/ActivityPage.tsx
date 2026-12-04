@@ -4,7 +4,7 @@ import { CompanyScopeSelect } from "./CompanyScopeSelect";
 import { PageGuideLink } from "./PageGuideLink";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { CodeSnapshotPanel } from "./CodeSnapshotPanel";
-import { Link } from "react-router-dom";
+import { Link } from "react-router";
 import { getStoredAuthToken } from "./AuthContext";
 import { useTranslation } from "./i18n";
 import { writeActiveCompanyId, writeCachedCompanies } from "./active-company";

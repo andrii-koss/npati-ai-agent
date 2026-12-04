@@ -1,13 +1,14 @@
 // @vitest-environment jsdom
-import React, { useContext, useEffect } from "react";
+import React, { useContext, useEffect, useLayoutEffect } from "react";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ChatFileViewerContext, ChatFileViewerProvider } from "../ChatFileViewer";
+import { readOpenChatFile } from "../chat-side-panel-session";
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 let root: Root | undefined;
-afterEach(async () => { await act(async () => root?.unmount()); root = undefined; vi.unstubAllGlobals(); document.body.innerHTML = ""; });
+afterEach(async () => { await act(async () => root?.unmount()); root = undefined; sessionStorage.clear(); vi.unstubAllGlobals(); document.body.innerHTML = ""; });
 const reply = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
 function Opener() {
   const open = useContext(ChatFileViewerContext)!;
@@ -92,6 +93,36 @@ describe("chat file panel: the agent's changes", () => {
     await act(async () => document.querySelector<HTMLButtonElement>('button[aria-label="Show changes: before and after"]')!.click());
     const lines = [...document.querySelectorAll(".chat-file-diff-line")].map(line => line.className.replace("chat-file-diff-line is-", "") + ":" + line.querySelector(".chat-file-diff-text")!.textContent);
     expect(lines).toEqual(["equal:body {}", "del:h1 { color: blue; }", "add:h1 { color: red; }", "add:p {}"]);
+  });
+
+  it("restores the selected file before its contents arrive and clears it on Close", async () => {
+    await mountRun({ content: "body { color: blue; }" });
+    const opened = readOpenChatFile();
+    expect(opened).toEqual({ companyId: "c", projectId: "p", path: "styles.css", runId: "run-1" });
+    expect(readOpenChatFile("/c/another-chat")).toBeNull();
+    await act(async () => root!.unmount());
+
+    let resolveFile!: (response: Response) => void;
+    const waiting = new Promise<Response>(resolve => { resolveFile = resolve; });
+    const fetchMock = vi.fn(async (url: string) => url.includes("before-run") ? reply(200, { content: "body {}" }) : waiting);
+    vi.stubGlobal("fetch", fetchMock);
+    const host = document.createElement("div");
+    document.body.append(host);
+    root = createRoot(host);
+    function CheckFirstLayout() {
+      useLayoutEffect(() => {
+        expect(document.querySelector(".project-chat-preview-drawer")?.getAttribute("aria-label")).toBe("styles.css");
+        expect(document.querySelector(".chat-file-text")).toBeNull();
+      }, []);
+      return null;
+    }
+    await act(async () => root!.render(<ChatFileViewerProvider busy={false}><CheckFirstLayout /></ChatFileViewerProvider>));
+    expect(fetchMock.mock.calls.some(([url]) => url.includes("before-run?path=styles.css&runId=run-1"))).toBe(true);
+    await act(async () => resolveFile(reply(200, { content: "body { color: green; }", revision: "r2" })));
+    expect(document.querySelector<HTMLTextAreaElement>(".chat-file-text")?.value).toBe("body { color: green; }");
+    await act(async () => document.querySelector<HTMLButtonElement>('button[aria-label="Close"]')!.click());
+    expect(readOpenChatFile()).toBeNull();
+    expect(document.querySelector(".project-chat-preview-drawer")).toBeNull();
   });
 
   it("shows the file without marks when the run has no checkpoint", async () => {

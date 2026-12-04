@@ -3,7 +3,7 @@ import { describe, it, expect, vi } from "vitest";
 import React from "react";
 import { createRoot } from "react-dom/client";
 import { act } from "react";
-import { ChatWorkModeSwitch, BusinessChatComposer } from "../business-workspace-composer";
+import { ChatWorkModeSwitch, BusinessChatComposer, type BusinessChatComposerProps, type ChatComposerDraft } from "../business-workspace-composer";
 
 describe("ChatWorkModeSwitch", () => {
   it("renders compact Soft UI switch with Chat and Code buttons and handles switching", async () => {
@@ -65,9 +65,8 @@ describe("ChatWorkModeSwitch", () => {
     document.body.appendChild(container);
     const root = createRoot(container);
 
-    const props: any = {
-      input: "",
-      setInput: () => {},
+    const props: BusinessChatComposerProps = {
+      initialInput: "",
       attachments: [],
       setAttachments: () => {},
       draftVersion: { current: 0 },
@@ -113,4 +112,47 @@ describe("ChatWorkModeSwitch", () => {
     });
     container.remove();
   });
+});
+
+it("keeps typing local to the composer and submits the current draft", async () => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  const container = document.createElement("div");
+  document.body.appendChild(container);
+  const root = createRoot(container);
+  const draftRef = React.createRef<ChatComposerDraft>();
+  const submit = vi.fn(async (event: React.FormEvent) => event.preventDefault());
+  const renderHistory = vi.fn();
+  const draftVersion = { current: 0 };
+  function Chat() {
+    renderHistory();
+    return <BusinessChatComposer
+      initialInput="Initial draft" draftRef={draftRef} draftVersion={draftVersion}
+      attachments={[]} setAttachments={() => {}} sending={false}
+      codeInbox={{ active: false }} inboxSubmitting={false} contextSwitcher={null}
+      noMemory={false} ttsEnabled={false} chatMode="none" handleModeChange={() => {}}
+      ttsVoice="alloy" handleTtsVoiceChange={() => {}} generateSpeechForInput={async () => {}}
+      isGeneratingSpeech={false} sendOnEnter={() => {}} submit={submit}
+      business={null} t={key => key} setNotice={() => {}} streamControllerRef={{ current: null }}
+    />;
+  }
+
+  try {
+    await act(async () => root.render(<Chat />));
+    const textarea = container.querySelector("textarea")!;
+    expect(textarea.value).toBe("Initial draft");
+    await act(async () => draftRef.current?.setInput("Edited from history"));
+    expect(textarea.value).toBe("Edited from history");
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(textarea, "New draft");
+      textarea.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    expect(draftVersion.current).toBe(1);
+    expect(renderHistory).toHaveBeenCalledTimes(1);
+    await act(async () => textarea.form?.requestSubmit());
+    expect(submit).toHaveBeenCalledWith(expect.anything(), "New draft");
+  } finally {
+    await act(async () => root.unmount());
+    container.remove();
+    vi.unstubAllGlobals();
+  }
 });

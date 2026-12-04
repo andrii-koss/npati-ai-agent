@@ -1,7 +1,7 @@
 import { isolatedPreviewUrl } from "./preview-origin";
 import { projectCodeFilesHref } from "./code-workspace/actions";
 import React, { useState, useRef, useEffect } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate } from "react-router";
 import {
   ExternalLink,
   RefreshCw,

@@ -1,13 +1,20 @@
 import type { ChatProgressEvent } from "./ResearchProgress";
+import { reportBillingError } from "./billing/billing-api";
 import type { ChatAttachmentInput } from "./ChatAttachments";
 import type { CodeChatSession } from "./code-inbox-client";
 import { publishStreamedDevelopment } from "./chat-development-progress-events";
+import { spreadsheetProgressStatuses, spreadsheetProgressSteps } from "@npati/shared";
 
 const progressTypes = new Set(["search_started", "search_results_received", "source_discovered", "page_fetch_started", "page_fetch_completed", "page_fetch_failed", "action_started", "action_completed", "project_progress", "research_completed", "final_generation_started", "final_generation_completed", "final_generation_failed"]);
 /** Routing metadata uses the same wire channel but is not a presentation event. */
 export function isChatProgressEvent(value: unknown): value is ChatProgressEvent {
   if (!value || typeof value !== "object") return false;
   const event = value as Record<string, unknown>;
+  if (event.type === "spreadsheet_progress") {
+    return typeof event.timestamp === "string" && typeof event.title === "string"
+      && spreadsheetProgressSteps.some(step => step === event.step)
+      && spreadsheetProgressStatuses.some(status => status === event.status);
+  }
   if (typeof event.type !== "string" || !progressTypes.has(event.type)) return false;
   return ["timestamp", "query", "url", "domain", "title", "error", "stage", "status", "framework"].every(key => event[key] === undefined || typeof event[key] === "string")
     && ["resultCount", "sourceCount", "pageCount"].every(key => event[key] === undefined || typeof event[key] === "number" && Number.isFinite(event[key]));
@@ -56,6 +63,7 @@ export async function streamChat<T>(
   options: { onDelta?: (delta:string)=>void; signal?:AbortSignal;
     onCodeSession?: (session: CodeChatSession) => void;
     onCodeInbox?: (sessionId: string, revision: number) => void;
+    onCompanyCreated?: (company: { id: string; name: string }) => void;
     /** The server created a new conversation for this message; sent before any reply text. */
     onConversation?: (conversationId: string) => void } = {},
 ): Promise<T> {
@@ -76,6 +84,7 @@ export async function streamChat<T>(
   }
   if (!response.ok) {
     const payload = await response.json().catch(() => null) as { error?: { code?: string; message?: string } } | null;
+    reportBillingError(payload); // credits used up / plan limit: opens the Credits dialog
     const error = new Error(payload?.error?.message ?? `Request failed with HTTP ${response.status}`);
     Object.assign(error, { code: payload?.error?.code, status: response.status });
     throw error;
@@ -87,8 +96,12 @@ export async function streamChat<T>(
   let buffer = "";
   let result: T | undefined;
   const emitProgress = (data: unknown) => {
-    const started = data as { type?: unknown; conversationId?: unknown } | null;
-    if (started?.type === "conversation_started" && typeof started.conversationId === "string") { options.onConversation?.(started.conversationId); return; }
+    const event = data as { type?: unknown; conversationId?: unknown; companyId?: unknown; companyName?: unknown } | null;
+    if (event?.type === "conversation_started" && typeof event.conversationId === "string") { options.onConversation?.(event.conversationId); return; }
+    if (event?.type === "company_created" && typeof event.companyId === "string" && typeof event.companyName === "string") {
+      options.onCompanyCreated?.({ id: event.companyId, name: event.companyName });
+      return;
+    }
     if (isChatProgressEvent(data)) { onProgress(data); return; }
     publishStreamedDevelopment(data, body.conversationId ?? null);
   };
@@ -106,6 +119,7 @@ export async function streamChat<T>(
       if (envelope.event === "code_inbox") options.onCodeInbox?.(envelope.data.sessionId, envelope.data.revision);
       if (envelope.event === "result") result = envelope.data;
       if (envelope.event === "error") {
+        reportBillingError(envelope.data);
         const error = new Error(envelope.data.error?.message ?? "The agent stream failed.");
         Object.assign(error, { code: envelope.data.error?.code });
         throw error;

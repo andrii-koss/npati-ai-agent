@@ -1,13 +1,12 @@
-import { ALL_COMPANIES } from "./company-scope";
 import { useGoalsPage } from "./use-goals-page";
 import { readGoalsSelection } from "./goals-page-read";
 import { RecordCheckbox, RecordSelectionToolbar, useRecordSelection } from "./record-selection";
 import { CompanyScopeSelect } from "./CompanyScopeSelect";
 import { PageGuideLink } from "./PageGuideLink";
 import { FormEvent, useEffect, useState } from "react";
-import { Link, useSearchParams } from "react-router-dom";
+import { Link } from "react-router";
 import { useWorkspace } from "./BusinessWorkspace";
-import { useLinkedBusiness } from "./linked-business";
+import { useBusinessRecordCompanies } from "./use-business-record-creation";
 import { confirmModal } from "./ConfirmDialog";
 import { useTranslation } from "./i18n";
 import {
@@ -22,12 +21,9 @@ export type { Goal };
 
 export function GoalsPage() {
   const { t, language } = useTranslation();
-  const { overview, switchBusiness } = useWorkspace();
-  useLinkedBusiness(overview, switchBusiness);
-  const [scopeParams] = useSearchParams();
-  const [companyScope, setCompanyScope] = useState(() => scopeParams.get("business") || ALL_COMPANIES);
-  const scopedBusinessId = companyScope === ALL_COMPANIES ? undefined : companyScope;
-  const selectCompanyTitle = scopedBusinessId ? undefined : t("automations.selectCompanyAria");
+  const { overview, switchBusiness, refresh } = useWorkspace();
+  const companyFilter = useBusinessRecordCompanies(overview, switchBusiness);
+  const { creation } = companyFilter;
   const [notice, setNotice] = useState<string | null>(null);
 
   // Search & Filter State
@@ -50,7 +46,7 @@ export function GoalsPage() {
   }, [searchQuery]);
 
   const filters = {
-    businessId: scopedBusinessId,
+    ...companyFilter.scope,
     status: statusFilter === "all" ? undefined : statusFilter,
     priority: priorityFilter === "all" ? undefined : Number(priorityFilter),
     search,
@@ -66,7 +62,7 @@ export function GoalsPage() {
 
   // Drawer handlers
   const openCreateDrawer = () => {
-    if (!scopedBusinessId) return;
+    creation.prepare();
     setEditingGoal(null);
     setForm(initialForm);
     setDrawerOpen(true);
@@ -89,8 +85,7 @@ export function GoalsPage() {
 
   const saveGoal = async (e: FormEvent) => {
     e.preventDefault();
-    const targetBusinessId = editingGoal?.businessId ?? scopedBusinessId;
-    if (!targetBusinessId) return;
+    if (!editingGoal && !creation.value) return;
 
     if (!form.title.trim()) {
       setNotice(t("goalsPage.notices.titleRequired"));
@@ -113,16 +108,17 @@ export function GoalsPage() {
 
     try {
       if (editingGoal) {
-        await api(`/businesses/${targetBusinessId}/goals/${editingGoal.id}`, {
+        await api(`/businesses/${editingGoal.businessId}/goals/${editingGoal.id}`, {
           method: "PATCH",
           body: JSON.stringify(payload),
         });
         setNotice(t("goalsPage.notices.updatedSuccess", { title: payload.title }));
       } else {
-        await api(`/businesses/${targetBusinessId}/goals`, {
+        await api(`/${creation.value}/goals`, {
           method: "POST",
           body: JSON.stringify(payload),
         });
+        if (creation.value.startsWith("companies/")) void refresh();
         setNotice(t("goalsPage.notices.createdSuccess", { title: payload.title }));
       }
       setDrawerOpen(false);
@@ -252,12 +248,12 @@ export function GoalsPage() {
               <CompanyScopeSelect
                 className="business-scope-select"
                 aria-label={t("nav.business")}
-                value={companyScope}
-                onValueChange={(value) => { setCompanyScope(value); if (value !== ALL_COMPANIES) void switchBusiness(value); }}
+                value={companyFilter.value}
+                onValueChange={companyFilter.select}
               >
-                {overview?.businesses.map((item) => (
-                  <option key={item.id} value={item.id}>
-                    {item.name}{overview?.businesses.some((other) => other.id !== item.id && other.name === item.name) ? ` ? ${item.id.slice(0, 8)}` : ""}
+                {companyFilter.choices.map((item) => (
+                  <option key={item.value} value={item.value}>
+                    {item.name}
                   </option>
                 ))}
               </CompanyScopeSelect>
@@ -266,8 +262,6 @@ export function GoalsPage() {
               type="button"
               className="button-primary automations-action-primary goals-action-primary"
               onClick={openCreateDrawer}
-              disabled={!scopedBusinessId}
-              title={selectCompanyTitle}
             >
               {t("goalsPage.newGoal")}
             </button>
@@ -407,8 +401,6 @@ export function GoalsPage() {
             type="button"
             className="button-primary automations-action-primary goals-action-primary"
             onClick={openCreateDrawer}
-            disabled={!scopedBusinessId}
-            title={selectCompanyTitle}
           >
             {t("goalsPage.empty.createFirstGoal")}
           </button>
@@ -586,6 +578,7 @@ export function GoalsPage() {
         drawerOpen={drawerOpen}
         setDrawerOpen={setDrawerOpen}
         editingGoal={editingGoal}
+        creation={creation}
         form={form}
         setForm={setForm}
         saveGoal={saveGoal}

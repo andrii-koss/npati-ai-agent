@@ -1,0 +1,75 @@
+import type { CreatorsSchema } from "../../schema/creators";
+import { cabinetNl, settingsCardNl } from "./creators-cabinet";
+
+export const creatorsNl: CreatorsSchema = {
+  settingsCard: settingsCardNl,
+  cabinet: cabinetNl,
+  common: { kicker: "Creator Program", back: "Terug", loading: "Laden", retry: "Opnieuw proberen", unavailable: "Het Creator Program is niet beschikbaar op deze installatie.", loadFailed: "Je status in het Creator Program kon niet worden geladen." },
+  apply: {
+    title: "Aanmelden voor het Creator Program",
+    intro: "Vertel ons over je kanaal. Elke aanmelding wordt door een mens beoordeeld; niets wordt automatisch toegekend.",
+    signInTitle: "Log in om je aan te melden",
+    signInText: "Aanmeldingen horen bij je Npati-account. Na het inloggen kom je terug op dit formulier.",
+    signIn: "Inloggen met Npati",
+    formTitle: "Je aanmelding",
+    required: "Verplicht",
+    fields: {
+      displayName: "Naam van maker of kanaal", displayNameHint: "De naam waaronder je publiek je kent.",
+      email: "E-mail", emailHint: "Van je Npati-account. We mailen naar dit adres over je aanmelding.",
+      platform: "Hoofdplatform", platformYoutube: "YouTube",
+      channelUrl: "Kanaal-URL", channelUrlHint: "Bijvoorbeeld https://www.youtube.com/@yourchannel",
+      language: "Taal van de content", topic: "Onderwerp", topicHint: "Bijvoorbeeld: kleine bedrijven, programmeren, productiviteit.",
+      about: "Wat ben je van plan te maken?", aboutHint: "Een paar zinnen over de video's met Npati Agent die je plant (20 tot 1000 tekens).",
+    },
+    youtube: {
+      title: "YouTube-kanaal koppelen",
+      text: "Koppelen bewijst dat jij het kanaal beheert. Npati leest alleen openbare kanaalgegevens en bewaart geen Google-token.",
+      connectAfter: "Mijn YouTube-kanaal direct na het verzenden via Google koppelen",
+      notConfigured: "Koppelen met YouTube is nog niet beschikbaar. Een mens controleert je kanaal.",
+      googleNotice: "Google vraagt je alleen-lezen toegang te bevestigen. Zolang Google de Npati-app nog niet heeft geverifieerd, kan er een waarschuwing verschijnen; je kunt altijd stoppen.",
+    },
+    consent: {
+      terms: "Ik accepteer de voorwaarden van het Creator Program, inclusief het vermelden van ontvangen voordelen in mijn content.",
+      termsLink: "Voorwaarden lezen",
+      privacy: "Ik heb de privacyverklaring gelezen over hoe de gegevens van mijn aanmelding worden gebruikt.",
+      privacyLink: "Privacyverklaring",
+    },
+    submit: "Aanmelding verzenden", submitting: "Verzenden", openingGoogle: "Google wordt geopend om je kanaal te bevestigen",
+    invalid: {
+      displayName: "Vul de naam van de maker of het kanaal in.", contentLanguage: "Kies de taal van je content.", contentTopic: "Vul het onderwerp van je content in.",
+      channelUrl: "Vul het adres van je kanaal of profiel op het gekozen platform in.",
+      about: "Beschrijf je geplande content in 20 tot 1000 tekens.", acceptTerms: "Accepteer de voorwaarden van het Creator Program om je aan te melden.",
+      acceptPrivacy: "Bevestig dat je de privacyverklaring hebt gelezen.",
+    },
+    errors: {
+      generic: "De aanmelding kon niet worden verzonden. Probeer het opnieuw.", network: "Geen verbinding met Npati. Controleer je verbinding en probeer het opnieuw.",
+      EMAIL_NOT_VERIFIED: "Bevestig eerst je e-mailadres op npati.com en verzend de aanmelding daarna opnieuw.",
+      TERMS_OUTDATED: "De voorwaarden zijn gewijzigd terwijl je het formulier invulde. Laad de pagina opnieuw om ze te zien.",
+      APPLICATION_EXISTS: "Je hebt al een aanmelding die wordt beoordeeld.", ALREADY_APPROVED: "Je bent al goedgekeurd als maker.",
+      REAPPLY_COOLDOWN: "Je kunt je na {{date}} opnieuw aanmelden.", CREATOR_ACCESS_REVOKED: "De maker-toegang voor dit account is ingetrokken.",
+      CREATOR_PROGRAM_DISABLED: "Het Creator Program neemt op dit moment geen aanmeldingen aan.", ACCOUNT_NOT_ACTIVE: "Dit account kan zich niet aanmelden.",
+      INVALID_CHANNEL: "Controleer het kanaaladres.", RATE_LIMITED: "Te veel pogingen. Wacht even en probeer het opnieuw.",
+    },
+    existing: {
+      title: "Je aanmelding", pending: "Je aanmelding wordt beoordeeld. We mailen je zodra een mens ernaar heeft gekeken.",
+      approved: "Je bent goedgekeurd als maker.", cooldown: "Je kunt je na {{date}} opnieuw aanmelden.",
+      revoked: "De maker-toegang voor dit account is ingetrokken.", disabled: "Het Creator Program neemt op dit moment geen aanmeldingen aan.", open: "Makerinstellingen openen",
+    },
+  },
+  status: {
+    title: "Creator Program", intro: "De status van je aanmelding en je gekoppelde kanaal.", application: "Aanmelding", submittedOn: "Verzonden op {{date}}",
+    states: { pending: "In beoordeling", approved: "Goedgekeurd", rejected: "Niet goedgekeurd", withdrawn: "Ingetrokken" },
+    pendingText: "Een mens beoordeelt je aanmelding. Tot de goedkeuring verandert er niets aan je abonnement.",
+    rejectedReason: "Reden: {{reason}}", none: "Je hebt je nog niet aangemeld.", apply: "Aanmelden voor het Creator Program",
+    applied: "Aanmelding verzonden. De status is: in beoordeling.", youtubeTitle: "YouTube-kanaal", youtubeConnected: "Gekoppeld",
+    youtubeNone: "Nog geen kanaal gekoppeld.", youtubeConnect: "YouTube-kanaal koppelen",
+    youtubeNotConfigured: "Koppelen met YouTube is nog niet beschikbaar. Een mens controleert je kanaal.",
+    youtubeReturned: "Je YouTube-kanaal is gekoppeld.", youtubeFailed: "Het YouTube-kanaal is niet gekoppeld.",
+    youtubeReasons: {
+      access_denied: "Je hebt de bevestiging bij Google geannuleerd.", invalid_state: "De bevestigingslink is verlopen. Begin opnieuw.",
+      channel_taken: "Dit kanaal is aan een ander account gekoppeld.", too_many_channels: "Je hebt het maximale aantal kanalen gekoppeld.",
+      no_channel: "Dit Google-account heeft geen YouTube-kanaal.", not_configured: "Koppelen met YouTube is nog niet beschikbaar.",
+      not_allowed: "Dit account kan nu geen kanaal koppelen.", google_error: "Google heeft de toegang niet bevestigd. Probeer het opnieuw.",
+    },
+  },
+};

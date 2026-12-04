@@ -75,7 +75,7 @@ export const workspace = {
     },
     "empty": {
       "noGoalsTitle": "Nenhuma meta configurada ainda",
-      "noGoalsDesc": "Defina resultados concretos de negócios, metas de indicadores ou marcos estratégicos para os agentes NPATI priorizarem na execução autônoma e nas recomendações da conversa.",
+      "noGoalsDesc": "Defina resultados concretos de negócios, metas de indicadores ou marcos estratégicos para os agentes Npati priorizarem na execução autônoma e nas recomendações da conversa.",
       "createFirstGoal": "+ Criar primeira meta",
       "noMatchingTitle": "Nenhuma meta correspondente",
       "noMatchingDesc": "Ajuste os termos da pesquisa ou os filtros para encontrar o que procura.",
@@ -272,9 +272,9 @@ export const workspace = {
     },
     "services": {
       "omniroute": {
-        "name": "Roteamento de IA NPATI",
-        "desc": "Orquestração A2A, roteamento combinado, fusão, fluxo sequencial e mecanismo de vetores semânticos (v3.8.52).",
-        "details": "Núcleo v3.8.52",
+        "name": "Roteamento de IA Npati",
+        "desc": "Orquestração A2A, roteamento combinado, fusão, fluxo sequencial e mecanismo de vetores semânticos (v3.8.54).",
+        "details": "Núcleo v3.8.54",
         "versionPrefix": "Versão"
       },
       "postgres": {
@@ -298,12 +298,12 @@ export const workspace = {
         "details": "Conjunto de processos sem interface gráfica"
       },
       "coreBackend": {
-        "name": "Backend principal NPATI",
+        "name": "Backend principal Npati",
         "desc": "Fonte única de verdade para autenticação, contas de usuários e cobrança.",
         "details": "Gateway de API ativo"
       },
       "cloudHub": {
-        "name": "Central de nuvem NPATI",
+        "name": "Central de nuvem Npati",
         "desc": "Sincronização opcional do catálogo na nuvem e registro compartilhado de modelos.",
         "details": "Opcional para implantação local"
       }
@@ -313,7 +313,7 @@ export const workspace = {
     "eyebrow": "Contexto e conhecimento do negócio",
     "backToSettings": "Voltar às configurações",
     "title": "Memória do negócio",
-    "heroCopy": "Organize fatos persistentes, perfis de público verificados, regras de voz da marca e decisões estratégicas que o NPATI Agent usa em todas as conversas e tarefas.",
+    "heroCopy": "Organize fatos persistentes, perfis de público verificados, regras de voz da marca e decisões estratégicas que o Npati Agent usa em todas as conversas e tarefas.",
     "addFactBtn": "+ Adicionar fato à memória",
     "addFactTitle": "Adicionar um novo fato ou decisão do negócio",
     "searchPlaceholder": "Pesquisar memória por palavra-chave, título, conteúdo do fato ou fonte...",
@@ -349,7 +349,7 @@ export const workspace = {
     },
     "empty": {
       "title": "Ainda não há itens de memória persistente",
-      "description": "Adicione fatos fundamentais do negócio, público-alvo, tom da marca ou decisões acordadas. O NPATI Agent os recuperará automaticamente durante as conversas, sem inventar informações.",
+      "description": "Adicione fatos fundamentais do negócio, público-alvo, tom da marca ou decisões acordadas. O Npati Agent os recuperará automaticamente durante as conversas, sem inventar informações.",
       "addFirstBtn": "+ Adicionar primeiro fato"
     },
     "emptyFiltered": {
@@ -392,7 +392,7 @@ export const workspace = {
       "titleLabel": "Título *",
       "titlePlaceholder": "Ex.: cliente-alvo principal: fundadores B2B na Europa",
       "contentLabel": "Conteúdo do fato / Diretrizes *",
-      "contentPlaceholder": "Detalhe os fatos verificados, números, limites ou regras que o NPATI Agent deve seguir...",
+      "contentPlaceholder": "Detalhe os fatos verificados, números, limites ou regras que o Npati Agent deve seguir...",
       "confidenceSection": "Nível de confiança",
       "confidenceLabel": "Nível de verificação",
       "confidenceOptions": {
@@ -429,7 +429,7 @@ export const workspace = {
     "eyebrow": "Configurações · Habilidades",
     "backToSettings": "Voltar às configurações",
     "title": "Habilidades do agente",
-    "heroCopy": "Explore os recursos de negócio integrados que o NPATI Agent seleciona automaticamente para seus pedidos.",
+    "heroCopy": "Explore os recursos de negócio integrados que o Npati Agent seleciona automaticamente para seus pedidos.",
     "badgeBuiltin": "Catálogo integrado",
     "stats": {
       "availableSkills": "habilidades disponíveis",
@@ -465,7 +465,7 @@ export const workspace = {
       },
       "webResearch": {
         "name": "Pesquisa na web",
-        "desc": "Pesquisa e lê fontes públicas da web por meio do ambiente protegido de pesquisa NPATI."
+        "desc": "Pesquisa e lê fontes públicas da web por meio do ambiente protegido de pesquisa Npati."
       },
       "businessStartup": {
         "name": "Abertura de negócio",

@@ -2,10 +2,8 @@ import React, { useCallback, useContext, useEffect, useMemo, useState } from "re
 import { technologySelectionTitle } from "./technology-selection-i18n";
 import { Terminal, Blocks, FilePenLine, FileText, Package, Box, Monitor, Search, FlaskConical, Globe, Brain, ChevronDown, ChevronRight, Copy, Check, X, AlertCircle } from "lucide-react";
 import type { DevelopmentProcess, DevelopmentProcessProgressItem } from "@npati/shared";
-import { sanitizeExecutionTrace } from "@npati/shared";
+import { readLegacyCodeRunPlanLimit, sanitizeExecutionTrace } from "@npati/shared";
 import { I18nContextRef, executionTraceText } from "./i18n";
-import { en } from "./i18n/locales/en";
-import { uk } from "./i18n/locales/uk";
 import { isVisibleChatOperation, normalizeActivity, type CodingActivityRun } from "./chat-timeline";
 import { codingStopCopy } from "./coding-stop-copy";
 import { authFetch } from "./shell/auth-helpers";
@@ -156,7 +154,7 @@ function title(item: DevelopmentProcessProgressItem, t: Labels, active: boolean)
   if (item.file) return t(active ? kind : kind === "reading" ? "read" : kind === "editing" ? "updated" : kind) + ": " + sanitizeExecutionTrace(item.file);
   return kind === "command" ? sanitizeExecutionTrace(item.title) : t(kind);
 }
-export function formatProcessTitle(item: DevelopmentProcessProgressItem, isUk: boolean, active: boolean) { return title(item, key => (isUk ? uk : en).executionTrace[key] ?? key, active); }
+export function formatProcessTitle(item: DevelopmentProcessProgressItem, isUk: boolean, active: boolean) { return title(item, key => executionTraceText(isUk ? "uk" : "en", key), active); }
 export function AgentExecutionTrace({ process, items: directItems, run, nested = false, language, isUk = false, className = "",showIdentity=false, animatePending = true }: AgentExecutionTraceProps) {
   const i18n = useContext(I18nContextRef);
   const openFile = useContext(ChatFileViewerContext);
@@ -173,7 +171,10 @@ export function AgentExecutionTrace({ process, items: directItems, run, nested =
   }, []);
   const usageView = (usage: NonNullable<DevelopmentProcessProgressItem["modelUsage"]>) => <div className="codex-trace-usage" key={usage.id}><strong>{t("usage")} / #{usage.turn}</strong>{usage.model && <code>{sanitizeExecutionTrace(usage.model)}</code>}<span>{t("inputTokens")}: {usage.inputTokens ?? t("unavailableTokens")} / {t("outputTokens")}: {usage.outputTokens ?? t("unavailableTokens")} / {t("totalTokens")}: {usage.totalTokens ?? t("unavailableTokens")}</span>{usage.costUsd !== undefined && <span>${usage.costUsd.toFixed(6)}</span>}{usage.toolCallIds.length>1 && <small>{t("sharedTurn").replace("{{count}}",String(usage.toolCallIds.length))}</small>}</div>;
   const recordedItems = normalizeActivity(directItems ?? process?.progress);
-  const items = recordedItems.filter(isVisibleChatOperation);
+  // The monthly limit is shown as the saved chat reply. Keep the run status and its actual operations.
+  const hasSavedLimitReply = Boolean(process?.resultMessageId && readLegacyCodeRunPlanLimit(process.detail ?? ""));
+  const items = recordedItems.filter(item => isVisibleChatOperation(item) && item.errorCode !== "CODE_RUN_PLAN_LIMIT"
+    && !(hasSavedLimitReply && item.stage === "failed" && readLegacyCodeRunPlanLimit(item.error ?? item.title)));
   // An open group shows the output in the command's own row, a closed one in its header. One reader either way.
   const commandRunning = (nested || !runOpen) && items.some(item => runsCommand(item) && ["running", "active"].includes(item.status ?? ""));
   const liveLine = useLiveCommandOutput(process?.companyId, process?.projectId, commandRunning);
@@ -229,7 +230,7 @@ export function AgentExecutionTrace({ process, items: directItems, run, nested =
     const elapsed = stepActive && Number.isFinite(Date.parse(current.at)) ? Math.max(0, Math.floor((now - Date.parse(current.at)) / 1000)) : undefined;
     return <article className="assistant research-progress coding-run-activity" aria-live="polite"><div className={"research-page-row codex-trace-row " + (stepActive ? "active" : recovered ? "completed" : run.status) + (runOpen ? " expanded" : "")} data-run-id={run.runId ?? run.id}><button type="button" className="codex-trace-row-header coding-run-header" aria-expanded={runOpen} aria-controls={"run-detail-" + run.id} onClick={()=>{setHistoryMounted(true);setRunOpen(previous=>!previous);}}><span className="research-progress-state" aria-hidden="true">{stepActive ? "\u25cf" : run.status === "completed" || recovered ? <Check size={12}/> : run.status === "failed" ? <AlertCircle size={12}/> : run.status === "cancelled" ? <X size={12}/> : "\u25cf"}</span><Icon className="research-progress-globe" size={16} aria-hidden="true"/><span dir="auto" className={stepActive ? "research-active-text" : undefined}>{label}{total ? " · " + total : ""}</span>{commandRunning && liveLine && <code dir="auto" className="codex-trace-live-output" style={{ flex: 1, minWidth: 0, marginLeft: 12, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", opacity: 0.75, fontSize: "0.85em" }}>{sanitizeExecutionTrace(liveLine)}</code>}{elapsed !== undefined && <span className="codex-trace-duration-tag">{elapsed}s</span>}<span className="codex-trace-chevron-btn" aria-hidden="true">{runOpen ? <ChevronDown size={14}/> : <ChevronRight size={14}/>}</span></button>
       {visibleFiles.length > 0 && <ul className="coding-changed-files" aria-label={t("file")}>{visibleFiles.map(file => <li key={file.path}><button type="button" className="coding-file-chip" disabled={file.pending || !openFile || !process?.projectId} onPointerEnter={() => { if (!file.pending && openFile && process?.projectId) preloadChatFile({ companyId: process.companyId, projectId: process.projectId, path: file.path }); }} onClick={() => openFile?.({ companyId: process!.companyId, projectId: process!.projectId!, path: file.path, runId: run.runId })}><code>{file.path}</code>{file.linesAdded !== undefined && <span className="coding-file-added">+{file.linesAdded}</span>}{file.linesRemoved !== undefined && <span className="coding-file-removed">-{file.linesRemoved}</span>}</button>{file.status === "running" && <span>{t("editing")}</span>}</li>)}</ul>}
-      {run.status === "failed" && process?.status === "failed" && run.runId === process.runId && process.detail && <p className="codex-trace-error-msg">{sanitizeExecutionTrace(codingStopCopy(process.detail,run.language ?? process.responseLanguage ?? language ?? i18n?.language))}</p>}
+      {run.status === "failed" && process?.status === "failed" && run.runId === process.runId && process.detail && !hasSavedLimitReply && <p className="codex-trace-error-msg">{sanitizeExecutionTrace(codingStopCopy(process.detail,run.language ?? process.responseLanguage ?? language ?? i18n?.language).replace(/\*\*|`/g, "").replace(/\n+[- ]*/g, " "))}</p>}
       <div className="codex-trace-collapse" aria-hidden={!runOpen} inert={!runOpen} onTransitionEnd={event=>{if(!runOpen && event.target===event.currentTarget)setHistoryMounted(false);}}> <div className="codex-trace-collapse-inner"><div id={"run-detail-" + run.id} className="coding-run-history">{historyMounted && <AgentExecutionTrace process={process ? {...process,runId:run.runId} : undefined} items={items} isUk={isUk} language={run.language} nested />}</div></div></div></div></article>;
   }
   return <article className={nested ? "coding-operation-history" : "assistant research-progress"} aria-live="polite"><div className={"research-page-list codex-trace-list " + className}>

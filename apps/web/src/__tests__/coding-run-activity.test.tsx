@@ -3,13 +3,43 @@ import React, { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, expect, it, vi } from "vitest";
 import type { DevelopmentProcess } from "@npati/shared";
-import { MemoryRouter } from "react-router-dom";
+import { MemoryRouter } from "react-router";
 import { ChatDevelopmentProgress } from "../ChatDevelopmentProgress";
+import { ChatMessageContent } from "../ChatMessageContent";
 import { ChatProjectPreviewCard } from "../ChatProjectPreviewCard";
 import { ChatThinking, useChatThinking } from "../ResearchProgress";
 import { I18nProvider } from "../i18n";
 let root: Root | undefined;
 afterEach(async()=>{if(root)await act(async()=>root!.unmount());root=undefined;document.body.innerHTML="";vi.restoreAllMocks();vi.unstubAllGlobals();});
+
+it.each([true, false])("keeps the monthly run limit in a single reply while preserving setup steps (legacy=%s)", async (legacy) => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  const host = document.createElement("div"); document.body.append(host); root = createRoot(host);
+  const english = "You have used all 30 Npati Code runs of your plan this month. Upgrade your plan or wait until 2026-12-01.";
+  const title = "Місячний ліміт запусків Npati Code вичерпано.";
+  const at = "2026-11-29T18:08:48Z";
+  const process: DevelopmentProcess = {
+    id: "process", companyId: "company", parentConversationId: "chat", conversationId: "chat", name: "Blog", framework: "Astro",
+    status: "failed", hidden: false, createdAt: at, updatedAt: at, runId: "run", initialRunId: "run", resultMessageId: "reply", responseLanguage: "uk",
+    detail: legacy ? english : undefined,
+    progress: [
+      { id: "setup", runId: "run", stage: "scaffold", status: "completed", tool: "code.scaffold", title: "Framework configuration prepared", at },
+      { id: "limit", runId: "run", stage: "failed", status: "failed", title: legacy ? english : "CODE_RUN_PLAN_LIMIT", at,
+        ...(legacy ? { error: english } : { errorCode: "CODE_RUN_PLAN_LIMIT" }) },
+    ],
+  };
+  await act(async () => root!.render(<MemoryRouter><I18nProvider><ChatDevelopmentProgress process={process}/>
+    <ChatMessageContent content={`**${title}**\n\n[**Перейдіть на вищий тариф**](/settings/billing)`}/>
+  </I18nProvider></MemoryRouter>));
+  expect(host.textContent?.split(title)).toHaveLength(2);
+  expect(host.textContent).not.toContain(english);
+  const headers = [...host.querySelectorAll<HTMLButtonElement>(".coding-run-header")];
+  expect(headers.length).toBeGreaterThan(0);
+  for (const header of headers) await act(async () => header.click());
+  expect(host.querySelectorAll(".coding-operation-history .codex-trace-row")).toHaveLength(1);
+  expect(host.textContent).not.toContain("CODE_RUN_PLAN_LIMIT");
+  expect(host.textContent).not.toContain(english);
+});
 /** The chat as the user sees it: "Думаю" from the moment a message is sent, beside the run's progress row. */
 function ChatTurn({process}:{process:DevelopmentProcess}){
   const thinking=useChatThinking({busy:true,streaming:false,text:"Думаю",items:process.progress,runIds:[],events:[]});
@@ -47,7 +77,7 @@ it("updates one collapsed run row, retains actual operations inside click-open h
   await act(async()=>root!.render(<I18nProvider><ChatTurn process={process}/></I18nProvider>));
   expect(host.querySelector(".chat-thinking")).toBeNull();
   expect(host.querySelector(".coding-run-header")).toBe(header);expect(host.querySelector(".coding-run-header")?.textContent).toContain("3");
-  for(const text of ["SYSTEM","Completed","NPATI Coding Agent"])expect(host.textContent).not.toContain(text);
+  for(const text of ["SYSTEM","Completed","Npati Coding Agent"])expect(host.textContent).not.toContain(text);
   expect(host.querySelector(".codex-trace-status-pill")).toBeNull();
   await act(async()=>host.querySelector<HTMLButtonElement>(".coding-run-header")!.click());expect(host.querySelector(".codex-trace-collapse")?.getAttribute("aria-hidden")).toBe("true");
   await act(async()=>host.querySelector(".codex-trace-collapse")!.dispatchEvent(new Event("transitionend",{bubbles:true})));expect(host.querySelectorAll(".coding-operation-history")).toHaveLength(0);
@@ -69,9 +99,9 @@ it("keeps different runs independent and restores their histories from JSON",asy
 
 it("offers the existing Send button for a new queued request during coding and preserves Stop for an empty draft",async()=>{
   const { BusinessChatComposer }=await import("../business-workspace-composer");const {renderToStaticMarkup}=await import("react-dom/server");
-  const props: import("../business-workspace-composer").BusinessChatComposerProps={input:"Change the footer",setInput:()=>{},attachments:[],setAttachments:()=>{},draftVersion:{current:0},sending:true,codeInbox:{active:true},inboxSubmitting:false,contextSwitcher:null,noMemory:false,ttsEnabled:false,chatMode:"none",handleModeChange:()=>{},ttsVoice:"",handleTtsVoiceChange:()=>{},generateSpeechForInput:async()=>{},isGeneratingSpeech:false,sendOnEnter:()=>{},submit:async()=>{},business:null,t:(key:string)=>key,setNotice:()=>{},streamControllerRef:{current:null}};
+  const props: import("../business-workspace-composer").BusinessChatComposerProps={initialInput:"Change the footer",attachments:[],setAttachments:()=>{},draftVersion:{current:0},sending:true,codeInbox:{active:true},inboxSubmitting:false,contextSwitcher:null,noMemory:false,ttsEnabled:false,chatMode:"none",handleModeChange:()=>{},ttsVoice:"",handleTtsVoiceChange:()=>{},generateSpeechForInput:async()=>{},isGeneratingSpeech:false,sendOnEnter:()=>{},submit:async()=>{},business:null,t:(key:string)=>key,setNotice:()=>{},streamControllerRef:{current:null}};
   const active=renderToStaticMarkup(<BusinessChatComposer {...props}/>);expect(active).toContain("chat-send-btn");expect(active).not.toContain("code-pending-messages");expect(active).not.toContain("codeInbox.queue");
-  expect(renderToStaticMarkup(<BusinessChatComposer {...{...props,input:""}}/>)).toContain("chat-stop-btn");
+  expect(renderToStaticMarkup(<BusinessChatComposer {...props} initialInput=""/>)).toContain("chat-stop-btn");
 });
 
 it("expands real command output and code changes inside the run instead of metadata-only panels",async()=>{
@@ -84,7 +114,7 @@ it("expands real command output and code changes inside the run instead of metad
 });
 
 it("shows Preview only with settled activity and keeps an already open iframe during the next edit",async()=>{
-  const {MemoryRouter}=await import("react-router-dom");const {ChatDevelopmentPreview}=await import("../ChatDevelopmentProgress");
+  const {MemoryRouter}=await import("react-router");const {ChatDevelopmentPreview}=await import("../ChatDevelopmentProgress");
   vi.spyOn(globalThis,"fetch").mockImplementation(async input=>new Response(JSON.stringify(String(input).endsWith("/status")?{isRunning:true}:{token:"test-preview-token"}),{status:200}));
   Object.assign(globalThis,{IS_REACT_ACT_ENVIRONMENT:true});const host=document.createElement("div");document.body.append(host);root=createRoot(host);
   const process:DevelopmentProcess={id:"p",companyId:"c",projectId:"project",parentConversationId:"parent",name:"Site",framework:"Next.js",status:"running",hidden:false,createdAt:"",updatedAt:"",runId:"run",initialRunId:"run",previewUrl:"/previous-preview",progress:[{id:"build",runId:"run",stage:"build",title:"Build",at:"",status:"running",command:"npm run build"}]};

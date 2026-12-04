@@ -6,12 +6,15 @@ import { hasAdminPermission } from "./code-rbac";
 import { CODE_AGENT_MASTER_FLAG, FeatureDisabledError, FeatureFlagError, isValidCodeFlagKey, type FeatureFlagService } from "./feature-flags";
 import { API_VERSION, ApiVersionError, resolveApiVersion } from "./api-versioning";
 import { CodeProjectRouteError, resolveCreateKind } from "./code-project-lifecycle-routes";
+import { billingErrorBody, findBillingError } from "./billing/billing-service";
 
 type CompanyParams = { companyId: string };
 type ProjectParams = { companyId: string; projectId: string };
 type SessionParams = { companyId: string; sessionId: string };
 
 function fail(reply: FastifyReply, error: unknown) {
+  const billing = findBillingError(error);
+  if (billing) return reply.code(billing.status).send({ error: billingErrorBody(billing) });
   if (error instanceof ApiVersionError) return reply.code(error.status).send({ error: { code: error.code, message: error.message, retryable: false } });
   if (error instanceof AuthenticationError) return reply.code(error.status).send({ error: { code: error.code, message: error.message, retryable: false } });
   if (error instanceof FeatureDisabledError) return reply.code(error.status).send({ error: { code: error.code, message: error.message, flagKey: error.flagKey, retryable: false } });

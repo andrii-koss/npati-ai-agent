@@ -22,10 +22,19 @@ int main(int argc, char **argv) {
   if (argc == 3 && !strcmp(argv[1], "--emit-filter")) {
     scmp_filter_ctx filter = seccomp_init(SCMP_ACT_ALLOW);
     if (!filter) fail("command seccomp");
-    const char *denied[] = { "unshare", "setns", "mount", "umount2", "pivot_root", "ptrace", "process_vm_readv", "process_vm_writev", "bpf", NULL };
+    /* Sandbox audit 2026-11-24, stage 1: the kernel keyring, userfaultfd and perf events are frequent
+     * privilege-escalation surfaces that no build, test or dev server needs. */
+    const char *denied[] = { "unshare", "setns", "mount", "umount2", "pivot_root", "ptrace", "process_vm_readv", "process_vm_writev", "bpf",
+      "keyctl", "add_key", "request_key", "userfaultfd", "perf_event_open", NULL };
     for (int i = 0; denied[i]; i++) {
       int call = seccomp_syscall_resolve_name(denied[i]);
       if (call != __NR_SCMP_ERROR && seccomp_rule_add(filter, SCMP_ACT_ERRNO(EPERM), call, 0)) fail("command seccomp rule");
+    }
+    /* io_uring answers ENOSYS, like clone3: runtimes such as libuv then fall back to their thread pool. */
+    const char *unavailable[] = { "io_uring_setup", "io_uring_enter", "io_uring_register", NULL };
+    for (int i = 0; unavailable[i]; i++) {
+      int call = seccomp_syscall_resolve_name(unavailable[i]);
+      if (call != __NR_SCMP_ERROR && seccomp_rule_add(filter, SCMP_ACT_ERRNO(ENOSYS), call, 0)) fail("io_uring seccomp rule");
     }
     int clone3 = seccomp_syscall_resolve_name("clone3");
     if (clone3 != __NR_SCMP_ERROR && seccomp_rule_add(filter, SCMP_ACT_ERRNO(ENOSYS), clone3, 0)) fail("clone3 seccomp");
@@ -74,7 +83,9 @@ int main(int argc, char **argv) {
   struct rlimit processes = { .rlim_cur = 512, .rlim_max = 512 };
   struct rlimit files = { .rlim_cur = 4096, .rlim_max = 4096 };
   struct rlimit core = { .rlim_cur = 0, .rlim_max = 0 };
-  if (setrlimit(RLIMIT_NPROC, &processes) || setrlimit(RLIMIT_NOFILE, &files) || setrlimit(RLIMIT_CORE, &core)) fail("project limits");
+  /* Stage 1: one runaway write cannot fill the shared projects disk with a single file. */
+  struct rlimit file_size = { .rlim_cur = 4UL * 1024 * 1024 * 1024, .rlim_max = 4UL * 1024 * 1024 * 1024 };
+  if (setrlimit(RLIMIT_NPROC, &processes) || setrlimit(RLIMIT_NOFILE, &files) || setrlimit(RLIMIT_CORE, &core) || setrlimit(RLIMIT_FSIZE, &file_size)) fail("project limits");
   char **args = calloc((size_t)argc + 3, sizeof(char *));
   if (!args) fail("launcher args");
   args[0] = "/usr/local/bin/node";

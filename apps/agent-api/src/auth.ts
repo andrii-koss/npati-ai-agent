@@ -116,6 +116,19 @@ export interface NpatiJwtPayload {
   source?: string;
 }
 
+/** Manages the NPATI platform model pool (provider keys, prices, budgets). */
+export const PLATFORM_MODELS_PERMISSION = "platform.models.manage";
+
+/**
+ * Granted to the backend role `admin` only, and only to user ids listed in PLATFORM_ADMIN_USER_IDS (comma-separated).
+ * An empty list grants it to nobody: a new admin account never inherits control over paid provider keys.
+ */
+export function canManagePlatformModels(role: string | undefined, userId: string, env: NodeJS.ProcessEnv = process.env): boolean {
+  if (role !== "admin") return false;
+  const allowed = (env.PLATFORM_ADMIN_USER_IDS ?? "").split(",").map((value) => value.trim()).filter(Boolean);
+  return allowed.includes(userId);
+}
+
 export class NpatiBackendAuthProvider implements AuthProvider {
   private readonly isInstallationOwner?: (userId: string) => Promise<boolean>;
   private readonly jwtSecret?: string;
@@ -397,9 +410,11 @@ export class NpatiBackendAuthProvider implements AuthProvider {
       if (payload.role === "admin" || payload.role === "moderator") {
         permissions.push("admin:all", "audit:read");
       }
+      // NPATI platform models cost real money: admins named in PLATFORM_ADMIN_USER_IDS only — never moderators.
+      if (canManagePlatformModels(payload.role, userId)) permissions.push(PLATFORM_MODELS_PERMISSION);
 
       const installationOwner = await this.isInstallationOwner?.(userId) ?? false;
-      if (installationOwner) permissions.push("owner", "admin:all", "audit:read", "tools:read", "tools:execute", "code.policy.manage", "code.trust.manage", "code.rbac.manage");
+      if (installationOwner) permissions.push("owner", "admin:all", "audit:read", "tools:read", "tools:execute", "code.policy.manage", "code.trust.manage", "code.rbac.manage", PLATFORM_MODELS_PERMISSION);
 
       const workspaceId = userId === "dev-user" ? "dev-workspace" : `workspace:${userId}`;
       const authContext: AuthContext = {
@@ -477,9 +492,9 @@ export class NpatiBackendAuthProvider implements AuthProvider {
       const user = await this.authClient.getCurrentUser(token).catch((err) => {
         const status = Number(err?.status);
         if (status === 401 || status === 403) {
-          throw new AuthenticationError(err.message || "NPATI session is invalid", status, "UNAUTHORIZED");
+          throw new AuthenticationError(err.message || "Npati session is invalid", status, "UNAUTHORIZED");
         }
-        throw new AuthenticationError("NPATI authentication service is temporarily unavailable", 503, "AUTH_BACKEND_UNAVAILABLE");
+        throw new AuthenticationError("Npati authentication service is temporarily unavailable", 503, "AUTH_BACKEND_UNAVAILABLE");
       });
       if (user.status === "banned" || user.status === "inactive") {
         throw new AuthenticationError(`Account is ${user.status}`, 403, "ACCOUNT_DISABLED");

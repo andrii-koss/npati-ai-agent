@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import React, { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { MemoryRouter } from "react-router-dom";
+import { MemoryRouter } from "react-router";
 import { afterEach, expect, it, vi } from "vitest";
 import type { DevelopmentProcess } from "@npati/shared";
 const mocks = vi.hoisted(() => ({ api: vi.fn() }));
@@ -10,6 +10,7 @@ import { I18nProvider } from "../i18n";
 import { BusinessChatPage } from "../BusinessWorkspace";
 import { useChatDevelopment } from "../use-chat-development";
 import { forgetChatOpen } from "../chat-open";
+import { QueryTestProvider } from "../query/test-utils";
 let root: Root | undefined;
 afterEach(async () => { if(root) await act(async () => root!.unmount()); document.body.innerHTML="";vi.unstubAllGlobals();vi.restoreAllMocks(); });
 it("does not adopt or stop another chat's active project and has no task panel", async () => {
@@ -22,7 +23,7 @@ it("does not adopt or stop another chat's active project and has no task panel",
     : new Response(new ReadableStream({ start(c) { init?.signal?.addEventListener("abort", () => c.close(), { once: true }); } }))));
   function Harness() { const development = useChatDevelopment({ conversationId: "active-control-view", onConversation: vi.fn(), onError: vi.fn(), onAccepted: vi.fn(), onSession: vi.fn() }); return <button data-active={String(development.isActive)} data-project={development.project?.id ?? ""} onClick={() => { void development.stop(); }}>Stop current chat</button>; }
   const host=document.createElement("div");document.body.append(host);root=createRoot(host);
-  await act(async () => root!.render(<I18nProvider><MemoryRouter><Harness /></MemoryRouter></I18nProvider>));
+  await act(async () => root!.render(<QueryTestProvider><I18nProvider><MemoryRouter><Harness /></MemoryRouter></I18nProvider></QueryTestProvider>));
   await act(async () => { await Promise.resolve(); });
   expect(host.querySelector("button")?.dataset.active).toBe("false");
   expect(host.querySelector("button")?.dataset.project).toBe("");
@@ -61,7 +62,7 @@ it.each(["/c/child?company=company&project=project&developmentRoot=parent", "/c/
     return new Response('{}');
   }));
   const host=document.createElement("div");document.body.append(host);root=createRoot(host);
-  await act(async () => {root!.render(<MemoryRouter initialEntries={[entry]}><I18nProvider><BusinessChatPage neutralChat initialConversationId="child" initialPrompt="Make the button green" /></I18nProvider></MemoryRouter>);});
+  await act(async () => {root!.render(<MemoryRouter initialEntries={[entry]}><QueryTestProvider><I18nProvider><BusinessChatPage neutralChat initialConversationId="child" initialPrompt="Make the button green" /></I18nProvider></QueryTestProvider></MemoryRouter>);});
   expect(host.textContent).not.toContain("Developer Agent");expect(host.textContent).not.toContain("Edit in chat");
   const activityHeader=host.querySelector<HTMLButtonElement>(".codex-trace-row-header")!;
   await act(async()=>activityHeader.click());
@@ -157,7 +158,7 @@ it("keeps Preview outside user messages before and after reloading persisted cha
  for(let reload=0;reload<2;reload++){
   forgetChatOpen();
   root=createRoot(host);
-  await act(async()=>{root!.render(<MemoryRouter initialEntries={["/c/reload-chat"]}><I18nProvider><BusinessChatPage neutralChat initialConversationId="reload-chat" /></I18nProvider></MemoryRouter>);});
+  await act(async()=>{root!.render(<MemoryRouter initialEntries={["/c/reload-chat"]}><QueryTestProvider><I18nProvider><BusinessChatPage neutralChat initialConversationId="reload-chat" /></I18nProvider></QueryTestProvider></MemoryRouter>);});
   // History shows at once and is not held for its steps (03c6795e, docs/audit/performance/2026-11-12-chat-double-flash-audit.md);
   // even before the steps arrive the project card and Preview stay out of the user's message.
   expect(host.querySelector("article.user")?.textContent).toContain("Create my store");

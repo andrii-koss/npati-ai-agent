@@ -1,6 +1,6 @@
 import { PageGuideLink } from "./PageGuideLink";
 import { useEffect, useMemo, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link } from "react-router";
 import { getStoredAuthToken } from "./AuthContext";
 import { useTranslation } from "./i18n";
 import type { HealthResponse } from "@npati/shared";

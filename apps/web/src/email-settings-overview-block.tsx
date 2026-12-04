@@ -2,7 +2,7 @@ import { ALL_COMPANIES } from "./company-scope";
 import { prefetchSettingsPage } from "./settings-prefetch";
 import { CompanyScopeSelect } from "./CompanyScopeSelect";
 import type { Dispatch, MutableRefObject, SetStateAction } from "react";
-import { Link } from "react-router-dom";
+import { Link } from "react-router";
 import { writeActiveCompanyId } from "./active-company";
 import type { Company, EmailAccount, EmailAnalytics } from "./EmailSettingsPage";
 import { readCachedAccounts, readCachedAnalytics } from "./EmailSettingsPage";

@@ -54,6 +54,22 @@ describe("new project creation policy",()=>{
 });
 
 describe("static resource validation",()=>{
+ it("repairs older chat asset locations and validates that relative preload and CSS references resolve",async()=>{
+  const {restoreStaticChatAssets,validateStaticProjectResources}=await import("../apps/agent-api/src/static-project-validation");
+  const name="assets/chat/632f89493636aebb46caa43bc3d6fd9f.png";
+  const png=Buffer.from([137,80,78,71,13,10,26,10]);
+  const sources:Record<string,string>={"index.html":`<link rel="preload" href="${name}"><link rel="stylesheet" href="css/site.css">`,"css/site.css":`.hero{background-image:url("../${name}")}`};
+  const legacy=[...Object.keys(sources),"public/"+name].map(path=>({path}));
+  const workspace={readFile:vi.fn(async()=>({contentBase64:png.toString("base64")}) as never),createFile:vi.fn(async()=>({}) as never)};
+  const restored=await restoreStaticChatAssets(workspace,ctx,"company","project",legacy);
+  expect(restored).toEqual([{path:name}]);
+  expect(workspace.createFile).toHaveBeenCalledExactlyOnceWith(ctx,"company","project",name,png);
+  const files=[...legacy,...restored];
+  await expect(validateStaticProjectResources(files,async p=>sources[p]!)).resolves.toBeUndefined();
+  await expect(restoreStaticChatAssets(workspace,ctx,"company","project",files)).resolves.toEqual([]);
+  sources["css/site.css"]=`.hero{background-image:url("/${name}")}`;
+  await expect(validateStaticProjectResources(files,async p=>sources[p]!)).rejects.toThrow("relative to its stylesheet");
+ });
  it("accepts authored local resources and remote resources without fetching them",async()=>{
   const {validateStaticProjectResources}=await import("../apps/agent-api/src/static-project-validation");
   const sources:Record<string,string>={"index.html":'<link href="assets/style.css"><script src="/assets/app.js"></script><img src="https://images.test/photo.png">',"assets/style.css":"","assets/app.js":""};

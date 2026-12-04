@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { visionInferenceCandidates, confirmedVisionInferenceCandidates } from "../apps/agent-api/src/chat-inference-candidates";
-import type { AIModelSummary } from "@npati/omniroute-adapter";
+import { withOmniRouteCredential, type AIModelSummary } from "@npati/omniroute-adapter";
 
 const model = (id: string, capabilities: string[]) => ({ id, providerId: id.split("/")[0], name: id, capabilities }) as AIModelSummary;
 describe("coding chat image model selection", () => {
@@ -48,6 +48,45 @@ it("routes images to a confirmed vision model of a connected provider when no ad
   connected.delete("ollama-cloud");
   expect(await resolveConfirmedVisionModel(["deepseek/deepseek-flash"], added, catalog)).toBeUndefined();
 });
+
+it("uses the Automatic vision pool before looking up personal provider connections", async () => {
+  const { resolveConfirmedVisionModel } = await import("../apps/agent-api/src/chat-inference-candidates");
+  const catalog = { models: async () => { throw Error("Unexpected lookup of personal models"); },
+    provider: async () => { throw Error("Unexpected lookup of personal providers"); } };
+  const vision = await withOmniRouteCredential({ resolveAutoCandidates: async (requirements) => requirements?.vision ? ["deepseek/deepseek-flash"] : ["deepseek/deepseek-v4-pro"] },
+    () => resolveConfirmedVisionModel([], [], catalog));
+  expect(vision).toBe("deepseek/deepseek-flash");
+  const blocked = await withOmniRouteCredential({ resolveAutoCandidates: async () => [] },
+    () => resolveConfirmedVisionModel([], [model("personal/vision", ["chat", "vision"])], catalog));
+  expect(blocked).toBeUndefined();
+});
+
+it("passes a photo through the chat route for a new Automatic user with no personal connections", async () => {
+  const { buildApp } = await import("../apps/agent-api/src/app");
+  const { InMemoryWorkspaceStore } = await import("@npati/workspace");
+  const auth = { userId: "auto-vision-owner", workspaceId: "auto-vision", permissions: ["workspace:read", "workspace:write", "chat:use"] };
+  const visionModel = "deepseek/deepseek-flash";
+  const inference: Array<{ model?: string; messages: unknown[] }> = [];
+  const ai = {
+    chat: async () => ({ content: JSON.stringify({ intent: "CHAT", confidence: 1, targets: [] }) }),
+    async *stream(request: { model?: string; messages: unknown[] }) { inference.push(request); yield "The photo is visible."; },
+    listModels: async () => [], getModel: async () => undefined, executeTool: async () => undefined, searchMemory: async () => [], saveMemory: async () => undefined,
+    getCapabilities: async () => ["chat"], healthCheck: async () => ({ status: "ok" }),
+  };
+  const marketplace = { marketplace: async () => ({ overview: { connectedProviders: 0 } }),
+    models: async () => [], provider: async () => ({ connected: false }) };
+  const app = buildApp({ deploymentType: "self_hosted", workspaceStore: new InMemoryWorkspaceStore(), authProvider: { authenticate: async () => auth }, aiEngine: ai as never, marketplace: marketplace as never });
+  const scope = { platform: true, apiKey: "fixture-key", resolveAutoCandidates: async (requirements?: { vision?: boolean }) => requirements?.vision ? [visionModel] : [] };
+  const pixel = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==";
+  try {
+    app.addHook("onRequest", (_request, _reply, done) => withOmniRouteCredential(scope, done));
+    const response = await app.inject({ method: "POST", url: "/chat/stream", payload: { message: "Describe this image.", contextType: "none",
+      attachments: [{ kind: "image", name: "photo.png", mimeType: "image/png", dataBase64: pixel }] } });
+    expect(response.statusCode, response.body).toBe(200);
+    expect(response.body).toContain("The photo is visible.");
+    expect(inference.some((request) => request.model === visionModel && JSON.stringify(request.messages).includes(pixel))).toBe(true);
+  } finally { await app.close(); }
+}, 60_000);
 
 it("answers honestly instead of sending a photo to a text-only model when no vision model is confirmed", async () => {
   const { buildApp } = await import("../apps/agent-api/src/app");

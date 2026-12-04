@@ -164,6 +164,20 @@ export function updateCachedSidebarBusinesses(drafts: CachedBusinessDraft[], bus
   }
 }
 
+/**
+ * Forgets the sidebar kept in memory for this page session. Signing out does not reload the page, so without this the
+ * next account signing in on the same tab would be shown the previous account's chats (query/user-data-cache.ts).
+ */
+export function resetSidebarCaches() {
+  cachedSidebarConversations = null;
+  isSidebarConversationsLoaded = false;
+  activeSidebarConversationsFetch = null;
+  cachedSidebarMore = false;
+  cachedSidebarDrafts = null;
+  cachedSidebarBusinesses = null;
+  isSidebarBusinessesLoaded = false;
+}
+
 export function areSidebarConversationsEqual(a: SidebarConversation[], b: SidebarConversation[]): boolean {
   if (a === b) return true;
   if (a.length !== b.length) return false;

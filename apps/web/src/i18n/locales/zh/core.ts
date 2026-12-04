@@ -78,6 +78,12 @@ export const core = {
   },
   "common": {
     "save": "保存",
+    "pageError": {
+      "title": "无法显示此页面",
+      "description": "显示此页面时出错。Npati 的其他部分仍可正常使用。",
+      "retry": "重试",
+      "reload": "重新加载页面"
+    },
     "cancel": "取消",
     "delete": "删除",
     "edit": "编辑",
@@ -170,7 +176,7 @@ export const core = {
   },
   "chat": {
     "emptyTitle": "我们要做些什么？",
-    "emptySubtitle": "向 NPATI Agent 提问，或一起构思创意。",
+    "emptySubtitle": "向 Npati Agent 提问，或一起构思创意。",
     "placeholder": "询问 Npati…",
     "businessEmptySubtitle": "我会使用 {{name}} 的上下文，不会编造缺失的事实。",
     "businessPlaceholder": "询问您的业务、目标、受众或下一步计划…",
@@ -215,8 +221,8 @@ export const core = {
   },
   "settings": {
     "title": "设置",
-    "eyebrow": "NPATI 工作区",
-    "description": "管理 NPATI Agent 在本地使用的服务和偏好设置。",
+    "eyebrow": "Npati 工作区",
+    "description": "管理 Npati Agent 在本地使用的服务和偏好设置。",
     "cards": {
       "aiProviders": {
         "title": "AI 提供商",
@@ -264,7 +270,7 @@ export const core = {
       },
       "skills": {
         "title": "技能",
-        "desc": "浏览 NPATI Agent 可用的能力。"
+        "desc": "浏览 Npati Agent 可用的能力。"
       }
     }
   },
@@ -275,9 +281,9 @@ export const core = {
     "signIn": "登录",
     "createAccount": "创建账户",
     "chatEmptyTitle": "我们要做些什么？",
-    "chatEmptySubtitle": "向 NPATI Agent 提问，或一起构思创意。",
-    "footerPrefix": "Source-available NPATI Agent · 开发者",
-    "footerLink": "NPATI",
+    "chatEmptySubtitle": "向 Npati Agent 提问，或一起构思创意。",
+    "footerPrefix": "Source-available Npati Agent · 开发者",
+    "footerLink": "Npati",
     "actions": {
       buildWebsite: { title: "创建网站", desc: "创建网站和落地页，生成代码并通过 Live Preview 预览。" },
       buildApplication: { title: "开发应用", desc: "根据描述开发 Web 应用、CRM 和业务工具。" },

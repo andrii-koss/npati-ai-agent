@@ -44,10 +44,22 @@ export function chatTimelinePresentation(input: {
         id: string;
     } | null | undefined) => card
         ? development.conversationProcesses.find(process => process.projectDeleted && process.projectId === (card.projectId ?? card.id)) : undefined;
+    // A completed creation trace can arrive before its saved reply and bundled thumbnail. Keep the card off
+    // interim messages, then use the saved reply's ID so later trace updates cannot move the card.
+    const creationRuns = new Map(development.conversationProcesses.flatMap(process =>
+        process.status === "completed" && process.cardMessageId && process.initialRunId && process.runId === process.initialRunId
+            ? [[process.id, { runId: process.runId, reply: messages.find(message => message.id === process.resultMessageId) }] as const] : []));
+    const creation = development.project && creationRuns.get(development.project.id);
+    const awaitingReply = Boolean(creation && !creation.reply);
+    const pendingRuns = new Set([...creationRuns.values()].filter(run => !run.reply).map(run => run.runId));
+    const cardAt = (index: number) => {
+        const card = development.card(displayMessages, index);
+        return card?.runId && pendingRuns.has(card.runId) ? null : card;
+    };
     const timelineCards = timeline.flatMap((entry, timelineIndex) => {
         if (entry.kind !== "message")
             return [];
-        const card = development.card(displayMessages, entry.index);
+        const card = cardAt(entry.index);
         return card && !deletedProcessOf(card) ? [{ card, timelineIndex }] : [];
     });
     const timelineCard = timelineCards.at(-1)?.card;
@@ -72,7 +84,10 @@ export function chatTimelinePresentation(input: {
     // first loaded reply (V6 step 14).
     const firstLoadedAt = Date.parse(displayMessages[0]?.createdAt ?? "") || 0;
     const runStartedAt = Date.parse((development.project?.runId && development.project.runStartedAts?.[development.project.runId]) || development.project?.createdAt || "") || 0;
-    const previewAnchor = earlierMessages > 0 && runStartedAt && runStartedAt < firstLoadedAt ? -1 : developmentPreviewAnchor(timeline, development.project);
-    const projectPreview = bottomCard && !agentWorking ? (<ChatProjectPreviewCard card={bottomCard} showPreviewTrigger onActivate={(card) => setSelectedProject({ companyId: card.companyId, projectId: card.projectId ?? card.id, conversationId: selected })}/>) : null;
-    return { displayMessages, timeline, agentWorking, previewBusyFor, deletedProcessOf, lastCardEntry, runTotal, previewAnchor, projectPreview, bottomCard };
+    const previewAnchor = awaitingReply || (earlierMessages > 0 && runStartedAt && runStartedAt < firstLoadedAt) ? -1
+        : creation && (bottomCard?.projectId ?? bottomCard?.id) === development.project?.projectId
+            ? timeline.findIndex(entry => entry.kind === "message" && entry.message.id === creation.reply?.id)
+            : developmentPreviewAnchor(timeline, development.project);
+    const projectPreview = bottomCard && !agentWorking && !awaitingReply ? (<ChatProjectPreviewCard card={bottomCard} showPreviewTrigger onActivate={(card) => setSelectedProject({ companyId: card.companyId, projectId: card.projectId ?? card.id, conversationId: selected })}/>) : null;
+    return { displayMessages, timeline, agentWorking, previewBusyFor, deletedProcessOf, lastCardEntry, runTotal, previewAnchor, projectPreview, bottomCard, cardAt };
 }

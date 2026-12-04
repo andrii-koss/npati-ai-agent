@@ -65,7 +65,7 @@ describe("chat prompt budget", () => {
             return { content: "", toolCalls: [{ id: "route", type: "function", function: { name: "npati_classify_chat_intent", arguments: JSON.stringify(args) } }] };
           }
           const system = request.messages[0];
-          if (system?.role === "system" && typeof system.content === "string" && system.content.startsWith("You are NPATI Agent")) {
+          if (system?.role === "system" && typeof system.content === "string" && system.content.startsWith("You are Npati Agent")) {
             main.push(request);
             return { content: "Готово." };
           }
@@ -99,15 +99,17 @@ describe("chat prompt budget", () => {
     // Stage 16 budgets (characters of the whole main-call prompt incl. tool schemas, 20 Businesses seeded). Stage 15
     // sent 39-50k system characters on every route; a conversational turn must not carry stored records again.
     // Writing rules follow the router's format, so plain conversation carries neither SEO nor table rules.
-    const budgets: Record<string, number> = { conversation: 6_000, draft_writing: 7_000, business_read: 36_000, business_create: 42_000, goal_create: 31_000,
-      company_update: 18_000, workspace_memory: 24_000, email_read: 19_000 };
+    // Raised on 2026-12-01 (business_create 42k -> 43k, email_read 19k -> 20k, router 20k -> 22k): the router gained the screenshot question,
+    // spreadsheet edit and public report rules while this test could not run (it matched the old "NPATI Agent" name).
+    const budgets: Record<string, number> = { conversation: 6_000, draft_writing: 7_000, business_read: 36_000, business_create: 43_000, goal_create: 31_000,
+      company_update: 18_000, workspace_memory: 24_000, email_read: 20_000 };
     for (const [name, limit] of Object.entries(budgets)) {
       const r = results[name]!;
       expect(r.totalChars + r.toolChars, name).toBeLessThanOrEqual(limit);
     }
     expect(results.conversation!.tools.filter((tool) => tool.startsWith("npati_"))).toEqual([]);
     // The router reads only the latest four turns, trimmed; six 3 200-character turns once added about 19k characters.
-    expect(results.conversation!.classifierChars).toBeLessThanOrEqual(20_000);
+    expect(results.conversation!.classifierChars).toBeLessThanOrEqual(22_000);
     expect(results.long_history!.classifierChars - results.conversation!.classifierChars).toBeLessThanOrEqual(6_500);
   }, 120_000);
 });

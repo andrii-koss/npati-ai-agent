@@ -10,8 +10,23 @@ export function isSpreadsheetEditRequest(message: string): boolean {
   return edit && spreadsheet;
 }
 
+const noNewSearchWording = [
+  /(?<!\p{L})(?:не\s+(?:ищи|гугли)|без\s+(?:нового\s+)?поиска)(?!\p{L})/iu,
+  /(?:\bsans\s+(?:(?:faire|lancer|une|nouvelle)\s+)*(?:recherche|chercher)\b|\bne\s+(?:cherche|recherche)\s+pas\b)/iu,
+  /\b(?:non\s+cercare|senza\s+(?:una\s+|nuova\s+)*(?:ricerca|cercare))\b/iu,
+  /\b(?:nie\s+szukaj|bez\s+(?:ponownego\s+)?wyszukiwania)\b/iu,
+  /\b(?:zoek\s+niet|zonder\s+(?:(?:opnieuw|te|een|nieuwe)\s+)*(?:zoeken|zoekopdracht))\b/iu,
+  /(?:[iİ]nternette\s+arama\s+yapma|yeni\s+(?:bir\s+)?arama\s+yapma|arama\s+yapmadan)/iu,
+  /(?:不要|不用|无需)(?:再)?(?:上网|在网上)?(?:搜索|查找)|不再搜索/u,
+  /(?:検索|調査)(?:は|を)?(?:不要|しないで|せず|なし)/u,
+  /(?:검색|조사)(?:은|는|을)?\s*(?:하지\s*마|하지\s*말|없이)/u,
+  /(?:لا\s+(?:تبحث|تجر\s+بحث)|(?:دون|بدون)\s+(?:بحث|البحث))/u,
+  /(?:(?:खोज|सर्च|शोध)\s+(?:मत\s+करें|न\s+करें)|बिना\s+(?:खोज|सर्च|शोध))/u,
+];
+
 /** Explicit per-turn network restriction, separate from semantic intent classification. */
 export function forbidsNewWebResearch(message: string): boolean {
+  if (noNewSearchWording.some(pattern => pattern.test(message))) return true;
   return /(?:\b(?:do not|don't|without|never)\s+(?:(?:repeat|new|another|any|web|online|internet)\s+)*(?:search\w*|research\w*|brows\w*|crawl\w*|fetch\w*)|\bno\s+(?:(?:new|more|further|additional|repeated)\s+)*(?:(?:web|online|internet)\s+)?(?:search\w*|research\w*)|\bkein\w*\s+(?:(?:neue|erneute|weitere)\w*\s+)?(?:web|internet|online)?-?(?:suche|recherche)|\b(?:ninguna|sin)\s+(?:nueva\s+)?b[uú]squeda|\bnenhuma\s+(?:nova\s+)?(?:pesquisa|busca)|\bsin\s+(?:volver\s+a\s+)?(?:buscar|investigar|navegar)|\bno\s+(?:busques|investigues)|\bsem\s+(?:(?:nova|novamente)\s+)?(?:pesquis\w*|busc\w*)|\bohne\s+(?:erneut\w*\s+|neu\w*\s+)?(?:suche|recherche)|\bnicht\s+(?:erneut\s+)?(?:suchen|recherchieren)|\u0431\u0435\u0437\s+(?:\u043d\u043e\u0432\p{L}*\s+|\u043f\u043e\u0432\u0442\u043e\u0440\p{L}*\s+)?(?:\u043f\u043e\u0448\u0443\u043a\p{L}*|\u0434\u043e\u0441\u043b\u0456\u0434\p{L}*)|\u043d\u0435\s+(?:\u0448\u0443\u043a\p{L}*|\u043f\u043e\u0432\u0442\u043e\u0440\p{L}*\s+(?:\u043f\u043e\u0448\u0443\u043a\p{L}*|\u0432\u0435\u0431\p{L}*\s*\u0434\u043e\u0441\u043b\u0456\u0434\p{L}*)))/iu.test(message);
 }
 
@@ -88,4 +103,12 @@ export function mapColumnDirectiveFromProposal(content: string, request: string)
 /** A spreadsheet edit for this chat: an edit request with a spreadsheet attached now or already in the conversation. */
 export function isChatSpreadsheetTurn(message: string, attachmentNames: string[], conversationHasSpreadsheet: boolean): boolean {
   return isSpreadsheetEditRequest(message) && (attachmentNames.some((name) => /\.(xlsx|xlsm|xlsb|xls|csv)$/i.test(name)) || conversationHasSpreadsheet);
+}
+
+// With a workbook in the chat, distinguish changes to its contents from using it as input for a website or database.
+const workbookDestination = /(?:\b(?:edit|modify|update|change|fill|sort)\s+(?:(?:the|this|that|same|attached|uploaded|original)\s+)*(?:workbook|spreadsheet|worksheet|excel|xlsx|csv)\b|\b(?:in|into|to)\s+(?:(?:the|this|that|same|attached|uploaded|original)\s+)*(?:workbook|spreadsheet|worksheet|excel|xlsx|csv)\b|(?:змін|редаг|відредаг|онов|измен|редакт|обнов)\p{L}*\s+(?:(?:сам[уіое]|цю|эту|завантажен\p{L}*|прикріплен\p{L}*|прикреплённ\p{L}*)\s+)*таблиц\p{L}*|(?<!\p{L})(?:до|в|у)\s+(?:(?:цю|эту|сам[уіое]|завантажен\p{L}*|прикріплен\p{L}*)\s+)*таблиц\p{L}*)/iu;
+const projectTableDestination = /(?:\b(?:edit|update|change|add|embed|upload|import|put|display|publish)\s+(?:(?:a|the|this|attached|uploaded|existing|current|new|into|in|to)\s+)*(?:(?:html|database|sql)\s+table\b|(?:table|spreadsheet|workbook|worksheet|excel|xlsx|csv)(?:\s+file)?\s+(?:to|into|on|in)\s+(?:(?:the|this|that|our|existing|current|project)\s+)*(?:web(?:site|page)|site|database|page)\b)|(?:дод|змін|редаг|відредаг|онов|встав|перенес|імпорт|добав|измен|обнов)\p{L}*\s+(?:(?:до|в|у|цю|сам[уіое]|існуюч\p{L}*|завантажен\p{L}*)\s+)*таблиц\p{L}*\s+(?:баз\p{L}*\s+дан\p{L}*|(?:на|до|у|в)\s+(?:(?:цей|цьому|наш\p{L}*|існуюч\p{L}*)\s+)*(?:вебсайт|сайт|сторін|страниц|баз\p{L}*\s+дан)\p{L}*))/iu;
+
+export function targetsChatSpreadsheet(message: string): boolean {
+  return workbookDestination.test(message) && !projectTableDestination.test(message);
 }

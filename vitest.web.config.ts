@@ -14,6 +14,8 @@ import { defineConfig } from "vitest/config";
 export default defineConfig({
   test: {
     include: ["apps/web/src/**/*.test.ts", "apps/web/src/**/*.test.tsx"],
+    // The interface languages load on demand in the app; tests get all of them up front.
+    setupFiles: ["apps/web/src/i18n/test-preload-languages.ts"],
     environment: "node",
     testTimeout: 10_000,
     maxWorkers: 2,

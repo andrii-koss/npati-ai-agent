@@ -63,5 +63,5 @@ it("does not call a page passed when its own script was never loaded", async () 
   const out = await verifyWebsiteRuntime(input, { status: "completed", websitePreview: { status: "running" }, message: "Гру створено." }, async () => report) as { status: string; message: string; functionalAcceptance: { status: string; blockedScripts: string[] } };
   expect(out.status).toBe("completed");
   expect(out.functionalAcceptance).toMatchObject({ status: "not_verified", blockedScripts: ["cdn.jsdelivr.net"] });
-  expect(out.message).toMatch(/^Гру створено\.\n\n⚠️ Не перевірено повністю: сторінка завантажує скрипт з cdn\.jsdelivr\.net/);
+  expect(out.message).toBe("Гру створено.\n\n**Не вдалося перевірити зовнішні скрипти.**\n\n- `cdn.jsdelivr.net`");
 });

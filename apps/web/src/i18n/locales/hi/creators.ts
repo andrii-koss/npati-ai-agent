@@ -1,0 +1,75 @@
+import type { CreatorsSchema } from "../../schema/creators";
+import { cabinetHi, settingsCardHi } from "./creators-cabinet";
+
+export const creatorsHi: CreatorsSchema = {
+  settingsCard: settingsCardHi,
+  cabinet: cabinetHi,
+  common: { kicker: "Creator Program", back: "वापस", loading: "लोड हो रहा है", retry: "फिर से कोशिश करें", unavailable: "इस इंस्टॉलेशन पर Creator Program उपलब्ध नहीं है।", loadFailed: "Creator Program में आपकी स्थिति लोड नहीं हो सकी।" },
+  apply: {
+    title: "Creator Program के लिए आवेदन",
+    intro: "अपने चैनल के बारे में बताइए। हर आवेदन की समीक्षा एक व्यक्ति करता है; कुछ भी अपने-आप नहीं दिया जाता।",
+    signInTitle: "आवेदन के लिए साइन इन करें",
+    signInText: "आवेदन आपके Npati खाते से जुड़ा होता है। साइन इन के बाद आप इसी फ़ॉर्म पर लौटेंगे।",
+    signIn: "Npati से साइन इन करें",
+    formTitle: "आपका आवेदन",
+    required: "ज़रूरी",
+    fields: {
+      displayName: "क्रिएटर या चैनल का नाम", displayNameHint: "वह नाम जिससे आपके दर्शक आपको जानते हैं।",
+      email: "ईमेल", emailHint: "आपके Npati खाते से। आवेदन के बारे में हम इसी पते पर लिखेंगे।",
+      platform: "मुख्य प्लैटफ़ॉर्म", platformYoutube: "YouTube",
+      channelUrl: "चैनल URL", channelUrlHint: "उदाहरण के लिए https://www.youtube.com/@yourchannel",
+      language: "कॉन्टेंट की भाषा", topic: "विषय", topicHint: "उदाहरण: छोटा व्यवसाय, प्रोग्रामिंग, उत्पादकता।",
+      about: "आप क्या बनाने की योजना बना रहे हैं?", aboutHint: "Npati Agent के साथ बनाए जाने वाले वीडियो के बारे में कुछ वाक्य (20 से 1000 अक्षर)।",
+    },
+    youtube: {
+      title: "YouTube चैनल कनेक्ट करें",
+      text: "कनेक्ट करने से साबित होता है कि चैनल आप चलाते हैं। Npati केवल चैनल का सार्वजनिक डेटा पढ़ता है और कोई Google टोकन नहीं रखता।",
+      connectAfter: "भेजने के तुरंत बाद Google से मेरा YouTube चैनल कनेक्ट करें",
+      notConfigured: "YouTube कनेक्शन अभी उपलब्ध नहीं है। आपके चैनल की जाँच एक व्यक्ति करेगा।",
+      googleNotice: "Google आपसे केवल-पढ़ने की अनुमति की पुष्टि करने को कहेगा। जब तक Google, Npati ऐप का सत्यापन पूरा नहीं करता, चेतावनी दिख सकती है; आप कभी भी रुक सकते हैं।",
+    },
+    consent: {
+      terms: "मुझे Creator Program की शर्तें स्वीकार हैं, जिनमें अपने कॉन्टेंट में मिले लाभों का खुलासा करना शामिल है।",
+      termsLink: "शर्तें पढ़ें",
+      privacy: "मैंने आवेदन डेटा के उपयोग से जुड़ी गोपनीयता सूचना पढ़ ली है।",
+      privacyLink: "गोपनीयता सूचना",
+    },
+    submit: "आवेदन भेजें", submitting: "भेजा जा रहा है", openingGoogle: "आपके चैनल की पुष्टि के लिए Google खोला जा रहा है",
+    invalid: {
+      displayName: "क्रिएटर या चैनल का नाम दर्ज करें।", contentLanguage: "अपने कॉन्टेंट की भाषा चुनें।", contentTopic: "अपने कॉन्टेंट का विषय दर्ज करें।",
+      channelUrl: "चुने गए प्लेटफ़ॉर्म पर अपने चैनल या प्रोफ़ाइल का पता दर्ज करें।",
+      about: "अपने नियोजित कॉन्टेंट का वर्णन 20 से 1000 अक्षरों में करें।", acceptTerms: "आवेदन के लिए Creator Program की शर्तें स्वीकार करें।",
+      acceptPrivacy: "पुष्टि करें कि आपने गोपनीयता सूचना पढ़ ली है।",
+    },
+    errors: {
+      generic: "आवेदन नहीं भेजा जा सका। फिर से कोशिश करें।", network: "Npati से कनेक्शन नहीं है। अपना कनेक्शन जाँचें और फिर से कोशिश करें।",
+      EMAIL_NOT_VERIFIED: "पहले npati.com पर अपना ईमेल पता सत्यापित करें, फिर आवेदन दोबारा भेजें।",
+      TERMS_OUTDATED: "फ़ॉर्म भरते समय शर्तें बदल गईं। उन्हें देखने के लिए पेज फिर से लोड करें।",
+      APPLICATION_EXISTS: "आपका एक आवेदन पहले से समीक्षा में है।", ALREADY_APPROVED: "आप पहले से स्वीकृत क्रिएटर हैं।",
+      REAPPLY_COOLDOWN: "आप {{date}} के बाद फिर से आवेदन कर सकते हैं।", CREATOR_ACCESS_REVOKED: "इस खाते की क्रिएटर पहुँच रद्द कर दी गई है।",
+      CREATOR_PROGRAM_DISABLED: "Creator Program अभी आवेदन स्वीकार नहीं कर रहा है।", ACCOUNT_NOT_ACTIVE: "यह खाता आवेदन नहीं कर सकता।",
+      INVALID_CHANNEL: "चैनल का पता जाँचें।", RATE_LIMITED: "बहुत अधिक प्रयास। थोड़ा रुककर फिर से कोशिश करें।",
+    },
+    existing: {
+      title: "आपका आवेदन", pending: "आपका आवेदन समीक्षा में है। किसी व्यक्ति के देख लेने पर हम आपको ईमेल करेंगे।",
+      approved: "आप स्वीकृत क्रिएटर हैं।", cooldown: "आप {{date}} के बाद फिर से आवेदन कर सकते हैं।",
+      revoked: "इस खाते की क्रिएटर पहुँच रद्द कर दी गई है।", disabled: "Creator Program अभी आवेदन स्वीकार नहीं कर रहा है।", open: "क्रिएटर सेटिंग्स खोलें",
+    },
+  },
+  status: {
+    title: "Creator Program", intro: "आपके आवेदन की स्थिति और कनेक्ट किया गया चैनल।", application: "आवेदन", submittedOn: "{{date}} को भेजा गया",
+    states: { pending: "समीक्षा में", approved: "स्वीकृत", rejected: "स्वीकृत नहीं", withdrawn: "वापस लिया गया" },
+    pendingText: "एक व्यक्ति आपके आवेदन की समीक्षा कर रहा है। स्वीकृति तक आपके प्लान में कुछ नहीं बदलेगा।",
+    rejectedReason: "कारण: {{reason}}", none: "आपने अभी तक आवेदन नहीं किया है।", apply: "Creator Program के लिए आवेदन करें",
+    applied: "आवेदन भेज दिया गया। स्थिति: समीक्षा में।", youtubeTitle: "YouTube चैनल", youtubeConnected: "कनेक्टेड",
+    youtubeNone: "अभी कोई चैनल कनेक्ट नहीं है।", youtubeConnect: "YouTube चैनल कनेक्ट करें",
+    youtubeNotConfigured: "YouTube कनेक्शन अभी उपलब्ध नहीं है। आपके चैनल की जाँच एक व्यक्ति करेगा।",
+    youtubeReturned: "आपका YouTube चैनल कनेक्ट हो गया है।", youtubeFailed: "YouTube चैनल कनेक्ट नहीं हुआ।",
+    youtubeReasons: {
+      access_denied: "आपने Google पर पुष्टि रद्द कर दी।", invalid_state: "पुष्टि लिंक की अवधि समाप्त हो गई। फिर से शुरू करें।",
+      channel_taken: "यह चैनल किसी दूसरे खाते से जुड़ा है।", too_many_channels: "आप अधिकतम संख्या में चैनल कनेक्ट कर चुके हैं।",
+      no_channel: "इस Google खाते का कोई YouTube चैनल नहीं है।", not_configured: "YouTube कनेक्शन अभी उपलब्ध नहीं है।",
+      not_allowed: "यह खाता अभी चैनल कनेक्ट नहीं कर सकता।", google_error: "Google ने पहुँच की पुष्टि नहीं की। फिर से कोशिश करें।",
+    },
+  },
+};

@@ -3,6 +3,7 @@ import { timingSafeEqual } from "node:crypto";
 import { Readable } from "node:stream";
 import { WorkspaceAccessError, type AuthContext, type WorkspaceStore } from "@npati/workspace";
 import type { AuthProvider } from "./auth";
+import { messagingFailureText, messagingNotices } from "./messaging-notices";
 import { MessagingGateway, type GatewayAttachment, type GatewayOutboundAttachment, type GatewayReplyContext, type InboundGatewayMessage, type MessagingAdapter } from "./messaging-gateway";
 import { WhatsAppMessagingAdapter, type CloudCredential } from "./whatsapp-messaging";
 import { DiscordMessagingAdapter } from "./discord-messaging";
@@ -37,8 +38,10 @@ export function telegramPairingLink(botUsername: string | null | undefined, toke
 export function registerMessagingIntegrationRoutes(app:FastifyInstance,deps:{
   auth:AuthProvider; store:WorkspaceStore; repo:MessagingIntegrationsRepository; gateway:MessagingGateway;
   webhookBaseUrl?:string;
+  /** The app's public origin, for links in messages (a project, a conversation). */
+  appOrigin?:string;
   emailRepo?:EmailInboxRepository;
-  handleMessage:(input:{context:AuthContext;connection:MessagingConnection;session:MessagingSession;text:string;attachments:GatewayAttachment[];conversationId?:string;replyContext?:GatewayReplyContext;signal?:AbortSignal;onDelta?:(chunk:string)=>void})=>Promise<{message:string;attachments?:GatewayOutboundAttachment[]}>;
+  handleMessage:(input:{context:AuthContext;connection:MessagingConnection;session:MessagingSession;text:string;attachments:GatewayAttachment[];conversationId?:string;replyContext?:GatewayReplyContext;signal?:AbortSignal;onDelta?:(chunk:string)=>void;onNotice?:(text:string)=>void})=>Promise<{message:string;attachments?:GatewayOutboundAttachment[];photo?:GatewayOutboundAttachment}>;
   resetConversation?:(input:{context:AuthContext;conversationId:string})=>Promise<void>;
 }){
   const {auth,store,repo,gateway}=deps;
@@ -47,16 +50,16 @@ export function registerMessagingIntegrationRoutes(app:FastifyInstance,deps:{
   const accountHandleMessage:typeof deps.handleMessage=(input)=>asAccount(input.context,()=>deps.handleMessage(input));
   const activeRuns=new Map<string,AbortController>();
   const whatsapp=(gateway.optionalAdapter("whatsapp") as WhatsAppMessagingAdapter|undefined)??new WhatsAppMessagingAdapter(repo);
-  const whatsappDispatcher=new WhatsAppInboundDispatcher({store,repo,adapter:whatsapp,handleMessage:accountHandleMessage,resetConversation:deps.resetConversation});
+  const whatsappDispatcher=new WhatsAppInboundDispatcher({store,repo,adapter:whatsapp,handleMessage:accountHandleMessage,resetConversation:deps.resetConversation,appOrigin:deps.appOrigin});
   whatsapp.setInboundHandler(async(connectionId,message)=>{const connection=await repo.getInternal(connectionId);if(!connection)return;await whatsappDispatcher.dispatch(connection,message).catch(async(error)=>{await repo.record(connection.id,"inbound",error instanceof Error?error.message:String(error));});});
   const slack=(gateway.optionalAdapter("slack") as SlackMessagingAdapter|undefined)??new SlackMessagingAdapter(repo);
-  const slackDispatcher=new MessagingInboundDispatcher({store,repo,adapter:slack,handleMessage:accountHandleMessage,resetConversation:deps.resetConversation});
+  const slackDispatcher=new MessagingInboundDispatcher({store,repo,adapter:slack,handleMessage:accountHandleMessage,resetConversation:deps.resetConversation,appOrigin:deps.appOrigin});
   slack.setInboundHandler(async(connectionId,message)=>{const connection=await repo.getInternal(connectionId);if(!connection)return;await slackDispatcher.dispatch(connection,message).catch(async(error)=>{await repo.record(connection.id,"inbound",error instanceof Error?error.message:String(error));});});
   const discord=(gateway.optionalAdapter("discord") as DiscordMessagingAdapter|undefined)??new DiscordMessagingAdapter(repo);
-  const discordDispatcher=new MessagingInboundDispatcher({store,repo,adapter:discord,handleMessage:accountHandleMessage,resetConversation:deps.resetConversation});
+  const discordDispatcher=new MessagingInboundDispatcher({store,repo,adapter:discord,handleMessage:accountHandleMessage,resetConversation:deps.resetConversation,appOrigin:deps.appOrigin});
   discord.setInboundHandler(async(connectionId,message)=>{const connection=await repo.getInternal(connectionId);if(!connection)return;await discordDispatcher.dispatch(connection,message).catch(async(error)=>{await repo.record(connection.id,"inbound",error instanceof Error?error.message:String(error));});});
   const email=gateway.optionalAdapter("email");
-  const emailDispatcher=email?new MessagingInboundDispatcher({store,repo,adapter:email,handleMessage:accountHandleMessage,resetConversation:deps.resetConversation}):undefined;
+  const emailDispatcher=email?new MessagingInboundDispatcher({store,repo,adapter:email,handleMessage:accountHandleMessage,resetConversation:deps.resetConversation,appOrigin:deps.appOrigin}):undefined;
   async function listConnections(ctx: AuthContext, companyId?: string) {
     if (!deps.emailRepo) return repo.list(ctx, companyId);
     const accounts = await deps.emailRepo.listUserAccounts(ctx);
@@ -233,12 +236,17 @@ export function registerMessagingIntegrationRoutes(app:FastifyInstance,deps:{
       const replyTo=settings.groups.replyMode==="reply"?message.messageId:undefined;
       if(settings.delivery.typing)await adapter.sendTyping?.(token,message.externalChatId,message.externalThreadId).catch(()=>undefined);
       const typing=setInterval(()=>{if(settings.delivery.typing)void adapter.sendTyping?.(token,message.externalChatId,message.externalThreadId).catch(()=>undefined);},4_000);typing.unref?.();
-      let streamed="",previewId:string|undefined,lastPreviewLength=0,delivery=Promise.resolve();
-      const onDelta=(chunk:string)=>{if(!settings.delivery.progressive)return;streamed+=chunk;if(streamed.length-lastPreviewLength<160)return;lastPreviewLength=streamed.length;const preview=streamed.slice(0,3900);delivery=delivery.then(async()=>{if(!previewId){const ids=await adapter.sendText(token,message.externalChatId,preview,message.externalThreadId,replyTo);previewId=ids?.[0];}else await adapter.editText?.(token,message.externalChatId,previewId,preview);}).catch(()=>undefined);};
-      const progressTimer=setTimeout(()=>{if(settings.delivery.progressive&&settings.notifications.status)delivery=delivery.then(async()=>{if(!previewId){const ids=await adapter.sendText(token,message.externalChatId,"NPATI is working on the request…",message.externalThreadId,replyTo);previewId=ids?.[0];}}).catch(()=>undefined);},2_000);progressTimer.unref?.();
-      void accountHandleMessage({context:ctx,connection,session,text:command,attachments:message.attachments,conversationId:session.runtimeConversationId||undefined,replyContext:message.replyContext,signal:controller.signal,onDelta})
-        .then(async(result)=>{await delivery;if(controller.signal.aborted)return;if(previewId&&adapter.editText){await adapter.editText(token,message.externalChatId,previewId,result.message.slice(0,3900));if(result.message.length>3900)await adapter.sendText(token,message.externalChatId,result.message.slice(3900),message.externalThreadId);}else await adapter.sendText(token,message.externalChatId,result.message,message.externalThreadId,replyTo);if(settings.media.outbound)for(const attachment of result.attachments||[])await adapter.sendAttachment?.(token,message.externalChatId,attachment,message.externalThreadId,replyTo);await repo.record(connection.id,"outbound");})
-        .catch(async(error)=>{if(controller.signal.aborted)return;const detail=error instanceof Error?error.message:String(error);await repo.record(connection.id,"outbound",detail);if(settings.notifications.errors)await adapter.sendText(token,message.externalChatId,`NPATI could not complete the request: ${detail}`,message.externalThreadId,replyTo).catch(()=>undefined);})
+      let streamed="",previewId:string|undefined,lastPreviewLength=0,delivery=Promise.resolve(),noticeShown=false;
+      const onDelta=(chunk:string)=>{if(!settings.delivery.progressive||noticeShown)return;streamed+=chunk;if(streamed.length-lastPreviewLength<160)return;lastPreviewLength=streamed.length;const preview=streamed.slice(0,3900);delivery=delivery.then(async()=>{if(!previewId){const ids=await adapter.sendText(token,message.externalChatId,preview,message.externalThreadId,replyTo);previewId=ids?.[0];}else await adapter.editText?.(token,message.externalChatId,previewId,preview);}).catch(()=>undefined);};
+      const progressTimer=setTimeout(()=>{if(settings.delivery.progressive&&settings.notifications.status)delivery=delivery.then(async()=>{if(!previewId){const ids=await adapter.sendText(token,message.externalChatId,messagingNotices(command).working,message.externalThreadId,replyTo);previewId=ids?.[0];}}).catch(()=>undefined);},2_000);progressTimer.unref?.();
+      // "Development started, 2–5 minutes": shown in place of the progress line; the result then arrives as a new message.
+      const onNotice=(text:string)=>{clearTimeout(progressTimer);noticeShown=true;delivery=delivery.then(async()=>{if(previewId&&adapter.editText)await adapter.editText(token,message.externalChatId,previewId,text);else{const ids=await adapter.sendText(token,message.externalChatId,text,message.externalThreadId,replyTo);previewId=ids?.[0];}}).catch(()=>undefined);};
+      void accountHandleMessage({context:ctx,connection,session,text:command,attachments:message.attachments,conversationId:session.runtimeConversationId||undefined,replyContext:message.replyContext,signal:controller.signal,onDelta,onNotice})
+        .then(async(result)=>{await delivery;if(controller.signal.aborted)return;
+          // A finished project: one photo of the site with the outcome and link as its caption; text if that fails.
+          if(result.photo&&adapter.sendAttachment&&result.message.length<=1000&&await adapter.sendAttachment(token,message.externalChatId,{...result.photo,caption:result.message},message.externalThreadId,replyTo).then(()=>true,()=>false)){await repo.record(connection.id,"outbound");return;}
+          if(previewId&&adapter.editText&&!noticeShown){await adapter.editText(token,message.externalChatId,previewId,result.message.slice(0,3900));if(result.message.length>3900)await adapter.sendText(token,message.externalChatId,result.message.slice(3900),message.externalThreadId);}else await adapter.sendText(token,message.externalChatId,result.message,message.externalThreadId,replyTo);if(settings.media.outbound)for(const attachment of result.attachments||[])await adapter.sendAttachment?.(token,message.externalChatId,attachment,message.externalThreadId,replyTo);await repo.record(connection.id,"outbound");})
+        .catch(async(error)=>{if(controller.signal.aborted)return;const detail=error instanceof Error?error.message:String(error);await repo.record(connection.id,"outbound",detail);if(settings.notifications.errors)await adapter.sendText(token,message.externalChatId,messagingFailureText(error,command,deps.appOrigin,session.runtimeConversationId),message.externalThreadId,replyTo).catch(()=>undefined);})
         .finally(()=>{clearInterval(typing);clearTimeout(progressTimer);if(activeRuns.get(key)===controller)activeRuns.delete(key);});
       return reply.code(202).send({status:"accepted",messageId:message.messageId});
     }catch(e){await repo.record(connection.id,"inbound",e instanceof Error?e.message:String(e)).catch(()=>undefined);return failure(reply,e);}

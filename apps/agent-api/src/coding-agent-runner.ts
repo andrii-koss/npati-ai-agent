@@ -1,6 +1,7 @@
 import { settleCodingTurn } from "./coding-agent-turn-settlement";
 import { codingCancellationMessage, codingInboxAdmissionMessage } from "./coding-cancel-i18n";
-import { codingProviderFailureMessage } from "./chat-public-errors";
+import { codingProviderFailureMessage, isAutomaticChatRoute } from "./chat-public-errors";
+import { findBillingError } from "./billing/billing-service";
 import { filesChangedBeforeFailure, filesChangedBeforeStop } from "./company-run-notice-i18n";
 import { createHash, randomUUID } from "node:crypto";
 import { CODE_AGENT_MASTER_FLAG } from "./feature-flags";
@@ -135,6 +136,7 @@ export class CodingAgentRunner {
   private async runOwned(input: CodingAgentRunInput): Promise<CodingAgentRunResult> {
     const startedAt = this.now();
     const { ctx, session } = input;
+    const automaticRoute = isAutomaticChatRoute();
     const companyId = session.companyId;
     const projectId = session.projectId;
     const sessionId = session.id;
@@ -577,7 +579,7 @@ export class CodingAgentRunner {
         stage: "model_response", title: "Waiting for the model response", at: new Date(modelStarted).toISOString(),
       };
       await emitCodingActivity(input, { ...thinking, status: "running" });
-      await record({kind:"model_call",phase:"started",companyId,projectId,sessionId,turn:steps+1,model:input.model});
+      await record({kind:"model_call",phase:"started",companyId,projectId,sessionId,turn:steps+1,model:input.model,...(automaticRoute ? { automaticRoute: true } : {})});
       try {
         modelStarted = this.now();
         let providerAttempt=0;
@@ -624,9 +626,11 @@ export class CodingAgentRunner {
           policyContext: { companyId, projectId, sessionId, dataClassification: session.dataClassification },
         });
       } catch (error) {
-        const diagnostic=error as {code?:string;message?:string;status?:number;statusCode?:number;httpStatus?:number};
+        const billingError = findBillingError(error);
+        const diagnostic = (billingError ?? error) as {code?:string;message?:string;status?:number;statusCode?:number;httpStatus?:number};
+        const publicFailure = codingProviderFailureMessage(billingError ?? error, input.model, input.responseLanguage);
         await record({kind:"model_call",phase:"failed",companyId,projectId,sessionId,turn:steps+1,model:input.model,durationMs:this.now()-modelStarted,errorCode:diagnostic.code ?? "provider_error",httpStatus:diagnostic.httpStatus ?? diagnostic.statusCode ?? diagnostic.status});
-        await emitCodingActivity(input, { ...thinking, status: input.signal?.aborted ? "cancelled" : "failed", durationMs: this.now() - modelStarted,error:diagnostic.message,errorCode:diagnostic.code ?? "provider_error" });
+        await emitCodingActivity(input, { ...thinking, status: input.signal?.aborted ? "cancelled" : "failed", durationMs: this.now() - modelStarted,error:automaticRoute ? publicFailure : diagnostic.message,errorCode:diagnostic.code ?? "provider_error" });
         if (input.detachedChildInbox && (input.signal?.reason as { code?: string } | undefined)?.code === "subagent_interrupt") {
           return stop("interrupted", "interrupted", "The child was interrupted during its model request and can be continued.");
         }
@@ -638,15 +642,17 @@ export class CodingAgentRunner {
         }
         await release("provider_error");
         await this.ports.runEvents?.append({ eventKey: `code-run-failed:${turnId}`, eventType: "failed", runStatus: "failed", message: "Coding Agent run failed" });
-        return stop("failed", "provider_error", codingProviderFailureMessage(error, input.model, input.responseLanguage) + filesChangedBeforeFailure(input.responseLanguage, summary.filesChanged));
+        return stop("failed", "provider_error", publicFailure + filesChangedBeforeFailure(input.responseLanguage, summary.filesChanged));
       }
 
       steps += 1;
       await record({kind:"model_call",phase:"completed",companyId,projectId,sessionId,turn:steps,model:result.model ?? input.model,provider:result.telemetry?.provider,finishReason:result.finishReason,durationMs:this.now()-modelStarted});
       await emitCodingActivity(input, { ...thinking, status: "completed", durationMs: this.now() - modelStarted });
       summary.turns = steps;
-      model = result.model ?? model;
-      provider = result.telemetry?.provider ?? provider;
+      if (!automaticRoute) {
+        model = result.model ?? model;
+        provider = result.telemetry?.provider ?? provider;
+      }
       const tokens = result.usage?.totalTokens ?? ((result.usage?.promptTokens ?? 0) + (result.usage?.completionTokens ?? 0));
       const modelUsage = {
         id: `${stateRunId ?? input.runId}:model:${steps}`,
@@ -656,8 +662,8 @@ export class CodingAgentRunner {
         outputTokens: result.usage?.completionTokens,
         ...(result.usage?.cachedTokens ? { cachedTokens: result.usage.cachedTokens } : {}),
         costUsd: result.telemetry?.costUsd,
-        model: result.model ?? input.model,
-        provider: result.telemetry?.provider,
+        model: automaticRoute ? undefined : result.model ?? input.model,
+        provider: automaticRoute ? undefined : result.telemetry?.provider,
         toolCallIds: (result.toolCalls ?? []).map((call) => call.id),
         durationMs: this.now() - modelStarted,
       };

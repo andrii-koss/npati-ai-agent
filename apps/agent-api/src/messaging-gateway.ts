@@ -1,5 +1,6 @@
 import { messagingCommandDefinitions } from "./messaging-commands";
 import { assertOutboundAllowed } from "./outbound-exfiltration-guard";
+import { withoutLongDashes } from "./text-dashes";
 export type GatewayAttachment = { kind: "image" | "audio" | "document" | "file"; name: string; mimeType: string; dataBase64: string };
 export type GatewayOutboundAttachment = GatewayAttachment & { caption?: string };
 export type GatewayReplyContext = { messageId: string; text: string; externalUserId?: string };
@@ -274,22 +275,27 @@ function guardedAdapter(adapter: MessagingAdapter): MessagingAdapter {
       // The wrappers are `async` on purpose: adapters return promises and call sites chain `.catch(...)`,
       // so the refusal has to arrive as a rejected promise. A synchronous throw here would escape those
       // `.catch` handlers and break the caller's error path.
+      // Every text also leaves without long dashes: replies, notices and source titles reach the messenger by
+      // different paths, and this is the one they all share.
       if (property === "sendText") {
         return async (credential: string, chatId: string, text: string, ...rest: unknown[]) => {
-          assertMessagingTextOutbound(text, "sendText");
-          return (value as (...args: unknown[]) => unknown).apply(target, [credential, chatId, text, ...rest]);
+          const plain = typeof text === "string" ? withoutLongDashes(text) : text;
+          assertMessagingTextOutbound(plain, "sendText");
+          return (value as (...args: unknown[]) => unknown).apply(target, [credential, chatId, plain, ...rest]);
         };
       }
       if (property === "editText") {
         return async (credential: string, chatId: string, messageId: string, text: string) => {
-          assertMessagingTextOutbound(text, "editText");
-          return (value as (...args: unknown[]) => unknown).apply(target, [credential, chatId, messageId, text]);
+          const plain = typeof text === "string" ? withoutLongDashes(text) : text;
+          assertMessagingTextOutbound(plain, "editText");
+          return (value as (...args: unknown[]) => unknown).apply(target, [credential, chatId, messageId, plain]);
         };
       }
       if (property === "sendAttachment") {
         return async (credential: string, chatId: string, attachment: GatewayOutboundAttachment, ...rest: unknown[]) => {
-          assertMessagingTextOutbound(attachment?.caption, "sendAttachment");
-          return (value as (...args: unknown[]) => unknown).apply(target, [credential, chatId, attachment, ...rest]);
+          const plain = attachment?.caption ? { ...attachment, caption: withoutLongDashes(attachment.caption) } : attachment;
+          assertMessagingTextOutbound(plain?.caption, "sendAttachment");
+          return (value as (...args: unknown[]) => unknown).apply(target, [credential, chatId, plain, ...rest]);
         };
       }
       return (value as (...args: unknown[]) => unknown).bind(target);

@@ -44,11 +44,15 @@ export type DevelopmentProcess = {
   status: "idle" | "queued" | "preparing" | "running" | "stopping" | "completed" | "failed" | "cancelled" | "interrupted" | "suspended_by_flag" | "awaiting_approval";
   /** Messages the chat shows while the run is still working (a created database comes with its block). */
   conversationMessages?: { id: string; role: "user" | "assistant"; content: string; createdAt: string; databaseCard?: import("./index").DatabaseCardData }[];
+  /** Conversation messages that hold the creation card and the saved answer to the creation request. */
+  cardMessageId?: string;
+  resultMessageId?: string;
   initialRunId?: string; responseLanguage?: string; runStatuses?: Record<string, string>; runStartedAts?: Record<string,string>; runLanguages?: Record<string,string>;
   progress?: DevelopmentProcessProgressItem[];
   inboxEnabled?: boolean; hidden: boolean; createdAt: string; updatedAt: string; detail?: string; previewUrl?: string;
   /** The project was deleted later: its steps stay in the chat, nothing can be opened. */
   projectDeleted?: boolean;
+  projectDeletedAt?: string;
 };
 export const developmentIsActive = (p: DevelopmentProcess) => ["queued", "preparing", "running", "stopping"].includes(p.status);
 export function requestsDevelopmentRestore(message: string): boolean {

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import React, { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { MemoryRouter } from "react-router-dom";
+import { MemoryRouter } from "react-router";
 import { beforeEach, afterEach, expect, it, vi } from "vitest";
 import { GoalsPage } from "./GoalsPage";
 import { MemoryPage } from "./MemoryPage";
@@ -14,8 +14,9 @@ import { BusinessPage } from "./business-workspace-page-views";
 import { clearSettingsSnapshots } from "./settings-page-cache";
 
 const fixture = vi.hoisted(() => {
-  const companies = [{ id: "alpha", name: "Alpha Company", businessStage: "active" }, { id: "beta", name: "Beta Company", businessStage: "active" }];
-  return { companies, workspace: { overview: { businesses: companies, currentBusiness: companies[0], onboardings: [], companies: [], currentGoals: [], memory: [] }, loading: false, error: null, refresh: async () => {}, switchBusiness: vi.fn(async () => {}) } };
+  const businesses = [{ id: "alpha", name: "Alpha Company", businessStage: "active" }, { id: "beta", name: "Beta Company", businessStage: "active" }];
+  const companies: Array<{ id: string; name: string; businessId?: string }> = businesses.map(business => ({ ...business, businessId: business.id }));
+  return { companies, workspace: { overview: { businesses, currentBusiness: businesses[0], onboardings: [], companies: [], currentGoals: [], memory: [] }, loading: false, error: null, refresh: async () => {}, switchBusiness: vi.fn(async () => {}) } };
 });
 vi.mock("./i18n", async () => ({ I18nContextRef: (await import("react")).createContext(null), useTranslation: () => ({ language: "en", t: (key: string) => key }) }));
 vi.mock("./AuthContext", () => ({ getStoredAuthToken: () => "test-all-scope", getStoredAuthUser: () => ({ id: "user" }), useAuth: () => ({ token: "test-all-scope", user: { id: "user" } }) }));
@@ -36,8 +37,11 @@ beforeEach(() => {
     const item = { id: `${id}-item`, companyId: id, businessId: id, title: `Record ${id}`, name: `Record ${id}`, description: "Details", content: "Content", source: "user", type: "business_fact", confidence: 1, status: "active", priority: 2, prompt: "Task", cronExpression: "0 9 * * *", createdAt: "2026-11-16", updatedAt: "2026-11-16" };
     let data: unknown = {};
     if (url.startsWith("/api/goals/page") || url.startsWith("/api/memory/page")) {
-      const businessId = new URL(url, "http://localhost").searchParams.get("businessId");
-      const ids = businessId ? [businessId] : ["alpha", "beta"];
+      const params = new URL(url, "http://localhost").searchParams;
+      const businessId = params.get("businessId");
+      const companyId = params.get("companyId");
+      const linked = fixture.companies.find(company => company.id === companyId)?.businessId;
+      const ids = companyId ? (linked ? [linked] : []) : businessId ? [businessId] : ["alpha", "beta"];
       const records = ids.map(id => ({ ...item, id: `${id}-item`, businessId: id, title: `Record ${id}` }));
       data = url.startsWith("/api/memory/") ? {
         items: records.map(record => record.businessId === "alpha" ? { ...record, source: "chat:" + "a".repeat(64) } : record),
@@ -261,6 +265,27 @@ it("ignores delayed Inbox search results after the query changes", async () => {
   expect(host.querySelector(".email-inbox-threads-scroll")?.textContent).not.toContain("Obsolete result");
 });
 
+it.each([["goals", GoalsPage], ["memory", MemoryPage]] as const)("lists companies with no business profile in the %s filter", async (resource, Page) => {
+  fixture.companies.push({ id: "gamma-company", name: "Gamma Company" });
+  try {
+    await act(async () => root.render(<MemoryRouter><Page /></MemoryRouter>));
+    const scope = host.querySelector<HTMLButtonElement>(".company-scope-trigger")!;
+    expect(scope.textContent).toBe("All companies");
+    await act(async () => scope.click());
+    const options = [...document.querySelectorAll<HTMLElement>('[role="option"]')];
+    expect(options.map(option => option.textContent)).toEqual(["All companies", "Alpha Company", "Beta Company", "Gamma Company"]);
+    await act(async () => options.find(option => option.textContent === "Gamma Company")!.click());
+    expect(scope.textContent).toBe("Gamma Company");
+    expect(requests).toContain(`/api/${resource}/page?companyId=gamma-company`);
+    expect(host.textContent).not.toContain("Record alpha");
+    expect(host.textContent).not.toContain("Record beta");
+    await act(async () => scope.click());
+    await act(async () => [...document.querySelectorAll<HTMLElement>('[role="option"]')].find(option => option.textContent === "All companies")!.click());
+    expect(host.textContent).toContain("Record alpha");
+    expect(host.textContent).toContain("Record beta");
+  } finally { fixture.companies.pop(); }
+});
+
 it.each([
   ["goals", GoalsPage, "Record alpha", "Record beta"],
   ["memory", MemoryPage, "Record alpha", "Record beta"],
@@ -273,7 +298,7 @@ it.each([
 ] as const)("%s defaults to all companies, aggregates records and filters to one company", async (page, Component, first, second) => {
   await act(async () => root.render(<MemoryRouter initialEntries={[`/settings/${page}`]}><Component /></MemoryRouter>));
   const selector = host.querySelector<HTMLButtonElement>(".company-scope-trigger")!;
-  const create = page === "goals" || page === "memory"
+  const create = page === "goals" || page === "memory" || page === "automations"
     ? host.querySelector<HTMLButtonElement>(".automations-header-actions .button-primary")
     : null;
   expect(selector?.textContent).toBe("All companies");
@@ -281,7 +306,6 @@ it.each([
   expect(host.textContent).toContain(second);
   expect(requests.some(url => url.includes("/companies/all/") || url.includes("/businesses/all/"))).toBe(false);
   if (page === "goals") {
-    expect(create?.disabled).toBe(true);
     expect(requests).toEqual(["/api/goals/page?workspace=1"]);
     expect([...host.querySelectorAll(".tab-count")].map(count => count.textContent)).toEqual(["2", "2", "0", "0"]);
   }
@@ -290,7 +314,6 @@ it.each([
     expect([...host.querySelectorAll(".tab-count")].map(count => count.textContent)).toEqual(["2", "2", "0"]);
   }
   if (page === "memory") {
-    expect(create?.disabled).toBe(true);
     expect(requests).toEqual(["/api/memory/page?workspace=1"]);
     expect([...host.querySelectorAll(".tab-count")].map(count => count.textContent)).toEqual(["2", "2", "0", "0", "0", "0", "0"]);
     const source = host.querySelector(".memory-source-tag");
@@ -306,6 +329,44 @@ it.each([
   if (create) {
     expect(create.disabled).toBe(false);
     await act(async () => create.click());
-    expect(host.querySelector(`.${page}-drawer form`)).not.toBeNull();
+    expect(host.querySelector(`.${page}-drawer form select`)?.textContent).toContain("Beta Company");
   }
+});
+
+it.each([
+  ["goals", GoalsPage, "goals-drawer"],
+  ["memory", MemoryPage, "memory-drawer"],
+  ["automations", AutomationsPage, "automations-drawer"],
+] as const)("creates %s in the chat company from the all-companies view", async (resource, Page, drawer) => {
+  const send = vi.mocked(fetch);
+  const originalFetch = send.getMockImplementation()!;
+  send.mockImplementation(async (input, init) => String(input).includes("/agents?limit=100")
+    ? Response.json({ agents: [], pagination: { nextCursor: null } }) : originalFetch(input, init));
+  await act(async () => root.render(<MemoryRouter><Page /></MemoryRouter>));
+
+  const scope = host.querySelector<HTMLButtonElement>(".company-scope-trigger")!;
+  const create = host.querySelector<HTMLButtonElement>(".automations-header-actions .button-primary")!;
+  expect(create.disabled).toBe(false);
+  await act(async () => create.click());
+  const form = host.querySelector<HTMLFormElement>(`.${drawer} form`)!;
+  const company = form.querySelector<HTMLSelectElement>("select")!;
+  expect(company.selectedOptions[0]?.textContent).toBe("Beta Company");
+  expect(scope.textContent).toBe("All companies");
+  expect(host.textContent).toContain("Record alpha");
+  await act(async () => {
+    const input = form.querySelector<HTMLInputElement>("input[required]")!;
+    const setInput = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!;
+    setInput.call(input, "New record");
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+    const textarea = form.querySelector<HTMLTextAreaElement>("textarea");
+    if (textarea) {
+      const setTextarea = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!;
+      setTextarea.call(textarea, "Record details");
+      textarea.dispatchEvent(new Event("input", { bubbles: true }));
+    }
+  });
+  await act(async () => form.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })));
+  const writes = send.mock.calls.filter(([, init]) => init?.method === "POST");
+  expect(writes.map(([path]) => path)).toEqual([`/api/companies/beta/${resource}`]);
+  expect(scope.textContent).toBe("All companies");
 });

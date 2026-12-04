@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import React, { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { MemoryRouter, Route, Routes } from "react-router-dom";
+import { MemoryRouter, Route, Routes } from "react-router";
 import { afterEach, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => ({ api: vi.fn() }));
 vi.mock("../business-workspace-shared", async importOriginal => ({ ...await importOriginal<object>(), api: mocks.api, useWorkspace: () => ({ overview: { currentBusiness: null }, loading: false }) }));
@@ -33,6 +33,9 @@ it("keeps the first message until the project's chat is open instead of losing i
   const textarea = host.querySelector<HTMLTextAreaElement>("textarea")!;
   // Typing is not offered yet: the move to the project chat would discard the draft with the page.
   expect(textarea.disabled).toBe(true);
+  expect(host.querySelector(".coding-preview-trigger")).toBeNull();
+  expect(mocks.api.mock.calls.map(([url]) => url)).not.toContainEqual(expect.stringContaining("/chat/development/processes?projectId="));
+  expect(mocks.api.mock.calls.map(([url]) => url)).not.toContainEqual(expect.stringContaining("/projects/p"));
   await act(async () => { Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(textarea, "Додай 12 функцій"); textarea.dispatchEvent(new Event("input", { bubbles: true })); });
   expect(host.querySelector<HTMLButtonElement>('button[aria-label="Send"]')!.disabled).toBe(true);
   await act(async () => { host.querySelector("form")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })); await new Promise(resolve => setTimeout(resolve, 20)); });

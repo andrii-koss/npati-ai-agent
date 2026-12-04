@@ -1,6 +1,10 @@
 import type { TranslationSchema } from "../types";
+import { billingDe } from "./billing-de";
+import { creatorsDe } from "./creators-de";
 
 export const de: TranslationSchema = {
+  billing: billingDe,
+  creators: creatorsDe,
   executionTrace: {
 "usage": "Modell-Token",
 "inputTokens": "Eingabe",
@@ -78,6 +82,12 @@ export const de: TranslationSchema = {
   },
   common: {
     save: "Speichern",
+    pageError: {
+      title: "Diese Seite konnte nicht angezeigt werden",
+      description: "Beim Anzeigen dieser Seite ist ein Fehler aufgetreten. Der Rest von Npati funktioniert weiter.",
+      retry: "Erneut versuchen",
+      reload: "Seite neu laden",
+    },
     cancel: "Abbrechen",
     delete: "Löschen",
     edit: "Bearbeiten",
@@ -170,7 +180,7 @@ export const de: TranslationSchema = {
   },
   chat: {
     emptyTitle: "Woran möchten Sie arbeiten?",
-    emptySubtitle: "Fragen Sie NPATI Agent alles oder sammeln Sie Ideen.",
+    emptySubtitle: "Fragen Sie Npati Agent alles oder sammeln Sie Ideen.",
     placeholder: "Fragen Sie Npati…",
     businessEmptySubtitle: "Ich nutze den Kontext für {{name}} und erfinde keine fehlenden Fakten.",
     businessPlaceholder: "Fragen Sie nach Ihrem Geschäft, Zielen, Zielgruppe oder nächsten Schritten…",
@@ -215,8 +225,8 @@ export const de: TranslationSchema = {
   },
   settings: {
     title: "Einstellungen",
-    eyebrow: "NPATI Arbeitsbereich",
-    description: "Verwalten Sie die Dienste und Präferenzen für NPATI Agent.",
+    eyebrow: "Npati Arbeitsbereich",
+    description: "Verwalten Sie die Dienste und Präferenzen für Npati Agent.",
     cards: {
       aiProviders: { title: "KI-Anbieter", desc: "Anbieter verbinden, Modelle durchsuchen und KI-Routing steuern." },
       business: { title: "Geschäft", desc: "Geschäftsideen, Markt, Ziele und Strategien analysieren." },
@@ -229,7 +239,7 @@ export const de: TranslationSchema = {
       content: { title: "Inhalte", desc: "Inhalte für Ihre Zielgruppe planen, generieren und verwalten." },
       connections: { title: "Verbundene Dienste", desc: "Dienststatus, Schnittstellen und Integrationen überwachen." },
       memory: { title: "Gedächtnis", desc: "Bestätigten Geschäftskontext und Fakten prüfen und bearbeiten." },
-      skills: { title: "Kompetenzen", desc: "Fähigkeiten verwalten, die NPATI Agent nutzen kann." },
+      skills: { title: "Kompetenzen", desc: "Fähigkeiten verwalten, die Npati Agent nutzen kann." },
     },
   },
   home: {
@@ -239,9 +249,9 @@ export const de: TranslationSchema = {
     signIn: "Anmelden",
     createAccount: "Konto erstellen",
     chatEmptyTitle: "Woran möchten Sie arbeiten?",
-    chatEmptySubtitle: "Fragen Sie NPATI Agent alles oder sammeln Sie Ideen.",
-    footerPrefix: "Source-available NPATI Agent · Entwickelt von",
-    footerLink: "NPATI",
+    chatEmptySubtitle: "Fragen Sie Npati Agent alles oder sammeln Sie Ideen.",
+    footerPrefix: "Source-available Npati Agent · Entwickelt von",
+    footerLink: "Npati",
     actions: {
       buildWebsite: { title: "Website erstellen", desc: "Erstellen Sie Websites und Landingpages mit Code und Live Preview." },
       buildApplication: { title: "Anwendung entwickeln", desc: "Entwickeln Sie Web-Apps, CRM-Systeme und Geschäftstools nach Ihrer Beschreibung." },
@@ -254,18 +264,36 @@ export const de: TranslationSchema = {
   aiMarketplace: {
     eyebrow: "Einstellungen · KI",
     title: "KI-Anbieter",
-    description: "Verbinden Sie KI-Anbieter und wählen Sie die Modelle, die NPATI Agent nutzen kann.",
+    description: "Verbinden Sie KI-Anbieter und wählen Sie die Modelle, die Npati Agent nutzen kann.",
     stats: {
       providersAvailable: "verfügbare Anbieter",
       modelsAvailable: "verfügbare Modelle",
       providersConnected: "verbundene Anbieter",
       modelsAdded: "hinzugefügte Modelle",
     },
+    usage: {
+      requestsToday: "Anfragen heute",
+      requestsWeek: "Anfragen diese Woche",
+      tokensMonth: "Tokens diesen Monat",
+      costMonth: "Kosten diesen Monat",
+      unpriced: "{{count}} Anfragen an Modelle ohne Preis",
+    },
+    health: {
+      label: "Modellstatus",
+      healthy: "Verfügbar",
+      degraded: "Eingeschränkt",
+      rateLimited: "Ratenlimit erreicht",
+      modelLocked: "Pausiert",
+      authFailed: "Schlüssel abgelehnt",
+      providerDown: "Anbieter nicht erreichbar",
+      connectionBlocked: "Verbindung gesperrt",
+      unknown: "Status unbekannt",
+    },
     routing: {
       kicker: "KI-Modus",
       manualTitle: "Manuelles Modell",
       autoTitle: "Automatische KI",
-      manualDesc: "NPATI verwendet nur das unter „Meine Modelle“ ausgewählte Modell.",
+      manualDesc: "Npati verwendet nur das unter „Meine Modelle“ ausgewählte Modell.",
       autoDesc: "Npati Route: {{route}}",
       automatic: "Automatisch",
       recommended: "Empfohlen",
@@ -298,7 +326,7 @@ export const de: TranslationSchema = {
       heading: "Meine Modelle",
       addedCount: "{{count}} hinzugefügt",
       emptyTitle: "Noch keine Modelle hinzugefügt.",
-      emptyDesc: "Verbinden Sie einen Anbieter und fügen Sie Modelle hinzu, die NPATI nutzen soll.",
+      emptyDesc: "Verbinden Sie einen Anbieter und fügen Sie Modelle hinzu, die Npati nutzen soll.",
       defaultBadge: "STANDARD",
       setDefault: "Als Standard festlegen",
       remove: "Entfernen",
@@ -315,7 +343,7 @@ export const de: TranslationSchema = {
       noFoundDesc: "Versuchen Sie eine andere Suche oder Filtereinstellung.",
       exploreProviders: "Anbieter erkunden",
       engineUnavailable: "KI-Engine nicht verfügbar",
-      engineErrorPrefix: "NPATI Agent kann Anbieter derzeit nicht laden.",
+      engineErrorPrefix: "Npati Agent kann Anbieter derzeit nicht laden.",
       retry: "Wiederholen",
       loadingProviders: "Anbieter werden geladen…",
     },
@@ -425,7 +453,7 @@ export const de: TranslationSchema = {
       noModelsTitle: "Keine Modelle gefunden.",
       noModelsDescConnected: "Versuchen Sie 'Modelle aktualisieren' oder prüfen Sie die Verbindung.",
       noModelsDescNotConnected: "Verbinden Sie diesen Anbieter, um Modelle zu laden.",
-      addToNpati: "Zu NPATI hinzufügen",
+      addToNpati: "Zu Npati hinzufügen",
       added: "Hinzugefügt",
       connectFirst: "Zuerst verbinden",
       connectionHealthy: "Verbindung ist intakt",
@@ -468,7 +496,7 @@ export const de: TranslationSchema = {
     },
     oauthCallback: {
       completing: "Verbindung mit Anbieter wird abgeschlossen…",
-      missingCode: "Dem Callback fehlt der Flow- oder Autorisierungscode. Kehren Sie zu NPATI zurück und fügen Sie die Callback-URL ein.",
+      missingCode: "Dem Callback fehlt der Flow- oder Autorisierungscode. Kehren Sie zu Npati zurück und fügen Sie die Callback-URL ein.",
       success: "Erfolgreich verbunden",
       failed: "OAuth-Verbindung fehlgeschlagen",
       closeWindow: "Sie können dieses Fenster schließen und zum KI-Marktplatz zurückkehren.",
@@ -478,12 +506,12 @@ export const de: TranslationSchema = {
   businessSettings: {
     eyebrow: "Einstellungen · Geschäft",
     title: "Geschäftsprofile",
-    description: "Verwalten Sie Geschäftsprofile, Märkte, Zielgruppen und den operativen Kontext, den NPATI in Chats und Empfehlungen verwendet.",
+    description: "Verwalten Sie Geschäftsprofile, Märkte, Zielgruppen und den operativen Kontext, den Npati in Chats und Empfehlungen verwendet.",
     newBusinessTitle: "Neues Geschäft",
     newBusinessCopy: "Erstellen Sie manuell ein vollständiges Geschäftsprofil. Jedes Feld kann später aktualisiert werden.",
     editDraftCopy: "Bearbeiten Sie die gespeicherten Details dieser Geschäftsidee.",
-    editCopy: "Halten Sie die Geschäftsfakten, auf die sich NPATI stützt, genau und vollständig.",
-    loadingCopy: "Verwalten Sie den Geschäftskontext, den NPATI in Chats und Empfehlungen verwendet.",
+    editCopy: "Halten Sie die Geschäftsfakten, auf die sich Npati stützt, genau und vollständig.",
+    loadingCopy: "Verwalten Sie den Geschäftskontext, den Npati in Chats und Empfehlungen verwendet.",
     notFoundError: "Dieses Geschäft existiert nicht oder ist für Ihren Benutzer nicht verfügbar.",
     backToSettings: "Zurück zu Einstellungen",
     backToProfiles: "Zurück zu Geschäftsprofilen",
@@ -493,7 +521,7 @@ export const de: TranslationSchema = {
       businessProfiles: "Geschäftsprofile",
       allActiveDesc: "Alle aktiven Profile und Entwürfe",
       activeBusinesses: "aktive Geschäfte",
-      readyToUse: "Bereit zur Nutzung mit NPATI Agent",
+      readyToUse: "Bereit zur Nutzung mit Npati Agent",
       setupDrafts: "Einrichtungsentwürfe",
       awaitingCompletion: "Profile warten auf Fertigstellung",
       currentContext: "aktueller Kontext",
@@ -506,7 +534,7 @@ export const de: TranslationSchema = {
     },
     empty: {
       title: "Noch keine Geschäftsprofile",
-      description: "Erstellen Sie das erste Geschäftsprofil, um NPATI den Kontext für relevante Empfehlungen zu geben.",
+      description: "Erstellen Sie das erste Geschäftsprofil, um Npati den Kontext für relevante Empfehlungen zu geben.",
     },
     card: {
       setupDraft: "Einrichtungsentwurf",
@@ -533,7 +561,7 @@ export const de: TranslationSchema = {
     },
     form: {
       sectionTitle: "Geschäftsprofil",
-      sectionDesc: "Geben Sie NPATI genug Kontext für relevante Empfehlungen. Sie können dies später verfeinern.",
+      sectionDesc: "Geben Sie Npati genug Kontext für relevante Empfehlungen. Sie können dies später verfeinern.",
       businessName: "Geschäftsname",
       businessNamePlaceholder: "Geschäftsname",
       optionalForNow: "Vorerst optional",
@@ -694,7 +722,7 @@ export const de: TranslationSchema = {
     runtime: {
       kicker: "Laufzeitumgebung",
       title: "Aufgabe delegieren",
-      subtitle: "Der Hauptagent plant über A2A; die Ausführung nutzt NPATI Auto, Pipeline oder Fusion.",
+      subtitle: "Der Hauptagent plant über A2A; die Ausführung nutzt Npati Auto, Pipeline oder Fusion.",
       taskPlaceholder: "Geben Sie Ihrem KI-Unternehmen eine Aufgabe (z.B. Wettbewerberangebote prüfen, Käufer-ICP synthetisieren und Marketingpläne erstellen)...",
       executionMode: "Ausführungsmodus:",
       autoMode: "Auto durch Hauptagent",
@@ -787,7 +815,7 @@ export const de: TranslationSchema = {
       description: "Beschreibung",
       ai: "KI",
       model: "Modell",
-      autoNpati: "Auto  -  NPATI",
+      autoNpati: "Auto  -  Npati",
       fallbackModel: "Ersatzmodell",
       loadingModels: "Verbundene Modelle werden geladen...",
       couldNotLoadModels: "Verbundene Modelle konnten nicht geladen werden:",
@@ -885,7 +913,7 @@ export const de: TranslationSchema = {
     eyebrow: "Governance & Sicherheit",
     title: "Fähigkeiten-Inspektor",
     backAria: "Zurück zu den Einstellungen",
-    heroCopy: "Erkunden und prüfen Sie die 306 kanonischen Fähigkeiten von NPATI Agent. Überprüfen Sie Grenzen des Capability-Resolvers, Werkzeugsichtbarkeit und Risikorichtlinien zur Laufzeit.",
+    heroCopy: "Erkunden und prüfen Sie die 306 kanonischen Fähigkeiten von Npati Agent. Überprüfen Sie Grenzen des Capability-Resolvers, Werkzeugsichtbarkeit und Risikorichtlinien zur Laufzeit.",
     stats: {
       totalLabel: "Fähigkeiten insgesamt",
       totalDesc: "1..306 kanonische IDs verifiziert",
@@ -970,7 +998,7 @@ export const de: TranslationSchema = {
       kicker: "Verifizierte Produktintegrationen",
       title: "Implementierte Messaging-Kanäle",
       manage: "Integrationen verwalten",
-      sharedRuntime: "Gemeinsame NPATI Agent-Laufzeitumgebung",
+      sharedRuntime: "Gemeinsame Npati Agent-Laufzeitumgebung",
       loading: "Integrationsstatus wird geladen...",
       notice: "Der Integrationsstatus ist verfügbar, wenn die Agent-API verbunden ist.",
     },
@@ -2109,9 +2137,9 @@ export const de: TranslationSchema = {
     },
     services: {
       omniroute: {
-        name: "NPATI KI-Routing",
-        desc: "A2A-Orchestrierung, Combo-Routing, Fusion, Pipeline & Einbettungs-Engine (v3.8.52).",
-        details: "v3.8.52 Core",
+        name: "Npati KI-Routing",
+        desc: "A2A-Orchestrierung, Combo-Routing, Fusion, Pipeline & Einbettungs-Engine (v3.8.54).",
+        details: "v3.8.54 Core",
         versionPrefix: "Version",
       },
       postgres: {
@@ -2135,12 +2163,12 @@ export const de: TranslationSchema = {
         details: "Headless-Worker-Pool",
       },
       coreBackend: {
-        name: "NPATI Core Backend",
+        name: "Npati Core Backend",
         desc: "Zentrale Instanz für Authentifizierung, Benutzerkonten und Abrechnung.",
         details: "API-Gateway aktiv",
       },
       cloudHub: {
-        name: "NPATI Cloud Hub",
+        name: "Npati Cloud Hub",
         desc: "Optionale Cloud-Katalogsynchronisation und gemeinsame Modell-Registry.",
         details: "Optional für lokale Bereitstellung",
       },
@@ -2150,7 +2178,7 @@ export const de: TranslationSchema = {
     eyebrow: "Unternehmenskontext & Wissen",
     backToSettings: "Zurück zu Einstellungen",
     title: "Unternehmensgedächtnis",
-    heroCopy: "Verwalten Sie dauerhafte Fakten, verifizierte Zielgruppenprofile, Markenstimmen-Regeln und strategische Entscheidungen, die der NPATI Agent in allen Chats und Aufgaben nutzt.",
+    heroCopy: "Verwalten Sie dauerhafte Fakten, verifizierte Zielgruppenprofile, Markenstimmen-Regeln und strategische Entscheidungen, die der Npati Agent in allen Chats und Aufgaben nutzt.",
     addFactBtn: "+ Fakt hinzufügen",
     addFactTitle: "Neuen Unternehmensfakt oder Entscheidung hinzufügen",
     searchPlaceholder: "Gedächtnis nach Stichwort, Titel, Faktinhalt oder Quelle durchsuchen...",
@@ -2186,7 +2214,7 @@ export const de: TranslationSchema = {
     },
     empty: {
       title: "Noch keine Gedächtniselemente vorhanden",
-      description: "Fügen Sie Kernfakten über Ihr Unternehmen, Ihre Zielgruppe, Ihren Markenton oder getroffene Entscheidungen hinzu. NPATI Agent greift in Chats automatisch darauf zu.",
+      description: "Fügen Sie Kernfakten über Ihr Unternehmen, Ihre Zielgruppe, Ihren Markenton oder getroffene Entscheidungen hinzu. Npati Agent greift in Chats automatisch darauf zu.",
       addFirstBtn: "+ Ersten Fakt hinzufügen",
     },
     emptyFiltered: {
@@ -2229,7 +2257,7 @@ export const de: TranslationSchema = {
       titleLabel: "Titel *",
       titlePlaceholder: "z. B. Primäre Zielkunden: B2B-Gründer in Europa",
       contentLabel: "Faktinhalt / Richtlinien *",
-      contentPlaceholder: "Beschreiben Sie verifizierte Fakten, Zahlen, Grenzen oder Regeln, an die sich der NPATI Agent halten muss...",
+      contentPlaceholder: "Beschreiben Sie verifizierte Fakten, Zahlen, Grenzen oder Regeln, an die sich der Npati Agent halten muss...",
       confidenceSection: "Konfidenzniveau",
       confidenceLabel: "Verifizierungsstufe",
       confidenceOptions: {
@@ -2266,7 +2294,7 @@ export const de: TranslationSchema = {
     eyebrow: "Einstellungen · Fähigkeiten",
     backToSettings: "Zurück zu Einstellungen",
     title: "Agenten-Fähigkeiten",
-    heroCopy: "Durchsuchen Sie die integrierten Geschäftsfunktionen, die der NPATI Agent automatisch für Ihre Anfragen auswählt.",
+    heroCopy: "Durchsuchen Sie die integrierten Geschäftsfunktionen, die der Npati Agent automatisch für Ihre Anfragen auswählt.",
     badgeBuiltin: "Integrierter Katalog",
     stats: {
       availableSkills: "verfügbare Fähigkeiten",
@@ -2302,7 +2330,7 @@ export const de: TranslationSchema = {
       },
       webResearch: {
         name: "Web-Recherche",
-        desc: "Durchsucht und liest öffentliche Webquellen über die geschützte NPATI Web-Research-Grenze.",
+        desc: "Durchsucht und liest öffentliche Webquellen über die geschützte Npati Web-Research-Grenze.",
       },
       businessStartup: {
         name: "Unternehmensgründung",
@@ -2322,7 +2350,7 @@ export const de: TranslationSchema = {
     eyebrow: "Integrationen",
     backAria: "Zurück",
     title: "Messaging-Integrationen",
-    description: "Verbinden Sie externe Kanäle mit dem bestehenden NPATI Chat und der Unternehmenslaufzeit.",
+    description: "Verbinden Sie externe Kanäle mit dem bestehenden Npati Chat und der Unternehmenslaufzeit.",
     stats: {
       channelsAvailable: "Kanäle verfügbar",
       readyToConnect: "Bereit zum Verbinden",
@@ -2493,7 +2521,7 @@ export const de: TranslationSchema = {
           selfChatTitle: "Selbst-Chat-Modus",
           selfChatDesc: "Verarbeitet Nachrichten, die Sie in WhatsApp im Chat „Nachricht an mich selbst“ schreiben. Ihre verknüpfte Identität umgeht die normale DM-Zulassungsliste; NPATI-Antworten sind vor Endlosschleifen geschützt.",
           whatsappScanBadge: "QR SCANNEN",
-          linkWhatsAppTitle: "WhatsApp mit NPATI verknüpfen",
+          linkWhatsAppTitle: "WhatsApp mit Npati verknüpfen",
           step1: "Öffnen Sie WhatsApp auf Ihrem Telefon.",
           step2: "Gehen Sie zu Einstellungen > Verknüpfte Geräte > Gerät verknüpfen.",
           step3: "Scannen Sie den QR-Code unten.",
@@ -2563,7 +2591,7 @@ export const de: TranslationSchema = {
           saveWorkspacesChannels: "Workspaces & Kanäle speichern",
           telegramHeading: "Gruppen",
           enableTelegramGroups: "Telegram-Gruppen aktivieren",
-          telegramGroupsDesc: "Nur der gekoppelte Telegram-Benutzer kann NPATI aufrufen.",
+          telegramGroupsDesc: "Nur der gekoppelte Telegram-Benutzer kann Npati aufrufen.",
           mentionRequired: "Erwähnung erforderlich",
           mentionRequiredDesc: "Normale Gruppennachrichten werden ignoriert, wenn der Bot nicht erwähnt wird; Slash-Befehle bleiben verfügbar.",
           allowedChatIds: "Zulässige Gruppen-/Chat-IDs",
@@ -2634,7 +2662,7 @@ export const de: TranslationSchema = {
         createSlackApp: "Slack App erstellen",
         discordHint: "Erstellen Sie eine Discord-Anwendung und einen Bot, aktivieren Sie Message Content Intent und geben Sie die Anmeldedaten ein. Das Bot-Token wird verschlüsselt gespeichert.",
         whatsAppHint: "Verbinden Sie eine dauerhafte Linked Device-Sitzung über einen Live-QR-Code oder nutzen Sie die offizielle WhatsApp Business Cloud API. Zugangsdaten werden verschlüsselt und separat gespeichert.",
-        telegramHint: "Erstellen Sie einen Bot mit BotFather und fügen Sie das Token unten ein. Das Token wird verschlüsselt und niemals über den NPATI Chat übertragen.",
+        telegramHint: "Erstellen Sie einen Bot mit BotFather und fügen Sie das Token unten ein. Das Token wird verschlüsselt und niemals über den Npati Chat übertragen.",
         connectionScope: "Verbindungsumfang",
         company: "Unternehmen",
         agent: "Agent",

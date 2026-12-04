@@ -18,6 +18,25 @@ const hub: HubClient = {
 };
 
 describe("business workspace repository", () => {
+  it("creates goals and memory through a company without changing the current business", async () => {
+    const store = new InMemoryWorkspaceStore();
+    const current = await store.createBusiness(owner, { name: "Current business" });
+    const company = await store.createCompany(owner, { name: "Chat company" }, "chat-company-records");
+    await expect(store.createCompanyGoal(owner, company.id, { title: " " })).rejects.toThrow("Goal title is required");
+    expect((await store.getCompany(owner, company.id)).businessId).toBeUndefined();
+    expect(await store.listBusinesses(owner)).toHaveLength(1);
+    await expect(store.createCompanyGoal(outsider, company.id, { title: "Wrong company" })).rejects.toBeInstanceOf(WorkspaceAccessError);
+
+    const [goal, memory] = await Promise.all([
+      store.createCompanyGoal(owner, company.id, { title: "Reach 20 leads" }),
+      store.createCompanyMemory(owner, company.id, { type: "business_fact", title: "Hours", content: "Open weekdays" }),
+    ]);
+    const linked = (await store.getCompany(owner, company.id)).businessId!;
+    expect(goal.businessId).toBe(linked);
+    expect(memory.businessId).toBe(linked);
+    expect(await store.listBusinesses(owner)).toHaveLength(2);
+    expect((await store.overview(owner)).currentBusiness?.id).toBe(current.id);
+  });
   it("supports business CRUD and current business selection", async () => {
     const store = new InMemoryWorkspaceStore();
     const first = await store.createBusiness(owner, { name: "First", businessStage: "starting" });

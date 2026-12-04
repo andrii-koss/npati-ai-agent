@@ -1,0 +1,75 @@
+import type { CreatorsSchema } from "../../schema/creators";
+import { cabinetTr, settingsCardTr } from "./creators-cabinet";
+
+export const creatorsTr: CreatorsSchema = {
+  settingsCard: settingsCardTr,
+  cabinet: cabinetTr,
+  common: { kicker: "Creator Program", back: "Geri", loading: "Yükleniyor", retry: "Tekrar dene", unavailable: "Creator Program bu kurulumda kullanılamıyor.", loadFailed: "Creator Program durumunuz yüklenemedi." },
+  apply: {
+    title: "Creator Program başvurusu",
+    intro: "Kanalınızdan bahsedin. Her başvuruyu bir kişi inceler; hiçbir şey otomatik olarak verilmez.",
+    signInTitle: "Başvurmak için giriş yapın",
+    signInText: "Başvurular Npati hesabınıza bağlıdır. Giriş yaptıktan sonra bu forma geri dönersiniz.",
+    signIn: "Npati ile giriş yap",
+    formTitle: "Başvurunuz",
+    required: "Zorunlu",
+    fields: {
+      displayName: "İçerik üretici veya kanal adı", displayNameHint: "Kitlenizin sizi tanıdığı ad.",
+      email: "E-posta", emailHint: "Npati hesabınızdan. Başvurunuzla ilgili bu adrese yazarız.",
+      platform: "Ana platform", platformYoutube: "YouTube",
+      channelUrl: "Kanal URL'si", channelUrlHint: "Örneğin https://www.youtube.com/@yourchannel",
+      language: "İçerik dili", topic: "Konu", topicHint: "Örneğin: küçük işletme, programlama, verimlilik.",
+      about: "Ne üretmeyi planlıyorsunuz?", aboutHint: "Npati Agent ile planladığınız videolar hakkında birkaç cümle (20 ile 1000 karakter arası).",
+    },
+    youtube: {
+      title: "YouTube kanalını bağla",
+      text: "Bağlamak, kanalı sizin yönettiğinizi kanıtlar. Npati yalnızca herkese açık kanal verilerini okur ve Google jetonu saklamaz.",
+      connectAfter: "Gönderdikten hemen sonra YouTube kanalımı Google ile bağla",
+      notConfigured: "YouTube bağlantısı henüz kullanılamıyor. Kanalınızı bir kişi kontrol edecek.",
+      googleNotice: "Google sizden salt okuma erişimini onaylamanızı ister. Google, Npati uygulamasının doğrulamasını bitirene kadar bir uyarı gösterebilir; istediğiniz zaman durabilirsiniz.",
+    },
+    consent: {
+      terms: "Aldığım avantajları içeriğimde açıklamak dahil Creator Program koşullarını kabul ediyorum.",
+      termsLink: "Koşulları oku",
+      privacy: "Başvuru verilerimin nasıl kullanıldığına dair gizlilik bildirimini okudum.",
+      privacyLink: "Gizlilik bildirimi",
+    },
+    submit: "Başvuruyu gönder", submitting: "Gönderiliyor", openingGoogle: "Kanalınızı onaylamak için Google açılıyor",
+    invalid: {
+      displayName: "İçerik üretici veya kanal adını girin.", contentLanguage: "İçeriğinizin dilini seçin.", contentTopic: "İçeriğinizin konusunu girin.",
+      channelUrl: "Seçtiğiniz platformdaki kanalınızın veya profilinizin adresini girin.",
+      about: "Planladığınız içeriği 20 ile 1000 karakter arasında açıklayın.", acceptTerms: "Başvurmak için Creator Program koşullarını kabul edin.",
+      acceptPrivacy: "Gizlilik bildirimini okuduğunuzu onaylayın.",
+    },
+    errors: {
+      generic: "Başvuru gönderilemedi. Tekrar deneyin.", network: "Npati ile bağlantı yok. Bağlantınızı kontrol edip tekrar deneyin.",
+      EMAIL_NOT_VERIFIED: "Önce npati.com üzerinde e-posta adresinizi doğrulayın, ardından başvuruyu tekrar gönderin.",
+      TERMS_OUTDATED: "Siz formu doldururken koşullar değişti. Görmek için sayfayı yenileyin.",
+      APPLICATION_EXISTS: "İncelenmekte olan bir başvurunuz zaten var.", ALREADY_APPROVED: "Zaten onaylanmış bir içerik üreticisisiniz.",
+      REAPPLY_COOLDOWN: "{{date}} tarihinden sonra tekrar başvurabilirsiniz.", CREATOR_ACCESS_REVOKED: "Bu hesabın içerik üretici erişimi iptal edildi.",
+      CREATOR_PROGRAM_DISABLED: "Creator Program şu anda başvuru kabul etmiyor.", ACCOUNT_NOT_ACTIVE: "Bu hesap başvuru yapamaz.",
+      INVALID_CHANNEL: "Kanal adresini kontrol edin.", RATE_LIMITED: "Çok fazla deneme. Biraz bekleyip tekrar deneyin.",
+    },
+    existing: {
+      title: "Başvurunuz", pending: "Başvurunuz inceleniyor. Bir kişi baktığında size e-posta göndereceğiz.",
+      approved: "Onaylanmış bir içerik üreticisisiniz.", cooldown: "{{date}} tarihinden sonra tekrar başvurabilirsiniz.",
+      revoked: "Bu hesabın içerik üretici erişimi iptal edildi.", disabled: "Creator Program şu anda başvuru kabul etmiyor.", open: "İçerik üretici ayarlarını aç",
+    },
+  },
+  status: {
+    title: "Creator Program", intro: "Başvurunuzun durumu ve bağlı kanalınız.", application: "Başvuru", submittedOn: "Gönderilme: {{date}}",
+    states: { pending: "İnceleniyor", approved: "Onaylandı", rejected: "Onaylanmadı", withdrawn: "Geri çekildi" },
+    pendingText: "Başvurunuzu bir kişi inceliyor. Onaylanana kadar planınızda hiçbir şey değişmez.",
+    rejectedReason: "Neden: {{reason}}", none: "Henüz başvurmadınız.", apply: "Creator Program'a başvur",
+    applied: "Başvuru gönderildi. Durumu: inceleniyor.", youtubeTitle: "YouTube kanalı", youtubeConnected: "Bağlı",
+    youtubeNone: "Henüz bağlı kanal yok.", youtubeConnect: "YouTube kanalını bağla",
+    youtubeNotConfigured: "YouTube bağlantısı henüz kullanılamıyor. Kanalınızı bir kişi kontrol edecek.",
+    youtubeReturned: "YouTube kanalınız bağlandı.", youtubeFailed: "YouTube kanalı bağlanmadı.",
+    youtubeReasons: {
+      access_denied: "Google'daki onayı iptal ettiniz.", invalid_state: "Onay bağlantısının süresi doldu. Yeniden başlayın.",
+      channel_taken: "Bu kanal başka bir hesaba bağlı.", too_many_channels: "En fazla kanal sayısına ulaştınız.",
+      no_channel: "Bu Google hesabının YouTube kanalı yok.", not_configured: "YouTube bağlantısı henüz kullanılamıyor.",
+      not_allowed: "Bu hesap şu anda kanal bağlayamaz.", google_error: "Google erişimi onaylamadı. Tekrar deneyin.",
+    },
+  },
+};

@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { Link } from "react-router-dom";
+import { Link } from "react-router";
 import { MessageSquare, ExternalLink, Settings, Copy, Pencil, Trash2 } from "lucide-react";
 import { openableProjectPreview } from "./catalog-project-preview";
 import { CatalogProjectThumbnail } from "./catalog-project-thumbnail";

@@ -34,6 +34,7 @@ import { EMAIL_READ_ACTIONS, EmailChatActions } from "./email-chat-actions";
 import { WORKSPACE_READ_ACTIONS, WorkspaceChatActions } from "./workspace-chat-actions";
 import { ContextBuilder } from "@npati/agent";
 import { AIEngine, ChatRequest, ChatToolCall, ChatToolDefinition, isChatCapableModel } from "@npati/omniroute-adapter";
+import { createToolSelectionLog } from "./chat-tool-selection-log";
 import { defaultSkillRegistry } from "@npati/skills";
 import { ResearchProgressListener } from "@npati/web-research";
 import { AuthContext, Business } from "@npati/workspace";
@@ -373,39 +374,7 @@ ${localized.next}`;
     return decideCoreChatRouting(message, tools, hasAttachedEvidence, companyManagement, route, Boolean(webResearch?.shouldResearch(message)));
   }
 
-  function logToolSelectionConfiguration(request: ChatRequest, tools: ChatToolDefinition[], context: Record<string, unknown>) {
-    if (process.env.NPATI_TOOL_SELECTION_DIAGNOSTICS !== "true") return;
-    log.info({
-      ...context,
-      model: request.model,
-      temperature: request.temperature,
-      toolChoice: request.toolChoice ?? (tools.length ? "auto" : "none"),
-      tools,
-      systemMessages: request.messages.filter((message) => message.role === "system").map((message) => message.content),
-    }, "Chat tool-selection diagnostic configuration");
-  }
-
-  function logToolModelStep(event: {
-    step: number;
-    tools: ChatToolDefinition[];
-    toolChoice: NonNullable<ChatRequest["toolChoice"]>;
-    result: Awaited<ReturnType<AIEngine["chat"]>>;
-  }, context: Record<string, unknown>) {
-    if (process.env.NPATI_TOOL_SELECTION_DIAGNOSTICS !== "true") return;
-    log.info({
-      ...context,
-      agentLoopStep: event.step,
-      toolsPassedToModel: event.tools,
-      toolChoice: event.toolChoice,
-      rawModelToolCalls: event.result.toolCalls ?? [],
-      rawModelContent: event.result.content,
-      finishReason: event.result.finishReason,
-    }, "Chat tool-selection model step");
-  }
-
-  function logToolSelectionTrace(trace: { step: number; toolName: string; callId: string; status: string; error?: string }, context: Record<string, unknown>, message: string) {
-    log.info({ ...context, toolSelection: trace }, message);
-  }
+  const { logToolSelectionConfiguration, logToolModelStep, logToolSelectionTrace } = createToolSelectionLog(log);
 
   async function executeCoreChatTool(input: {
     auth: AuthContext;

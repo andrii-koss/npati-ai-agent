@@ -318,6 +318,32 @@ export type LocalProviderStatus = "running" | "not_detected" | "needs_configurat
 export type ProviderConnectionMode = "api_key" | "oauth" | "no_auth" | "web_session" | "local" | "local_cli" | "embedded_service" | "cloud_agent" | "internal";
 export type ProviderAvailability = "connected" | "ready" | "requires_credentials" | "requires_login" | "requires_local_runtime" | "requires_service" | "unavailable" | "internal";
 
+/** One usage window of an account's OmniRoute key. `costUsd` covers priced requests only. */
+export interface AccountUsageWindow {
+  requests?: number;
+  totalTokens: number;
+  cachedTokens: number;
+  costUsd: number;
+  /** Requests to models without a price in OmniRoute: their cost is unknown, not zero. */
+  unpricedRequests: number;
+  resetAt?: string;
+}
+
+/** What an account's own OmniRoute key has used (OmniRoute's per-key self-service status). */
+export type AccountUsage =
+  | { available: true; generatedAt: string; today: AccountUsageWindow; week: AccountUsageWindow; month: AccountUsageWindow }
+  /** `no_key`: the account has not connected a provider yet; `shared_installation`: providers are shared, there is no per-account key. */
+  | { available: false; reason: "no_key" | "shared_installation" };
+
+export type ModelHealthState = "healthy" | "degraded" | "rate_limited" | "model_locked" | "auth_failed" | "provider_down" | "connection_blocked" | "unknown";
+
+/** Live state of a connected provider and its synced models; connection names and ids are not exposed. */
+export interface ProviderModelHealth {
+  providerId: string;
+  state: ModelHealthState;
+  models: Array<{ model: string; state: ModelHealthState }>;
+}
+
 export interface ProviderConnectionSummary {
   id: string;
   providerId: string;

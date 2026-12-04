@@ -195,7 +195,8 @@ export function resolveChatCodeIntent(input: {
     message: input.message,
     activeProjectId: input.projectId ?? null,
     projectKind: input.projectId ? "code_project" : "unknown",
-    projectIntent: input.projectIntent,
+    projectIntent: input.projectId && (input.projectIntent === "ADD_DATA_MODEL" || input.projectIntent === "EDIT_DATA_MODEL")
+      ? "EDIT_PROJECT" : input.projectIntent,
   });
   if (classification.intent === "CHAT") {
     return input.sessionBound && input.projectId

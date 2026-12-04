@@ -1,0 +1,75 @@
+import type { CreatorsSchema } from "../../schema/creators";
+import { cabinetZh, settingsCardZh } from "./creators-cabinet";
+
+export const creatorsZh: CreatorsSchema = {
+  settingsCard: settingsCardZh,
+  cabinet: cabinetZh,
+  common: { kicker: "Creator Program", back: "返回", loading: "加载中", retry: "重试", unavailable: "此安装不提供 Creator Program。", loadFailed: "无法加载你的 Creator Program 状态。" },
+  apply: {
+    title: "申请加入 Creator Program",
+    intro: "介绍一下你的频道。每份申请都由人工审核，不会自动授予任何权益。",
+    signInTitle: "登录后申请",
+    signInText: "申请与你的 Npati 账户绑定。登录后你会回到此表单。",
+    signIn: "使用 Npati 登录",
+    formTitle: "你的申请",
+    required: "必填",
+    fields: {
+      displayName: "创作者或频道名称", displayNameHint: "观众认识你的名字。",
+      email: "电子邮箱", emailHint: "来自你的 Npati 账户。我们会通过此地址联系你申请的事宜。",
+      platform: "主要平台", platformYoutube: "YouTube",
+      channelUrl: "频道网址", channelUrlHint: "例如 https://www.youtube.com/@yourchannel",
+      language: "内容语言", topic: "主题", topicHint: "例如：小型企业、编程、效率。",
+      about: "你计划制作什么内容？", aboutHint: "用几句话介绍你计划用 Npati Agent 制作的视频（20 到 1000 个字符）。",
+    },
+    youtube: {
+      title: "连接 YouTube 频道",
+      text: "连接可证明你管理该频道。Npati 只读取频道的公开数据，不保存任何 Google 令牌。",
+      connectAfter: "发送后立即通过 Google 连接我的 YouTube 频道",
+      notConfigured: "YouTube 连接暂不可用。你的频道将由人工核查。",
+      googleNotice: "Google 会请你确认只读访问权限。在 Google 完成对 Npati 应用的验证之前，可能会显示警告；你可以随时停止。",
+    },
+    consent: {
+      terms: "我接受 Creator Program 条款，包括在内容中披露我获得的权益。",
+      termsLink: "阅读条款",
+      privacy: "我已阅读关于申请数据如何使用的隐私声明。",
+      privacyLink: "隐私声明",
+    },
+    submit: "提交申请", submitting: "正在提交", openingGoogle: "正在打开 Google 以确认你的频道",
+    invalid: {
+      displayName: "请输入创作者或频道名称。", contentLanguage: "请选择内容语言。", contentTopic: "请输入内容主题。",
+      channelUrl: "请输入您在所选平台上的频道或个人主页地址。",
+      about: "请用 20 到 1000 个字符描述你计划的内容。", acceptTerms: "申请前请接受 Creator Program 条款。",
+      acceptPrivacy: "请确认你已阅读隐私声明。",
+    },
+    errors: {
+      generic: "申请未能发送，请重试。", network: "无法连接 Npati。请检查网络后重试。",
+      EMAIL_NOT_VERIFIED: "请先在 npati.com 确认你的电子邮箱，然后重新提交申请。",
+      TERMS_OUTDATED: "你填写表单期间条款已更新。请刷新页面查看。",
+      APPLICATION_EXISTS: "你已有一份正在审核的申请。", ALREADY_APPROVED: "你已是获批的创作者。",
+      REAPPLY_COOLDOWN: "你可以在 {{date}} 之后重新申请。", CREATOR_ACCESS_REVOKED: "此账户的创作者权限已被撤销。",
+      CREATOR_PROGRAM_DISABLED: "Creator Program 目前不接受申请。", ACCOUNT_NOT_ACTIVE: "此账户无法申请。",
+      INVALID_CHANNEL: "请检查频道地址。", RATE_LIMITED: "尝试次数过多。请稍候再试。",
+    },
+    existing: {
+      title: "你的申请", pending: "你的申请正在审核中。人工审核后我们会发邮件通知你。",
+      approved: "你已是获批的创作者。", cooldown: "你可以在 {{date}} 之后重新申请。",
+      revoked: "此账户的创作者权限已被撤销。", disabled: "Creator Program 目前不接受申请。", open: "打开创作者设置",
+    },
+  },
+  status: {
+    title: "Creator Program", intro: "你的申请状态和已连接的频道。", application: "申请", submittedOn: "提交于 {{date}}",
+    states: { pending: "审核中", approved: "已批准", rejected: "未批准", withdrawn: "已撤回" },
+    pendingText: "你的申请正在由人工审核。批准之前，你的套餐不会有任何变化。",
+    rejectedReason: "原因：{{reason}}", none: "你还没有提交申请。", apply: "申请加入 Creator Program",
+    applied: "申请已提交，状态：审核中。", youtubeTitle: "YouTube 频道", youtubeConnected: "已连接",
+    youtubeNone: "尚未连接频道。", youtubeConnect: "连接 YouTube 频道",
+    youtubeNotConfigured: "YouTube 连接暂不可用。你的频道将由人工核查。",
+    youtubeReturned: "你的 YouTube 频道已连接。", youtubeFailed: "YouTube 频道未连接。",
+    youtubeReasons: {
+      access_denied: "你在 Google 上取消了确认。", invalid_state: "确认链接已过期，请重新开始。",
+      channel_taken: "此频道已连接到另一个账户。", too_many_channels: "你连接的频道已达上限。",
+      no_channel: "此 Google 账户没有 YouTube 频道。", not_configured: "YouTube 连接暂不可用。",
+      not_allowed: "此账户目前无法连接频道。", google_error: "Google 未确认访问权限，请重试。",
+    },
+  },
+};

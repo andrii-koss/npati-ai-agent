@@ -1,8 +1,9 @@
+import { downloadEmailAttachment } from "./email-attachment-download";
 import { readSettingsSnapshot, requestSettingsRead, writeSettingsSnapshot } from "./settings-page-cache";
 import { inboxThreadsKey, inboxCountsKey, inboxDetailKey, readInboxOpen, type InboxFilters, type InboxFolderCounts, type InboxDetail } from "./inbox-cache";
 import { ALL_COMPANIES } from "./company-scope";
 import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
-import { Link, useSearchParams } from "react-router-dom";
+import { Link, useSearchParams } from "react-router";
 import { getStoredAuthToken } from "./AuthContext";
 import { readCachedCompanies, writeActiveCompanyId, writeCachedCompanies } from "./active-company";
 import { confirmModal } from "./ConfirmDialog";
@@ -199,34 +200,9 @@ export function EmailInboxPage() {
   }
 
   async function openAttachment(attachment: NonNullable<EmailMessage["attachments"]>[number]) {
-    if (attachment.contentBase64) {
-      const binary = atob(attachment.contentBase64);
-      const bytes = Uint8Array.from(binary, (character) => character.charCodeAt(0));
-      const objectUrl = URL.createObjectURL(new Blob([bytes], { type: attachment.contentType }));
-      const anchor = document.createElement("a");
-      anchor.href = objectUrl;
-      anchor.download = attachment.filename;
-      anchor.click();
-      setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
-    } else if (attachment.url) {
-      if (attachment.url.startsWith("/api/")) {
-        const headers = new Headers();
-        const token = getStoredAuthToken();
-        if (token) headers.set("authorization", `Bearer ${token}`);
-        const response = await fetch(attachment.url, { headers });
-        if (!response.ok) throw new Error(`Attachment download failed (${response.status}).`);
-        const objectUrl = URL.createObjectURL(await response.blob());
-        const anchor = document.createElement("a");
-        anchor.href = objectUrl;
-        anchor.download = attachment.filename;
-        anchor.click();
-        setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
-      } else {
-        await openInspectedLink(attachment.url, activeThread?.customerEmail);
-      }
-    } else {
-      setNotice(t("emailInbox.notices.attachmentNotAvailable"));
-    }
+    const result = await downloadEmailAttachment(attachment);
+    if (result === "external") await openInspectedLink(attachment.url!, activeThread?.customerEmail);
+    else if (result === "missing") setNotice(t("emailInbox.notices.attachmentNotAvailable"));
   }
 
   async function openNotification(notification: EmailNotification) {

@@ -1,6 +1,6 @@
 import { CompanyScopeSelect } from "./CompanyScopeSelect";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Link, useLocation, useMatch, useNavigate } from "react-router-dom";
+import { Link, useLocation, useMatch, useNavigate } from "react-router";
 import { confirmModal, promptModal } from "./ConfirmDialog";
 import { useTranslation } from "./i18n";
 import { chooseAvailableCompanyId } from "./active-company";
@@ -263,8 +263,8 @@ export function DataStudioSettingsPage() {
     const confirmed = await confirmModal({
       title: isUk ? "Видалити базу" : "Delete database",
       message: isUk
-        ? `Базу «${backend.name}» буде видалено зараз, без очікування. ${backend.provider === "external_postgres" ? "Зовнішня база залишиться у її провайдера; підключення до NPATI буде видалено." : "Бази dev/prod та їхні дані буде фізично видалено."} Усі приєднані проєкти буде відв’язано від цієї бази. Самі проєкти залишаться.`
-        : `“${backend.name}” will be deleted now, without waiting. ${backend.provider === "external_postgres" ? "The external database remains with its provider; its NPATI connection will be removed." : "The dev/prod databases and their data will be physically deleted."} All attached projects will be disconnected from this database. The projects will remain.`,
+        ? `Базу «${backend.name}» буде видалено зараз, без очікування. ${backend.provider === "external_postgres" ? "Зовнішня база залишиться у її провайдера; підключення до Npati буде видалено." : "Бази dev/prod та їхні дані буде фізично видалено."} Усі приєднані проєкти буде відв’язано від цієї бази. Самі проєкти залишаться.`
+        : `“${backend.name}” will be deleted now, without waiting. ${backend.provider === "external_postgres" ? "The external database remains with its provider; its Npati connection will be removed." : "The dev/prod databases and their data will be physically deleted."} All attached projects will be disconnected from this database. The projects will remain.`,
       confirmText: isUk ? "Продовжити" : "Continue",
       isDanger: true,
     });

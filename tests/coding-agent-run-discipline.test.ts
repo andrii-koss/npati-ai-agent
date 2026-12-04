@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import type { ChatRequest } from "@npati/omniroute-adapter";
 import { chatWithTransientRetry, isTransientProviderFailure, withTransientModelRetry } from "../apps/agent-api/src/coding-agent-provider-retry";
 import { decideSelfReview } from "../apps/agent-api/src/code-self-review-risk";
 import { buildSystemPrompt, CODE_RUN_DISCIPLINE_RULES, systemPromptStablePrefix } from "../apps/agent-api/src/coding-agent-runner-prompt";
@@ -116,14 +117,22 @@ describe("a Data Studio write is progress for the loop guard", () => {
     const inspect = (id: string) => ({ content: "", toolCalls: [{ id, type: "function" as const, function: { name: "code.fs.read", arguments: JSON.stringify({ path: "lib/" + id + ".ts" }) } }] });
     const create = { content: "", toolCalls: [{ id: "create", type: "function" as const, function: { name: "code.data.backend.create", arguments: JSON.stringify({ name: "Shop DB", reason: "The user asked for a database." }) } }] };
     const script = [...[1, 2, 3, 4, 5, 6].map((n) => inspect("a" + n)), create, ...[1, 2, 3, 4, 5, 6].map((n) => inspect("b" + n)), { content: "done" }];
+    const chat = vi.fn(async (_request: ChatRequest) => script.shift() ?? { content: "done" });
+    const invokedTools: string[] = [];
     const runner = new CodingAgentRunner({
       flags: { assertEnabled: async () => true }, rbac: { authorize: async () => ({ allowed: true }) },
-      toolRuntime: { listTools: () => tools, invoke: async (_ctx, input) => ({ ok: true, tool: input.tool, toolVersion: 1, schemaVersion: 1, result: { data: {} }, truncated: false, durationMs: 1 }) },
-      engine: { chat: async () => script.shift() ?? { content: "done" } },
+      toolRuntime: { listTools: () => tools, invoke: async (_ctx, input) => {
+        invokedTools.push(input.tool);
+        return { ok: true, tool: input.tool, toolVersion: 1, schemaVersion: 1, result: { data: {} }, truncated: false, durationMs: 1 };
+      } },
+      engine: { chat },
       schemas: tools.map((tool) => ({ ...tool, inputSchema: CODE_TOOL_SCHEMAS.find((schema) => schema.name === tool.name)!.inputSchema })),
       limits: { maxStepsPerRun: 30, maxRunMinutes: 5 },
     });
-    const outcome = await runner.run({ ctx: { userId: "u", workspaceId: "w", permissions: ["workspace:write"] }, session: { id: "s", workspaceId: "w", companyId: "c", projectId: "p", userId: "u", mode: "auto", status: "active", dataClassification: "confidential", retentionClass: "standard", revision: 1, createdAt: "", updatedAt: "" } as never, prompt: "Create a database with products", websiteEdit: true, toolContext: { userMessage: "Create a database with products", dataBackendAttached: true } }) as { status: string; reason?: string };
+    const message = "до сайта , створи базу дани";
+    const outcome = await runner.run({ ctx: { userId: "u", workspaceId: "w", permissions: ["workspace:write"] }, session: { id: "s", workspaceId: "w", companyId: "c", projectId: "p", userId: "u", mode: "auto", status: "active", dataClassification: "confidential", retentionClass: "standard", revision: 1, createdAt: "", updatedAt: "" } as never, prompt: message, websiteEdit: true, toolContext: { userMessage: message } }) as { status: string; reason?: string };
+    expect(chat.mock.calls[0]?.[0].tools?.map(({ function: tool }) => tool.name)).toContain("code.data.backend.create");
+    expect(invokedTools).toContain("code.data.backend.create");
     expect(outcome.reason).not.toBe("loop_detected");
   });
 });

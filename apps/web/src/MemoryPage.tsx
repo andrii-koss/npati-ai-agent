@@ -1,15 +1,14 @@
-import { ALL_COMPANIES } from "./company-scope";
 import { useSettingsRecordsPage } from "./use-settings-records-page";
-import { fetchMemoryPage, memoryPageKey, openMemoryPage, readMemorySelection } from "./memory-page-read";
+import { fetchMemoryPage, memoryPageKey, openMemoryPage, readMemorySelection, type MemoryFilters } from "./memory-page-read";
 import { RecordCheckbox, RecordSelectionToolbar, useRecordSelection } from "./record-selection";
-import type { MemoryCategory, MemoryPageQuery } from "@npati/workspace";
+import type { MemoryCategory } from "@npati/workspace";
 import { CompanyScopeSelect } from "./CompanyScopeSelect";
 import { PageGuideLink } from "./PageGuideLink";
 import { FormEvent, useEffect, useState } from "react";
-import { Link, useSearchParams } from "react-router-dom";
+import { Link } from "react-router";
 import { api } from "./workspace-api";
 import { useWorkspace } from "./BusinessWorkspace";
-import { useLinkedBusiness } from "./linked-business";
+import { useBusinessRecordCompanies } from "./use-business-record-creation";
 import { confirmModal } from "./ConfirmDialog";
 import { useTranslation } from "./i18n";
 
@@ -26,15 +25,10 @@ const tabs = ["all", "facts", "audience", "brand", "decisions", "product", "othe
 
 export function MemoryPage() {
   const { t, language } = useTranslation();
-  const { overview, switchBusiness } = useWorkspace();
-  useLinkedBusiness(overview, switchBusiness);
-  const [scopeParams] = useSearchParams();
-  const [companyScope, setCompanyScope] = useState(() => scopeParams.get("business") || ALL_COMPANIES);
-  const scopedBusinessId = companyScope === ALL_COMPANIES ? undefined : companyScope;
-  const selectCompanyTitle = scopedBusinessId ? undefined : t("automations.selectCompanyAria");
-  const businessName = scopedBusinessId
-    ? overview?.businesses.find(item => item.id === scopedBusinessId)?.name
-    : language === "uk" ? "Усі компанії" : "All companies";
+  const { overview, switchBusiness, refresh } = useWorkspace();
+  const companyFilter = useBusinessRecordCompanies(overview, switchBusiness);
+  const { creation, scope: { businessId, companyId } } = companyFilter;
+  const businessName = companyFilter.name ?? (language === "uk" ? "Усі компанії" : "All companies");
 
   const [search, setSearch] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
@@ -62,16 +56,16 @@ export function MemoryPage() {
   }, [search]);
 
   const query = search.trim() ? debouncedSearch : "";
-  const filters: Omit<MemoryPageQuery, "after"> = {
-    businessId: scopedBusinessId,
+  const filters: MemoryFilters = {
+    ...companyFilter.scope,
     category: selectedTab === "all" ? undefined : selectedTab,
     search: query || undefined,
     searchTypes: query ? Object.keys(MEMORY_TYPE_META).filter(type => t(`memoryPage.types.${type}`).toLowerCase().includes(query.toLowerCase())) : undefined,
   };
   const { page, counts, failed, bottom, reload: loadMemory } = useSettingsRecordsPage(filters, {
-    scope: memoryPageKey(scopedBusinessId),
+    scope: memoryPageKey(businessId, companyId),
     unfiltered: !filters.category && !filters.search,
-    open: () => openMemoryPage(scopedBusinessId),
+    open: () => openMemoryPage(businessId, "page", companyId),
     fetch: fetchMemoryPage,
     append: (current, next) => {
       const seen = new Set(current.items.map(item => item.id));
@@ -86,7 +80,7 @@ export function MemoryPage() {
   });
 
   const openCreateDrawer = () => {
-    if (!scopedBusinessId) return;
+    creation.prepare();
     setEditingItem(null);
     setForm(initialForm);
     setFormError("");
@@ -134,8 +128,7 @@ export function MemoryPage() {
 
   const saveMemoryForm = async (e: FormEvent) => {
     e.preventDefault();
-    const targetBusinessId = editingItem?.businessId ?? scopedBusinessId;
-    if (!targetBusinessId) return;
+    if (!editingItem && !creation.value) return;
     if (!form.title.trim()) {
       setFormError(t("memoryPage.drawer.errors.titleRequired"));
       return;
@@ -158,16 +151,17 @@ export function MemoryPage() {
       };
 
       if (editingItem) {
-        await api(`/businesses/${targetBusinessId}/memory/${editingItem.id}`, {
+        await api(`/businesses/${editingItem.businessId}/memory/${editingItem.id}`, {
           method: "PATCH",
           body: JSON.stringify(payload),
         });
         showToast(t("memoryPage.toasts.updated"));
       } else {
-        await api(`/businesses/${targetBusinessId}/memory`, {
+        await api(`/${creation.value}/memory`, {
           method: "POST",
           body: JSON.stringify(payload),
         });
+        if (creation.value.startsWith("companies/")) void refresh();
         showToast(t("memoryPage.toasts.saved"));
       }
 
@@ -230,12 +224,12 @@ export function MemoryPage() {
               <CompanyScopeSelect
                 className="business-scope-select"
                 aria-label={t("nav.business")}
-                value={companyScope}
-                onValueChange={(value) => { setCompanyScope(value); if (value !== ALL_COMPANIES) void switchBusiness(value); }}
+                value={companyFilter.value}
+                onValueChange={companyFilter.select}
               >
-                {overview?.businesses.map((item) => (
-                  <option key={item.id} value={item.id}>
-                    {item.name}{overview?.businesses.some((other) => other.id !== item.id && other.name === item.name) ? ` ? ${item.id.slice(0, 8)}` : ""}
+                {companyFilter.choices.map((item) => (
+                  <option key={item.value} value={item.value}>
+                    {item.name}
                   </option>
                 ))}
               </CompanyScopeSelect>
@@ -244,8 +238,7 @@ export function MemoryPage() {
               type="button"
               className="button-primary automations-action-primary"
               onClick={openCreateDrawer}
-              disabled={!scopedBusinessId}
-              title={selectCompanyTitle ?? t("memoryPage.addFactTitle")}
+              title={t("memoryPage.addFactTitle")}
             >
               {t("memoryPage.addFactBtn")}
             </button>
@@ -316,8 +309,6 @@ export function MemoryPage() {
             type="button"
             className="button-primary automations-action-primary"
             onClick={openCreateDrawer}
-            disabled={!scopedBusinessId}
-            title={selectCompanyTitle}
           >
             {t("memoryPage.empty.addFirstBtn")}
           </button>
@@ -445,6 +436,7 @@ export function MemoryPage() {
         drawerOpen={drawerOpen}
         setDrawerOpen={setDrawerOpen}
         editingItem={editingItem}
+        creation={creation}
         form={form}
         setForm={setForm}
         formError={formError}

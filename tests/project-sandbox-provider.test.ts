@@ -8,14 +8,16 @@ import { RemoteSandboxProvider } from "../apps/agent-api/src/sandbox-provider";
 
 const scope = { workspaceId: "workspace-a", userId: "user-a", companyId: "company-a", projectId: "project-a" };
 describe("Remote sandbox provider", () => {
-  it("signs each request with body, timestamp, and nonce", async () => {
+  it("signs each request with method, path, body, timestamp, and nonce", async () => {
     const secret = "sandbox-test-secret-12345678901234567890";
     const transport = vi.fn(async (_url: string | URL | Request, init?: RequestInit) => {
       const body = String(init?.body ?? ""), headers = new Headers(init?.headers);
       const timestamp = headers.get("x-npati-timestamp")!;
       const nonce = headers.get("x-npati-nonce")!;
       expect(nonce).toMatch(/^[0-9a-f-]{36}$/);
-      expect(headers.get("x-npati-signature")).toBe(createHmac("sha256", secret).update(`${timestamp}.${nonce}.${body}`).digest("hex"));
+      // Audit 2026-11-24 F6: version 2 binds the signature to the endpoint it was made for.
+      expect(headers.get("x-npati-signature-version")).toBe("2");
+      expect(headers.get("x-npati-signature")).toBe(createHmac("sha256", secret).update(`v2\nPOST\n/v1/sandbox\n${timestamp}\n${nonce}\n${body}`).digest("hex"));
       expect(JSON.parse(body)).toMatchObject({ operation: "getStatus", payload: { scope, sandboxId: "sandbox-a" } });
       return new Response(JSON.stringify({ result: { id: "sandbox-a", state: "running", createdAt: "", lastActivityAt: "" } }), { status: 200 });
     });

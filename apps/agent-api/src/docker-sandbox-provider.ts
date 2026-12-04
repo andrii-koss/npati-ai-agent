@@ -7,7 +7,7 @@ import { randomUUID, createHash } from "node:crypto";
 import { chmod, chown, mkdir, mkdtemp, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import type { PreviewProxyRequest, PreviewProxyResponse, SandboxBrowserQaOptions, SandboxBrowserQaResult, SandboxCommandResult, SandboxCommandOptions, SandboxCreateOptions, SandboxFile, SandboxMount, SandboxProvider, SandboxScope, SandboxStatus } from "./sandbox-provider";
+import type { PreviewProxyRequest, PreviewProxyResponse, SandboxBrowserQaOptions, SandboxBrowserQaResult, SandboxCommandResult, SandboxCommandOptions, SandboxCreateOptions, SandboxFile, SandboxMount, SandboxProvider, SandboxScope, SandboxStatus, SandboxUploadOptions } from "./sandbox-provider";
 import type { SandboxMountGate } from "./mounted-folder-gate";
 import { assertProjectRuntimeProvider, SandboxProviderError, sandboxProcessEnvironment } from "./sandbox-provider";
 import { dockerFailure, safeDockerStderr } from "./sandbox-runner-diagnostics";
@@ -18,6 +18,13 @@ import { gitShellHardeningEnv, resolveDepsPolicyLimits } from "./code-deps-polic
 
 interface RunnerLimits {
   cpu: string; memory: string; diskBytes: number; pids: number; image: string; proxyImage: string; maxFiles: number; maxBytes: number; allowedHosts: string;
+  /**
+   * Sandbox audit 2026-11-24, stage 3: the OCI runtime of project containers. Unset is Docker's own (runc). A microVM runtime
+   * such as `io.containerd.kata.v2` runs each project in its own virtual machine with its own kernel.
+   */
+  ociRuntime?: string;
+  /** Where /workspace lives: a tmpfs (RAM, lost when stopped) or a Docker volume per sandbox (disk, kept until destroyed). */
+  workspace?: "tmpfs" | "volume";
 }
 /**
  * C4b: the default egress allowlist comes from the canonical allowlist module, never from a string
@@ -43,6 +50,12 @@ const defaults: RunnerLimits = {
   pids: DEFAULT_SANDBOX_RESOURCE_LIMITS.pids,
   image: "npati/project-sandbox:local", proxyImage: "npati/sandbox-egress:local", maxFiles: Number.POSITIVE_INFINITY, maxBytes: Number.POSITIVE_INFINITY, allowedHosts: defaultAllowedHosts,
 };
+/** The program that reads every project file inside a sandbox, as one JSON list of base64 contents. Exit 3: too many files, 4: too many bytes. */
+export function sandboxDownloadScript(maxFiles: number, maxBytes: number, root = "/workspace"): string {
+  return `const fs=require("node:fs"),path=require("node:path");const skip=new Set(${JSON.stringify(DOWNLOAD_SKIPPED_FOLDERS)});const maxFiles=${maxFiles},maxBytes=${maxBytes};let count=0,bytes=0;const out=[];function walk(dir){for(const item of fs.readdirSync(dir,{withFileTypes:true})){const full=path.join(dir,item.name);if(item.isDirectory()){if(!skip.has(item.name))walk(full);continue}if(!item.isFile())continue;count++;if(count>maxFiles){process.exitCode=3;throw Error("files")}const data=fs.readFileSync(full);bytes+=data.length;if(bytes>maxBytes){process.exitCode=4;throw Error("bytes")}out.push({path:path.relative(${JSON.stringify(root)},full),content:data.toString("base64")})}}try{walk(${JSON.stringify(root)});process.stdout.write(JSON.stringify(out))}catch(e){if(!process.exitCode)process.exitCode=1;process.stderr.write(String(e&&e.message||e))}`;
+}
+/** Generated and dependency folders that never sync back from a sandbox. */
+export const DOWNLOAD_SKIPPED_FOLDERS = ["node_modules", ".git", "vendor", ".npati-runtime", "dist", "build", ".next", ".cache", ".venv", "__pycache__"];
 const DATABASE_HOST_PATTERN = /(^|[.-])(postgres|postgresql|pg|db|database)([.-]|$)/;
 
 /**
@@ -124,6 +137,13 @@ export function buildSandboxCreateArgs(input: {
   seccompProfile?: string;
   /** C15: the one host path a sandbox may see, derived from the mounted-folder allowlist. */
   mount?: SandboxMount;
+  /** Stage 3: the OCI runtime (for example a microVM runtime); unset keeps Docker's default. */
+  ociRuntime?: string;
+  /**
+   * Stage 3: a Docker volume for /workspace instead of the tmpfs. A tmpfs is memory: inside a microVM it is the guest's RAM,
+   * and in a container it counts against the memory limit, so a 10 GB "disk" was never more than the memory.
+   */
+  workspaceVolume?: string;
 }): string[] {
   const runtimeTmpfs = `/workspace/.npati-runtime:rw,exec,nosuid,nodev,uid=10001,gid=10001,size=${Math.min(input.diskBytes, 256 * 1024 * 1024)}`;
   /**
@@ -136,9 +156,11 @@ export function buildSandboxCreateArgs(input: {
       "--mount", `type=bind,source=${input.mount.source},target=${input.mount.target}${input.mount.readOnly ? ",readonly" : ""}`,
       "--tmpfs", runtimeTmpfs,
     ]
-    : ["--tmpfs", `/workspace:rw,exec,nosuid,nodev,uid=10001,gid=10001,size=${input.diskBytes}`];
+    : input.workspaceVolume
+      ? ["--mount", `type=volume,source=${input.workspaceVolume},target=/workspace`, "--tmpfs", runtimeTmpfs]
+      : ["--tmpfs", `/workspace:rw,exec,nosuid,nodev,uid=10001,gid=10001,size=${input.diskBytes}`];
   return [
-    "create", "--name", input.sandboxName, "--label", `npati.scope=${label(input.scope)}`, "--label", `npati.sandbox=${input.sandboxId}`,
+    "create", ...(input.ociRuntime ? ["--runtime", input.ociRuntime] : []), "--name", input.sandboxName, "--label", `npati.scope=${label(input.scope)}`, "--label", `npati.sandbox=${input.sandboxId}`,
     "--network", input.network, "--network-alias", "project-preview", "--user", "10001:10001", "--read-only", "--cap-drop", "ALL", "--security-opt", "no-new-privileges",
     ...(input.seccompProfile ? ["--security-opt", `seccomp=${input.seccompProfile}`] : []),
     "--cpus", input.cpus, "--memory", input.memory, "--pids-limit", String(input.pids),
@@ -198,6 +220,9 @@ export class DockerSandboxProvider implements SandboxProvider {  private readonl
     const allowlistEntries = this.limits.allowedHosts.split(",").map((host) => host.trim()).filter(Boolean);
     const validAllowlistEntry = (host: string) => /^(\*\.)?[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)*$/.test(host);
     if (!allowlistEntries.every(validAllowlistEntry)) throw new Error("Invalid sandbox allowlist");
+    if (this.limits.ociRuntime !== undefined && !/^[a-z0-9][a-z0-9._-]{0,127}$/i.test(this.limits.ociRuntime)) throw new Error("Invalid sandbox OCI runtime");
+    // A microVM's tmpfs is the guest's memory: its workspace is always a volume.
+    if (this.limits.ociRuntime) this.limits.workspace = "volume";
     if (!/^(?:0\.[1-9][0-9]*|[1-9][0-9]*(?:\.[0-9]+)?)$/.test(this.limits.cpu) || !/^[1-9][0-9]*(?:[kmg])?$/i.test(this.limits.memory) || !Number.isSafeInteger(this.limits.diskBytes) || this.limits.diskBytes < 16_000_000 || !Number.isSafeInteger(this.limits.pids) || this.limits.pids < 16) throw new Error("Invalid sandbox resource limits"); }
   private async docker(argsList: string[], timeoutMs = 30_000, stdin?: string | Buffer, outputLimit?: number) {
     assertProjectRuntimeProvider("isolated");
@@ -210,7 +235,7 @@ export class DockerSandboxProvider implements SandboxProvider {  private readonl
   }
   private names(id: string) {
     if (!uuid(id)) throw new SandboxProviderError("invalid_sandbox", "Invalid sandbox ID", 400);
-    return { sandbox: `npati-sb-${id}`, network: `npati-net-${id}`, proxy: `npati-proxy-${id}` };
+    return { sandbox: `npati-sb-${id}`, network: `npati-net-${id}`, proxy: `npati-proxy-${id}`, volume: `npati-ws-${id}` };
   }
   private async inspect(scope: SandboxScope, id: string) {
     const names = this.names(id);
@@ -278,6 +303,8 @@ export class DockerSandboxProvider implements SandboxProvider {  private readonl
    */
   private async authorizeMount(scope: SandboxScope, requested: SandboxMount | undefined): Promise<SandboxMount | undefined> {
     if (!requested) return undefined;
+    // Stage 3: a microVM runner serves other customers; a folder of its own host is never part of their sandbox.
+    if (this.limits.ociRuntime) throw new SandboxProviderError("mounted_folder_unsupported", "A mounted local folder is not available on a microVM runner", 403, "sandbox.create");
     const gate = this.mountGate;
     if (!gate) throw new SandboxProviderError("mounted_folder_gate_unavailable", "The sandbox runner has no mounted-folder allowlist, so no host folder can be mounted", 403, "sandbox.create");
     return gate.authorizeMount({ companyId: scope.companyId, projectId: scope.projectId, requested });
@@ -342,12 +369,19 @@ export class DockerSandboxProvider implements SandboxProvider {  private readonl
       this.egressEnforcement.scope = { proxy: names.proxy, network: names.network };
       phase = "egress.verify";
       await this.egressEnforcement.assertEnforced();
+      const workspaceVolume = !mount && this.limits.workspace === "volume" ? names.volume : undefined;
+      if (workspaceVolume) {
+        phase = "volume.create";
+        await this.docker(["volume", "create", "--label", `npati.scope=${label(scope)}`, "--label", `npati.sandbox=${id}`, workspaceVolume]);
+      }
       phase = "sandbox.create";
       await this.docker(buildSandboxCreateArgs({
         sandboxName: names.sandbox, sandboxId: id, network: names.network, scope, image: admitted.reference,
         cpus: this.limits.cpu, memory: this.limits.memory, pids: this.limits.pids, diskBytes: this.limits.diskBytes,
         seccompProfile: process.env.NPATI_SANDBOX_SECCOMP_PROFILE,
         ...(mount ? { mount } : {}),
+        ...(this.limits.ociRuntime ? { ociRuntime: this.limits.ociRuntime } : {}),
+        ...(workspaceVolume ? { workspaceVolume } : {}),
       }));
       this.touch(id);
       return this.state(scope, id);
@@ -356,6 +390,7 @@ export class DockerSandboxProvider implements SandboxProvider {  private readonl
       await args("docker", ["rm", "-f", names.sandbox]).catch(() => undefined);
       await args("docker", ["rm", "-f", names.proxy]).catch(() => undefined);
       await args("docker", ["network", "rm", names.network]).catch(() => undefined);
+      await args("docker", ["volume", "rm", names.volume]).catch(() => undefined);
       throw error;
     }
   }
@@ -370,7 +405,7 @@ export class DockerSandboxProvider implements SandboxProvider {  private readonl
     return this.state(scope, id);
   }
   async stopSandbox(scope: SandboxScope, id: string) { const names = await this.inspect(scope, id); if ((await this.state(scope, id)).state === "running") await this.docker(["stop", "--time", "5", names.sandbox], 15_000); return this.state(scope, id); }
-  async destroySandbox(scope: SandboxScope, id: string) { const names = await this.inspect(scope, id); await this.docker(["rm", "-f", names.sandbox]); await this.docker(["rm", "-f", names.proxy]); await this.docker(["network", "rm", names.network]); this.activity.delete(id); this.companyQuota?.release({ companyId: scope.companyId, projectId: scope.projectId }); }
+  async destroySandbox(scope: SandboxScope, id: string) { const names = await this.inspect(scope, id); await this.docker(["rm", "-f", names.sandbox]); await this.docker(["rm", "-f", names.proxy]); await this.docker(["network", "rm", names.network]); if (this.limits.workspace === "volume") await args("docker", ["volume", "rm", names.volume]).catch(() => undefined); this.activity.delete(id); this.companyQuota?.release({ companyId: scope.companyId, projectId: scope.projectId }); }
   async getStatus(scope: SandboxScope, id: string) { return this.state(scope, id); }
   async executeCommand(scope: SandboxScope, id: string, command: string, options: SandboxCommandOptions): Promise<SandboxCommandResult> {
     const names = await this.inspect(scope, id);
@@ -410,7 +445,8 @@ fi
     const container = `npati-qa-${randomUUID()}`;
     this.touch(id);
     try {
-      const result = await args("docker", ["run", "--rm", "--name", container, "--network", names.network,
+      // Stage 3: the browser renders the customer's page, so on a microVM runner it runs in a virtual machine as well.
+      const result = await args("docker", ["run", ...(this.limits.ociRuntime ? ["--runtime", this.limits.ociRuntime] : []), "--rm", "--name", container, "--network", names.network,
         "--user", "1000:1000", "--read-only", "--cap-drop", "ALL", "--security-opt", "no-new-privileges",
         "--cpus", "1", "--memory", "768m", "--pids-limit", "256", "--tmpfs", "/tmp:rw,nosuid,nodev,size=256m",
         "--env", "HOME=/tmp", "-i", process.env.NPATI_BROWSER_QA_IMAGE || "npati/browser-qa:local"],
@@ -422,35 +458,43 @@ fi
       await args("docker", ["rm", "-f", container], 5000).catch(() => undefined);
     }
   }
-  async uploadFiles(scope: SandboxScope, id: string, files: SandboxFile[]) {
+  async uploadFiles(scope: SandboxScope, id: string, files: SandboxFile[], options?: SandboxUploadOptions) {
     const names = await this.inspect(scope, id);
     this.touch(id);
     if (files.length > this.limits.maxFiles || files.reduce((sum, file) => sum + Buffer.byteLength(file.content), 0) > this.limits.maxBytes) throw new SandboxProviderError("upload_limit", "Upload exceeds sandbox limits", 413);
     const sanitized = files.map((file) => ({ path: safeProjectPath(file.path), content: file.content, ...(file.encoding ? { encoding: file.encoding } : {}) }));
-    const script = `let chunks=[];process.stdin.on("data",c=>chunks.push(c));process.stdin.on("end",async()=>{try{const files=JSON.parse(Buffer.concat(chunks).toString("utf8"));const fs=require("node:fs/promises");const path=require("node:path");for(const file of files){const target=path.resolve("/workspace",file.path);if(!target.startsWith("/workspace/"))throw Error("Unsafe path: "+file.path);await fs.mkdir(path.dirname(target),{recursive:true});await fs.writeFile(target,Buffer.from(file.content,file.encoding==='base64'?'base64':'utf8'));}}catch(e){process.stderr.write(String(e));process.exitCode=1}})`;
-    await this.docker(["exec", "-i", names.sandbox, "node", "-e", script], 120_000, JSON.stringify(sanitized));
+    // Stage 4: an incremental upload also names the files deleted since the previous one.
+    const removed = (options?.removed ?? []).map((item) => safeProjectPath(item));
+    const script = `let chunks=[];process.stdin.on("data",c=>chunks.push(c));process.stdin.on("end",async()=>{try{const input=JSON.parse(Buffer.concat(chunks).toString("utf8"));const files=input.files;const fs=require("node:fs/promises");const path=require("node:path");for(const item of input.removed){const target=path.resolve("/workspace",item);if(!target.startsWith("/workspace/"))throw Error("Unsafe path: "+item);await fs.rm(target,{force:true});}for(const file of files){const target=path.resolve("/workspace",file.path);if(!target.startsWith("/workspace/"))throw Error("Unsafe path: "+file.path);await fs.mkdir(path.dirname(target),{recursive:true});await fs.writeFile(target,Buffer.from(file.content,file.encoding==='base64'?'base64':'utf8'));}}catch(e){process.stderr.write(String(e));process.exitCode=1}})`;
+    await this.docker(["exec", "-i", names.sandbox, "node", "-e", script], 120_000, JSON.stringify({ files: sanitized, removed }));
   }
+  /**
+   * Sandbox audit 2026-11-24, stage 4: one `docker exec` reads every project file. It used to be one `docker exec cat` per
+   * file, so syncing a project of a few hundred files back after a command started a few hundred processes.
+   * Generated folders stay out, symbolic links are not followed, and the limits are checked inside the sandbox before
+   * anything is sent.
+   */
   async downloadFiles(scope: SandboxScope, id: string): Promise<SandboxFile[]> {
     const names = await this.inspect(scope, id);
     this.touch(id);
-    const listed = await this.docker(["exec", names.sandbox, "find", "/workspace", "-type", "f", "-not", "-path", "*/node_modules/*", "-not", "-path", "*/.git/*", "-not", "-path", "*/vendor/*", "-not", "-path", "*/.npati-runtime/*", "-not", "-path", "*/dist/*", "-not", "-path", "*/build/*", "-not", "-path", "*/.next/*", "-not", "-path", "*/.cache/*", "-not", "-path", "*/.venv/*", "-not", "-path", "*/__pycache__/*", "-print0"], 30_000, undefined, 256_000);
-    const paths = listed.stdout.toString("utf8").split("\0").filter(Boolean);
-    if (paths.length > this.limits.maxFiles) throw new SandboxProviderError("download_limit", "Too many sandbox files", 413);
-    const files: SandboxFile[] = [];
-    let total = 0;
-    for (const absolute of paths) {
-      if (!absolute.startsWith("/workspace/")) throw new SandboxProviderError("unsafe_path", "Sandbox returned an unsafe path", 400);
-      const relative = safeProjectPath(absolute.slice("/workspace/".length));
-      const result = await this.docker(["exec", names.sandbox, "cat", "--", absolute], 30_000, undefined, this.limits.maxBytes);
-      total += result.stdout.length;
-      if (total > this.limits.maxBytes) throw new SandboxProviderError("download_limit", "Sandbox files exceed sync limit", 413);
-      let content: string;
-      try { content = new TextDecoder("utf-8", { fatal: true }).decode(result.stdout); }
-      catch { files.push({ path: relative, content: result.stdout.toString("base64"), encoding: "base64" }); continue; }
-      if (content.includes("\0")) { files.push({ path: relative, content: result.stdout.toString("base64"), encoding: "base64" }); continue; }
-      files.push({ path: relative, content });
-    }
-    return files;
+    const maxFiles = Number.isFinite(this.limits.maxFiles) ? this.limits.maxFiles : 1_000_000;
+    const maxBytes = Number.isFinite(this.limits.maxBytes) ? this.limits.maxBytes : 512 * 1024 * 1024;
+    const script = sandboxDownloadScript(maxFiles, maxBytes);
+    const result = await args("docker", ["exec", names.sandbox, "node", "-e", script], 120_000, undefined, Math.min(Math.ceil(maxBytes * 1.4) + 1_048_576, 1024 * 1024 * 1024));
+    if (result.code === 3) throw new SandboxProviderError("download_limit", "Too many sandbox files", 413);
+    if (result.code === 4) throw new SandboxProviderError("download_limit", "Sandbox files exceed sync limit", 413);
+    if (result.code !== 0 || result.timedOut) throw dockerFailure("exec", text(result.stderr) || "Reading the sandbox files failed", result.timedOut);
+    let listed: Array<{ path: string; content: string }>;
+    try { listed = JSON.parse(result.stdout.toString("utf8")); } catch { throw new SandboxProviderError("download_invalid", "The sandbox returned an unreadable file list", 502); }
+    return listed.map((file) => {
+      const relative = safeProjectPath(file.path);
+      const bytes = Buffer.from(file.content, "base64");
+      try {
+        const content = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+        if (!content.includes("\0")) return { path: relative, content };
+      } catch { /* binary */ }
+      return { path: relative, content: file.content, encoding: "base64" as const };
+    });
   }
   async proxyPreview(scope: SandboxScope, id: string, options: PreviewProxyRequest): Promise<PreviewProxyResponse> {
     const names = await this.inspect(scope, id);

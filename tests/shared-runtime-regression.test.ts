@@ -32,10 +32,13 @@ describe("frozen shared local runtime", () => {
     expect(projectRuntimeMode({ NPATI_DEPLOYMENT_TYPE: "npati_hosted", NPATI_SANDBOX_RUNNER_MODE: "local" })).toBe("isolated");
     expect(() => projectRuntimeMode({ NPATI_PROJECT_RUNTIME_MODE: "typo" })).toThrow("Invalid");
   });
-  it("honors explicit shared architecture for hosted accounts without admitting the Docker provider", async () => {
+  // Audit 2026-11-24 F1: hosted + shared is refused unless the deployment overrides it explicitly.
+  it("runs a hosted deployment on the shared architecture only with the explicit override, without admitting the Docker provider", async () => {
     vi.stubEnv("NPATI_DEPLOYMENT_TYPE", "npati_hosted");
     vi.stubEnv("NPATI_PROJECT_RUNTIME_MODE", "shared");
     vi.stubEnv("NPATI_RUNNER_READINESS_WAIT_MS", "0");
+    expect(() => projectRuntimeMode()).toThrow(/requires isolated project runtimes/);
+    vi.stubEnv("NPATI_HOSTED_ALLOW_SHARED_RUNTIME", "true");
     expect(projectRuntimeMode()).toBe("shared");
     expect(() => assertProjectRuntimeProvider("shared")).not.toThrow();
     const admit = vi.fn();

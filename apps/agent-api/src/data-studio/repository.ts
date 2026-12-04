@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { Pool } from "pg";
-import { CryptoVault, type AuthContext } from "@npati/workspace";
+import { assertPlanResourceLimit, CryptoVault, type AuthContext, type ReadPlanResourceLimit } from "@npati/workspace";
 import { DataStudioError } from "./identifier";
 import type { BackupPolicy, DataBackend, DataBackendEnvironment, DataBackendPromotion, DataEnvironmentName, DataProviderKind, ProjectSnapshot, SnapshotKind, StoredDatabaseRole } from "./types";
 import type { ProjectAccessPolicy } from "@npati/shared";
@@ -12,6 +12,9 @@ const environmentColumns = 'id, workspace_id AS "workspaceId", company_id AS "co
 export class DataBackendRepository {
   readonly pool: Pool;
   private readonly vault = new CryptoVault();
+  private readPlanResourceLimit?: ReadPlanResourceLimit;
+
+  setPlanResourceLimits(read: ReadPlanResourceLimit) { this.readPlanResourceLimit = read; }
 
   constructor(databaseUrl: string) {
     this.pool = new Pool({ connectionString: databaseUrl, max: 5 });
@@ -19,7 +22,8 @@ export class DataBackendRepository {
 
 
   /** Reserve and attach metadata atomically before any external provisioning work. */
-  async reserveForProject(ctx: AuthContext, companyId: string, projectId: string, name: string): Promise<DataBackend> {
+  async reserveForProject(ctx: AuthContext, companyId: string, projectId: string, name: string, replaceSharedBackendId?: string): Promise<DataBackend> {
+    const limit = await this.readPlanResourceLimit?.(ctx, "databases") ?? null;
     const client = await this.pool.connect();
     try {
       await client.query("BEGIN");
@@ -28,11 +32,12 @@ export class DataBackendRepository {
         [projectId,ctx.workspaceId,companyId,ctx.userId]);
       if (!project.rowCount) throw new DataStudioError(404,"create_backend","Project not found",false,"PROJECT_NOT_FOUND");
       const existing = project.rows[0]!.data_backend_id;
-      if (existing) {
+      if (existing && existing !== replaceSharedBackendId) {
         const result = await client.query<DataBackend>("SELECT "+backendColumns+" FROM data_backends WHERE id=$1 AND workspace_id=$2 AND company_id=$3 AND created_by=$4",[existing,ctx.workspaceId,companyId,ctx.userId]);
         if (!result.rowCount) throw new DataStudioError(404,"create_backend","Database not found",false,"BACKEND_NOT_FOUND");
         await client.query("COMMIT"); return result.rows[0]!;
       }
+      await assertPlanResourceLimit(client, ctx, "databases", limit);
       const id = randomUUID();
       const result = await client.query<DataBackend>("INSERT INTO data_backends(id,workspace_id,company_id,created_by,name,provider) VALUES($1,$2,$3,$4,$5,'shared_postgres') RETURNING "+backendColumns,[id,ctx.workspaceId,companyId,ctx.userId,name]);
       for (const environment of ["dev","prod"]) await client.query("INSERT INTO data_backend_environments(id,workspace_id,company_id,backend_id,environment) VALUES($1,$2,$3,$4,$5)",[randomUUID(),ctx.workspaceId,companyId,id,environment]);
@@ -43,10 +48,12 @@ export class DataBackendRepository {
   }
 
   async create(ctx: AuthContext, companyId: string, name: string, provider: DataProviderKind): Promise<DataBackend> {
+    const limit = await this.readPlanResourceLimit?.(ctx, "databases") ?? null;
     const id = randomUUID();
     const client = await this.pool.connect();
     try {
       await client.query("BEGIN");
+      await assertPlanResourceLimit(client, ctx, "databases", limit);
       const result = await client.query<DataBackend>(
         "INSERT INTO data_backends(id,workspace_id,company_id,created_by,name,provider) " +
         "SELECT $1,$2,$3,$4,$5,$6 FROM companies WHERE id=$3 AND workspace_id=$2 AND user_id=$4 " +

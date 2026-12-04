@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import { useLocation } from "react-router-dom";
+import { useLocation } from "react-router";
 import { useTranslation } from "../i18n";
 import { alertModal, confirmModal } from "../ConfirmDialog";
 import { ChatDeletionError, deleteChats, exportChats, importChats, listTransferChats, parseChatImport } from "./chat-transfer";

@@ -102,6 +102,14 @@ export async function createBusiness(host: InMemoryCollaborationState, context: 
   const existingId = requestKey ? host.businessCreateRequests.get(requestKey) : undefined;
   const existing = existingId ? host.businesses.get(existingId) : undefined;
   if (existing) return existing;
+  const business = insertBusiness(host, context, input);
+  if (requestKey) host.businessCreateRequests.set(requestKey, business.id);
+  host.current.set(`${context.workspaceId}:${context.userId}`, business.id);
+  return business;
+}
+
+export function insertBusiness(host: InMemoryCollaborationState, context: AuthContext, input: BusinessInput): Business {
+  if (context.companyId) throw new WorkspaceAccessError("Company-scoped API keys cannot create businesses");
   const timestamp = now();
   const business: Business = {
     id: randomUUID(), workspaceId: context.workspaceId, ownerUserId: context.userId,
@@ -110,8 +118,6 @@ export async function createBusiness(host: InMemoryCollaborationState, context: 
   } as Business;
   if (!business.name) throw new Error("Business name is required");
   host.businesses.set(business.id, business);
-  if (requestKey) host.businessCreateRequests.set(requestKey, business.id);
-  host.current.set(`${context.workspaceId}:${context.userId}`, business.id);
   return business;
 }
 

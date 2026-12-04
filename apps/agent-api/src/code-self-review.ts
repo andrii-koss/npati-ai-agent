@@ -36,7 +36,7 @@
  * from its inputs — and a run's verdict can be persisted and compared instead of re-derived.
  */
 
-import { resolveCodingConversationLanguage, selfReviewFindingsNotice, selfReviewFixedUnverifiedNotice, selfReviewUnavailableNotice } from "./company-chat-i18n";
+import { chatLanguageInstruction, resolveCodingConversationLanguage, selfReviewFindingsNotice, selfReviewFixedUnverifiedNotice, selfReviewUnavailableNotice, type CompanyChatLanguage } from "./company-chat-i18n";
 import {
   CODE_SELF_REVIEW_MAX_FIX_ITERATIONS,
   resolveSelfReviewFixIterations,
@@ -67,6 +67,7 @@ export * from "./code-self-review-parser";
 // ---------------------------------------------------------------------------------------------------------
 
 export interface CreateSelfReviewInput {
+  responseLanguage?: CompanyChatLanguage;
   /** The six sources. Omitted/empty values are recorded as *absent*, not as empty data. */
   input: Partial<SelfReviewInput>;
   /** Configures the fix budget; clamped to the hard cap. */
@@ -146,7 +147,9 @@ export function createSelfReview(create: CreateSelfReviewInput): SelfReviewState
         // The review rules come first and the six labelled data blocks after them, exactly as in the run's own
         // system prompt: policy, then data. This is an ordinary model call with a review-shaped prompt and
         // **no tools** — the review reads and reports, it does not act.
-        { role: "system", content: REVIEW_RULES },
+        { role: "system", content: REVIEW_RULES + (create.responseLanguage
+          ? chatLanguageInstruction("", [], create.responseLanguage) + " Translate only the findings’ reason and suggested_fix prose. Keep JSON keys, enum values, code and paths unchanged."
+          : "") },
         { role: "user", content: prompt },
       ],
       idempotencyKey: `self-review:${digest}`,
@@ -502,18 +505,17 @@ export function describeSelfReview(verdict: SelfReviewVerdict): string {
  * A review that simply failed must not discard finished work: the run is delivered with this notice.
  * A policy refusal or a missing diff returns null, and the run still stops.
  */
-export function selfReviewDeliveryNotice(verdict: SelfReviewVerdict, prompt: string): string | null {
+export function selfReviewDeliveryNotice(verdict: SelfReviewVerdict, prompt: string, language = resolveCodingConversationLanguage(prompt)): string | null {
   if (verdict.reason !== "review_call_failed" && verdict.reason !== "review_parser_unavailable") return null;
-  return selfReviewUnavailableNotice(resolveCodingConversationLanguage(prompt));
+  return selfReviewUnavailableNotice(language);
 }
 
 /** Findings the fix turn did not resolve reach the user as a warning next to the finished work. */
-export function selfReviewUnresolvedNotice(verdict: SelfReviewVerdict | undefined, prompt: string, fixChangedUnverified = false): string {
+export function selfReviewUnresolvedNotice(verdict: SelfReviewVerdict | undefined, prompt: string, fixChangedUnverified = false, language = resolveCodingConversationLanguage(prompt)): string {
   const unresolved = verdict?.unresolved ?? [];
   const blocking = unresolved.filter((finding) => finding.blocking);
   const detail = (blocking.length ? blocking : unresolved).slice(0, 5)
     .map((finding) => `- **${(finding.file || finding.category).replace(/([\\`*_\[\]])/g, "\\$1")}**: ${finding.reason}`).join("\n\n");
-  const language = resolveCodingConversationLanguage(prompt);
   // The fix changed the code but nothing could re-check it: the findings are reported as addressed, not as failed.
   return fixChangedUnverified ? selfReviewFixedUnverifiedNotice(language, detail) : selfReviewFindingsNotice(language, detail);
 }

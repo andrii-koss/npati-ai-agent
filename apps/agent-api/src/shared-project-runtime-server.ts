@@ -3,20 +3,23 @@ import { registerProjectApiControlServer } from "./project-api-control-channel";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { SharedProjectRuntimeProvider } from "./shared-project-runtime-provider";
-import { authenticateRunnerRequest } from "./runner-readiness";
-import { assertProjectRuntimeProvider, SandboxProviderError, type SandboxScope, type SandboxCreateOptions, type SandboxCommandOptions, type SandboxFile, type PreviewProxyRequest, type SandboxBrowserQaOptions } from "./sandbox-provider";
+import { authenticateRunnerRequest, runnerAuthSettings, runnerBodyLimitBytes, registerRunnerPreAuth } from "./runner-readiness";
+import { assertDeploymentRuntimePolicy, assertProjectRuntimeProvider, SandboxProviderError, type SandboxScope, type SandboxCreateOptions, type SandboxCommandOptions, type SandboxFile, type SandboxUploadOptions, type PreviewProxyRequest, type SandboxBrowserQaOptions } from "./sandbox-provider";
 import { runnerFailure } from "./sandbox-runner-diagnostics";
 import { createSharedRuntimeReadiness } from "./shared-runtime-readiness";
 import { isInsecureDefaultSecret } from "@npati/workspace";
 
 const secret = process.env.NPATI_SANDBOX_RUNNER_SECRET ?? "";
+assertDeploymentRuntimePolicy();
 assertProjectRuntimeProvider("shared");
 if (secret.length < 32 || process.env.NPATI_SANDBOX_RUNNER_MODE !== "local") throw new Error("Shared runtime requires local self-hosted mode and a 32-character runner secret");
 // The compose default is public; a runtime that accepted it would run commands for anyone on its network (audit C1).
 if (isInsecureDefaultSecret(secret)) throw new Error("NPATI_SANDBOX_RUNNER_SECRET is a publicly known default; generate a random value");
 const provider = new SharedProjectRuntimeProvider();
 const seen = new Map<string, number>();
-const app = Fastify({ bodyLimit: Number.MAX_SAFE_INTEGER, logger: false });
+const app = Fastify({ bodyLimit: runnerBodyLimitBytes(), logger: false });
+// Audit 2026-11-24 F6: a request without fresh, well-formed signature headers is refused before its body is read.
+registerRunnerPreAuth(app, seen);
 app.addContentTypeParser("application/json", { parseAs: "string" }, (_request, body, done) => done(null, body));
 const projectApiControl = registerProjectApiControlServer(app, secret, seen, { enabled: process.env.NPATI_PROJECT_API_SERVICE_BINDING === "dev" });
 const execute = promisify(execFile);
@@ -32,16 +35,16 @@ async function readiness() {
   if (!proxy) reasons.push("egress_proxy_unavailable");
   if (!network) reasons.push("network_policy_unavailable");
   return { docker_ready: true, required_images_ready: true, egress_proxy_ready: proxy, network_policy_ready: network, dns_policy_ready: network,
-    overall_ready: Boolean(isolation) && proxy && network, reasons, details: { runtimeMode: "shared", dockerRequired: false, isolation, projectRoot: "/projects", projectApiControl: projectApiControl.status() }, checkedAt: Date.now() };
+    overall_ready: Boolean(isolation) && proxy && network, reasons, details: { runtimeMode: "shared", driver: "shared", dockerRequired: false, isolation, projectRoot: "/projects", projectApiControl: projectApiControl.status() }, checkedAt: Date.now() };
 }
 app.get("/health", async (_request, reply) => { const report = await readiness(); return reply.code(report.overall_ready ? 200 : 503).send(report); });
 app.post<{ Body: string }>("/v1/readiness", async (request, reply) => {
-  const auth = authenticateRunnerRequest({ headers: request.headers, body: request.body ?? "", secret, seen });
+  const auth = authenticateRunnerRequest({ headers: request.headers, body: request.body ?? "", secret, seen, method: request.method, path: request.url, ...runnerAuthSettings() });
   if (!auth.ok) return reply.code(auth.status).send({ error: { code: auth.code, message: auth.message } });
   return readiness();
 });
 app.post<{ Body: string }>("/v1/sandbox", async (request, reply) => {
-  const auth = authenticateRunnerRequest({ headers: request.headers, body: request.body ?? "", secret, seen });
+  const auth = authenticateRunnerRequest({ headers: request.headers, body: request.body ?? "", secret, seen, method: request.method, path: request.url, ...runnerAuthSettings() });
   if (!auth.ok) return reply.code(auth.status).send({ error: { code: auth.code, message: auth.message } });
   let operation = "unknown", scope: SandboxScope | undefined;
   try {
@@ -65,7 +68,7 @@ app.post<{ Body: string }>("/v1/sandbox", async (request, reply) => {
       case "startSandbox": result = await provider.startSandbox(scope, id); break;
       case "stopSandbox": result = await provider.stopSandbox(scope, id); break;
       case "destroySandbox": result = await provider.destroySandbox(scope, id); break;
-      case "uploadFiles": result = await provider.uploadFiles(scope, id, p.files as SandboxFile[]); break;
+      case "uploadFiles": result = await provider.uploadFiles(scope, id, p.files as SandboxFile[], p.options && typeof p.options === "object" ? p.options as SandboxUploadOptions : undefined); break;
       case "downloadFiles": result = await provider.downloadFiles(scope, id); break;
       case "executeCommand": result = await provider.executeCommand(scope, id, String(p.command ?? ""), p.options as SandboxCommandOptions); break;
       case "startProcess": result = await provider.startProcess(scope, id, String(p.command ?? ""), p.options as SandboxCommandOptions); break;

@@ -186,3 +186,108 @@ it("never installs a monthly allowance from legacy stop-paid preferences", async
  await new OmniRouteMarketplace({baseUrl:"http://omniroute"}).configureRuntimePolicy({compression:"off",monthlyBudgetUsd:1,warningPercent:80,stopPaidWhenLimitReached:true});
  expect(requests.find(r=>r.path==="/api/usage/budget")?.body).toMatchObject({dailyLimitUsd:0,weeklyLimitUsd:0,monthlyLimitUsd:0});
 });
+
+// OmniRoute 3.8.54 takes a private SearXNG address only from the provider's stored connection, so NPATI keeps one.
+describe("SearXNG connection for OmniRoute 3.8.54", () => {
+  function stand(connections: Array<Record<string, unknown>>) {
+    const requests: Array<{ method: string; path: string; body?: Record<string, unknown> }> = [];
+    vi.stubGlobal("fetch", vi.fn(async (input: string | URL | Request, init?: RequestInit) => {
+      const url = new URL(typeof input === "string" ? input : input instanceof URL ? input.href : input.url);
+      requests.push({ method: init?.method ?? "GET", path: url.pathname, body: typeof init?.body === "string" ? JSON.parse(init.body) : undefined });
+      const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
+      if (url.pathname === "/api/providers" && (!init?.method || init.method === "GET")) return json({ connections });
+      if (url.pathname === "/api/providers" && init?.method === "POST") return json({ connection: { id: "sx1", provider: "searxng-search" } }, 201);
+      if (url.pathname.startsWith("/api/providers/") && init?.method === "PUT") return json({ connection: { id: "sx1" } });
+      return json({ error: "Not found" }, 404);
+    }));
+    return requests;
+  }
+  const market = () => new OmniRouteMarketplace({ baseUrl: "http://omniroute" });
+
+  it("creates a keyless connection that carries the instance address", async () => {
+    const requests = stand([{ id: "d1", provider: "deepseek", isActive: true }]);
+    expect(await market().ensureSearchProviderBaseUrl("searxng-search", "http://searxng:8080/")).toBe("created");
+    const post = requests.find((request) => request.method === "POST");
+    expect(post?.body).toMatchObject({ provider: "searxng-search", providerSpecificData: { baseUrl: "http://searxng:8080" } });
+    expect(post?.body).not.toHaveProperty("apiKey");
+  });
+
+  it("leaves a matching connection alone", async () => {
+    const requests = stand([{ id: "sx1", provider: "searxng-search", isActive: true, providerSpecificData: { baseUrl: "http://searxng:8080" } }]);
+    expect(await market().ensureSearchProviderBaseUrl("searxng-search", "http://searxng:8080")).toBe("unchanged");
+    expect(requests.filter((request) => request.method !== "GET")).toEqual([]);
+  });
+
+  it("corrects the address of an existing connection and keeps its other settings", async () => {
+    const requests = stand([{ id: "sx1", provider: "searxng-search", isActive: true, providerSpecificData: { baseUrl: "http://localhost:8888/search", token: "kept" } }]);
+    expect(await market().ensureSearchProviderBaseUrl("searxng-search", "http://searxng:8080")).toBe("updated");
+    expect(requests.find((request) => request.method === "PUT")).toMatchObject({ path: "/api/providers/sx1", body: { isActive: true, providerSpecificData: { baseUrl: "http://searxng:8080", token: "kept" } } });
+  });
+});
+
+// Shapes returned by OmniRoute 3.8.54 on the local stand (GET /api/keys/:id/self-service, GET /api/monitoring/model-health).
+describe("account usage and model health from OmniRoute 3.8.54", () => {
+  function stand(responses: Record<string, unknown>) {
+    const paths: string[] = [];
+    vi.stubGlobal("fetch", vi.fn(async (input: string | URL | Request) => {
+      const url = new URL(typeof input === "string" ? input : input instanceof URL ? input.href : input.url);
+      paths.push(url.pathname);
+      const body = responses[url.pathname];
+      return new Response(JSON.stringify(body ?? { error: "Not found" }), { status: body ? 200 : 404, headers: { "content-type": "application/json" } });
+    }));
+    return paths;
+  }
+  const market = () => new OmniRouteMarketplace({ baseUrl: "http://omniroute" });
+
+  it("reports a key's usage by day, week and month, keeping unpriced requests apart from cost", async () => {
+    const paths = stand({ "/api/keys/key-a/self-service": { settings: {}, visibility: { selfUsage: true }, status: {
+      apiKey: { id: "key-a", name: "NPATI account a" }, generatedAt: "2026-11-25T15:30:40.112Z",
+      usage: {
+        cost: { period: "monthly", currency: "USD", usedUsd: 0.42, limitUsd: null, resetAt: "2026-12-01T00:00:00.000Z", listPriceUsd: 0.42, unpricedRequests: 395 },
+        tokens: { inputTokens: 8544192, outputTokens: 109038, cacheReadTokens: 7173888, cacheCreationTokens: 0, reasoningTokens: 0, totalTokens: 15827118 },
+        daily: { resetAt: "2026-11-26T00:00:00.000Z", costUsd: 0, requests: 1, tokens: { input: 4817, output: 228, cacheRead: 4608, cacheCreation: 0, reasoning: 0, total: 9653 }, unpricedRequests: 1 },
+        weekly: { resetAt: "2026-11-30T00:00:00.000Z", costUsd: 0.42, requests: 396, tokens: { input: 8544192, output: 109038, cacheRead: 7173888, total: 15827118 }, unpricedRequests: 395 },
+      },
+      limits: [], accountQuotas: [{ provider: "deepseek", connectionId: "c-a", label: "NPATI account a" }],
+    } } });
+    expect(await market().keyUsage("key-a")).toEqual({
+      available: true, generatedAt: "2026-11-25T15:30:40.112Z",
+      today: { requests: 1, totalTokens: 9653, cachedTokens: 4608, costUsd: 0, unpricedRequests: 1, resetAt: "2026-11-26T00:00:00.000Z" },
+      week: { requests: 396, totalTokens: 15827118, cachedTokens: 7173888, costUsd: 0.42, unpricedRequests: 395, resetAt: "2026-11-30T00:00:00.000Z" },
+      month: { totalTokens: 15827118, cachedTokens: 7173888, costUsd: 0.42, unpricedRequests: 395, resetAt: "2026-12-01T00:00:00.000Z" },
+    });
+    expect(paths).toEqual(["/api/keys/key-a/self-service"]);
+  });
+
+  it("has nothing per account on an installation whose providers are shared", async () => {
+    const paths = stand({});
+    expect(await market().accountUsage()).toEqual({ available: false, reason: "shared_installation" });
+    expect(paths).toEqual([]);
+  });
+
+  const health = { timestamp: "2026-11-25T15:30:50.207Z", summary: { healthy: 2 }, providers: [
+    { provider: "deepseek", circuitBreakerState: "CLOSED", canExecute: true, connections: [
+      { connectionId: "c-a", connectionName: "NPATI account a", state: "HEALTHY", testStatus: "active", models: [{ model: "deepseek-flash", state: "HEALTHY" }, { model: "deepseek-v4-pro", state: "RATE_LIMITED" }] },
+      { connectionId: "c-b", connectionName: "NPATI account b", state: "AUTH_FAILED", testStatus: "error", models: [{ model: "deepseek-flash", state: "AUTH_FAILED" }] },
+    ] },
+    { provider: "openai", connections: [{ connectionId: "c-b2", connectionName: "NPATI account b", state: "PROVIDER_DOWN", models: [{ model: "gpt-x" }] }] },
+    { provider: "searxng-search", connections: [{ connectionId: "c-sx", connectionName: "NPATI web search", state: "SOMETHING_NEW", models: [] }] },
+  ] };
+
+  it("keeps only the given connections and never exposes connection names or ids", async () => {
+    stand({ "/api/monitoring/model-health": health });
+    const mine = await market().modelHealth(["c-a"]);
+    expect(mine).toEqual([{ providerId: "deepseek", state: "healthy", models: [{ model: "deepseek-flash", state: "healthy" }, { model: "deepseek-v4-pro", state: "rate_limited" }] }]);
+    expect(JSON.stringify(mine)).not.toMatch(/NPATI account|c-a|c-b/);
+    expect(await market().modelHealth([])).toEqual([]);
+  });
+
+  it("reports the worst state when one provider has several connections, and unknown for a state it does not know", async () => {
+    stand({ "/api/monitoring/model-health": health });
+    expect(await market().modelHealth()).toEqual([
+      { providerId: "deepseek", state: "auth_failed", models: [{ model: "deepseek-flash", state: "auth_failed" }, { model: "deepseek-v4-pro", state: "rate_limited" }] },
+      { providerId: "openai", state: "provider_down", models: [{ model: "gpt-x", state: "provider_down" }] },
+      { providerId: "searxng-search", state: "unknown", models: [] },
+    ]);
+  });
+});

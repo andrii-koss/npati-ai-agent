@@ -1,10 +1,37 @@
 import { expect, it } from "vitest";
-import type { OmniRouteMarketplace } from "@npati/omniroute-adapter";
+import type { AIEngine, OmniRouteMarketplace } from "@npati/omniroute-adapter";
 import { InMemoryWorkspaceStore, type AuthContext } from "@npati/workspace";
 import { buildApp } from "../apps/agent-api/src/app";
+import { companyOnboardingCopy } from "../apps/agent-api/src/chat-company-onboarding";
 
 const marketplace = { marketplace: async () => ({ overview: { connectedProviders: 1 } }) } as unknown as OmniRouteMarketplace;
 const user = (id: string): AuthContext => ({ userId: id, workspaceId: "open-workspace", permissions: ["workspace:read", "workspace:write", "business:manage"] });
+
+it("announces the first company before the site result and restores it when the chat reopens", async () => {
+  const store = new InMemoryWorkspaceStore();
+  const owner = user("new-owner");
+  const chat = await store.createNeutralConversation(owner, "First website");
+  await store.appendNeutralMessage(owner, chat.id, "user", "створи мені сайт, простий дезан для тесту");
+  await store.appendNeutralMessage(owner, chat.id, "assistant", companyOnboardingCopy("uk").offer);
+  const aiEngine: AIEngine = {
+    chat: async () => ({ content: "Website started." }),
+    async *stream() { yield "Website started."; },
+    listModels: async () => [], getModel: async () => undefined,
+    executeTool: async () => undefined, searchMemory: async () => [], saveMemory: async () => undefined,
+    getCapabilities: async () => ["chat", "streaming"], healthCheck: async () => ({ status: "ok" }),
+  };
+  const app = buildApp({ workspaceStore: store, authProvider: { authenticate: async () => owner }, marketplace, aiEngine });
+  try {
+    const response = await app.inject({ method: "POST", url: "/chat/stream", payload: { message: "так", conversationId: chat.id, contextType: "none" } });
+    const [company] = (await store.listCompanies(owner)).items;
+    const events = [...response.body.matchAll(/event: (\w+)\ndata: (.+)/g)].map(([, event, data]) => ({ event, data: JSON.parse(data!) }));
+    expect(events[0]).toEqual({ event: "progress", data: { type: "company_created", companyId: company!.id, companyName: company!.name } });
+    const result = events.findLast(({ event }) => event === "result");
+    expect(result?.data.companyAction).toMatchObject({ action: "create", companyId: company!.id, companyName: company!.name });
+    const reopened = await app.inject({ method: "GET", url: `/chat/open?conversationId=${chat.id}` });
+    expect(reopened.json().conversation.company).toEqual({ id: company!.id, name: company!.name });
+  } finally { await app.close(); }
+});
 
 it("opens a chat with one request: latest messages, the selected company, the first sidebar page", async () => {
   const store = new InMemoryWorkspaceStore();

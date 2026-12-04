@@ -40,8 +40,8 @@ export function ProjectImportPanel({
       <h2>{language === "uk" ? "Імпорт проєкту" : "Import project"}</h2>
       <p>
         {language === "uk"
-          ? "Підключіть GitHub репозиторій або завантажте ZIP. NPATI перевірить файли, встановить залежності в sandbox і запустить Preview."
-          : "Connect a GitHub repository or upload a ZIP. NPATI inspects files, installs dependencies in the sandbox, and starts Preview."}
+          ? "Підключіть GitHub репозиторій або завантажте ZIP. Npati перевірить файли, встановить залежності в sandbox і запустить Preview."
+          : "Connect a GitHub repository or upload a ZIP. Npati inspects files, installs dependencies in the sandbox, and starts Preview."}
       </p>
       <form className="project-import-form" onSubmit={handleRepositoryImport}>
         <input

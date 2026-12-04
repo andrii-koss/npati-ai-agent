@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from "react";
-import type { DevelopmentProcessProgressItem, ProjectProgressEvent } from "@npati/shared";
+import type { CompanyChatLanguage, DevelopmentProcessProgressItem, ProjectProgressEvent, SpreadsheetProgressEvent } from "@npati/shared";
 import { isVisibleChatOperation, normalizeActivity } from "./chat-timeline";
+import { spreadsheetProgressCopy } from "./spreadsheet-progress-i18n";
 
 /** One owner per submitted turn. Run boundaries and server locale updates cannot restart thinking. */
 export function useChatThinking(options: { busy: boolean; streaming: boolean; text: string; items?: DevelopmentProcessProgressItem[]; runIds: string[]; events: ChatProgressEvent[] }) {
@@ -23,7 +24,7 @@ export function ChatThinking({ text }: { text: string }) {
   return <article className="assistant research-progress chat-thinking" role="status" aria-label={text}><div className="research-generation-row active"><span className="research-progress-state" aria-hidden="true">●</span><span className="research-active-text">{text}</span></div></article>;
 }
 
-export type ChatProgressEvent = {
+type StandardChatProgressEvent = {
   type:
     | "search_started" | "search_results_received" | "source_discovered"
     | "page_fetch_started" | "page_fetch_completed" | "page_fetch_failed"
@@ -42,6 +43,13 @@ export type ChatProgressEvent = {
   status?: ProjectProgressEvent["status"];
   framework?: string;
 };
+
+export type ChatProgressEvent = StandardChatProgressEvent | (SpreadsheetProgressEvent & { timestamp: string; url?: never; domain?: never });
+
+export function isWebResearchProgress(event: ChatProgressEvent) {
+  return event.type === "search_started" || event.type === "search_results_received" || event.type === "research_completed"
+    || (event.type.startsWith("page_fetch_") && /^https?:\/\//i.test(event.url ?? ""));
+}
 
 type PageState = {
   key: string;
@@ -144,7 +152,10 @@ export function progressModel(events: ChatProgressEvent[]) {
   const pages = new Map<string, PageState>();
 
   for (const event of events) {
-    if (event.type === "search_started") query = event.query ?? query;
+    if (event.type === "search_started") {
+      query = event.query ?? "";
+      searchComplete = false;
+    }
     if (event.type === "search_results_received") searchComplete = true;
     if (event.type === "action_started" && event.url && event.domain) {
       for (const [key, action] of actions) if (action.status === "active") actions.set(key, { ...action, status: "completed" });
@@ -219,12 +230,16 @@ export function ResearchProgressPanel({
   presentingEvent,
   completed,
   failed = false,
+  showProjectSteps = true,
+  language = "en",
 }: {
   events: ChatProgressEvent[];
   visibleCount: number;
   presentingEvent?: ChatProgressEvent | null;
   completed: boolean;
   failed?: boolean;
+  showProjectSteps?: boolean;
+  language?: CompanyChatLanguage;
 }) {
   const visible = events.slice(0, visibleCount);
   const presentationEvent = presentingEvent?.url && presentingEvent.domain
@@ -235,8 +250,17 @@ export function ResearchProgressPanel({
     [visible, presentationEvent],
   );
   const fullyPresented = (completed || failed) && visibleCount >= events.length && !presentingEvent;
-  const projectSteps = new Map<string, ChatProgressEvent>();
-  for (const event of visible) if (event.type === "project_progress" && event.stage) {
+  const hasSpreadsheet = events.some(event => event.type === "spreadsheet_progress");
+  const spreadsheetLabels = spreadsheetProgressCopy[language];
+  const spreadsheetSteps = new Map<string, SpreadsheetProgressEvent>();
+  for (const event of visible) if (event.type === "spreadsheet_progress") {
+    const status = failed && event.status === "active" ? "failed" : event.status;
+    spreadsheetSteps.set(event.step + ":" + event.title, { ...event, status });
+  }
+  const spreadsheetHistoryState = [...spreadsheetSteps.values()].map(step => step.status);
+  const historySymbol = spreadsheetHistoryState.includes("failed") ? "!" : spreadsheetHistoryState.includes("active") ? "·" : "✓";
+  const projectSteps = new Map<string, StandardChatProgressEvent>();
+  for (const event of visible) if (showProjectSteps && event.type === "project_progress" && event.stage) {
     for (const [key, step] of projectSteps) if (step.status === "active") projectSteps.set(key, { ...step, status: "completed" });
     projectSteps.set(event.stage, event);
   }
@@ -263,7 +287,7 @@ export function ResearchProgressPanel({
 
   if (collapsed) {
     return <article className="assistant research-progress collapsed">
-      <button className="research-history-toggle" type="button" title="Show analysis history" aria-label="Show analysis history" onClick={() => setCollapsed(false)}>✓</button>
+      <button className="research-history-toggle" type="button" aria-expanded={false} title={hasSpreadsheet ? spreadsheetLabels.history : "Show analysis history"} aria-label={hasSpreadsheet ? spreadsheetLabels.history : "Show analysis history"} onClick={() => setCollapsed(false)}>{historySymbol}</button>
     </article>;
   }
 
@@ -273,7 +297,15 @@ export function ResearchProgressPanel({
       <svg className="research-progress-globe" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true"><path d={iconPaths[step.stage ?? "project"]} /></svg>
       <span className={step.status === "active" ? "research-active-text" : undefined}><strong>{step.title}</strong>{step.framework && <small>{step.framework}</small>}</span>
     </div>)}</div>}
-    {autoCollapsed && <button className="research-history-toggle expanded" type="button" title="Hide analysis history" aria-label="Hide analysis history" onClick={() => setCollapsed(true)}>✓</button>}
+    {autoCollapsed && <button className="research-history-toggle expanded" type="button" aria-expanded={true} title={hasSpreadsheet ? spreadsheetLabels.history : "Hide analysis history"} aria-label={hasSpreadsheet ? spreadsheetLabels.history : "Hide analysis history"} onClick={() => setCollapsed(true)}>{historySymbol}</button>}
+
+    {spreadsheetSteps.size > 0 && <div className="research-page-list spreadsheet-progress-list">{[...spreadsheetSteps].map(([key, step]) => {
+      const status = fullyPresented && step.status === "active" ? "stopped" : step.status;
+      return <div className={`research-page-row ${status}`} key={key}>
+        <span className="research-progress-state">{status === "completed" ? "✓" : status === "failed" ? "!" : status === "active" ? "●" : "·"}</span>
+        <span className={status === "active" ? "research-active-text" : undefined}><strong>{spreadsheetLabels[step.step]}</strong><small dir="auto">{step.title}</small></span>
+      </div>;
+    })}</div>}
 
     {!model.searchComplete && model.query && <div className="research-search-row active">
       <span className="research-progress-state">●</span>
@@ -299,11 +331,11 @@ export function ResearchProgressPanel({
       </span>
     </div>)}</div>
 
-    {model.generationActive && <div className="research-generation-row active">
+    {!hasSpreadsheet && model.generationActive && <div className="research-generation-row active">
       <span className="research-progress-state">●</span>
       <GenerationStatus />
     </div>}
-    {model.generationFailed && <div className="research-generation-row failed">
+    {!hasSpreadsheet && model.generationFailed && <div className="research-generation-row failed">
       <span className="research-progress-state">!</span><span>Failed to prepare response</span>
     </div>}
   </article>;

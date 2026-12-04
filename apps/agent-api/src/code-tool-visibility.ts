@@ -124,6 +124,8 @@ export interface CodeToolVisibilityContext {
   requireImplementation?: boolean;
   imageCount?: number;
   dataBackendAttached?: boolean;
+  /** The project's chat router classified the request as a schema or database change. */
+  dataModelRequested?: boolean;
   /** `code.data_studio`: when off, the data group is never offered. */
   dataStudioEnabled?: boolean;
 }
@@ -143,7 +145,7 @@ const GROUP_PATTERNS: Record<Exclude<CodeToolIntentGroup, "mcp">, RegExp> = {
   async: /(?:довгий процес|long[- ]running|in the background|у фоні|фоново)/iu,
   // A database request in any of the 16 chat languages; only Ukrainian and English were recognised, so a Hindi request
   // got no data tools and the agent wrote a SQLite file instead of the project database (V6 step 14).
-  data: /(?:баз[аиуі] даних|баз[аыуе] данных|(?<!\p{L})бд(?!\p{L})|database|datenbank|\btabelle|base\s+de\s+(?:données|donnees|datos|dados)|banco\s+de\s+dados|\btabla|\btabela|baz[aęy]\s+danych|veritaban|\btablo|数据库|数据表|データベース|テーブル|데이터베이스|테이블|قاعدة\s*(?:ال)?بيانات|جدول|डेटाबेस|तालिका|\bdb\b|таблиц|\btable|схем[аиуі] (?:бази|даних)|schema|колонк|\bcolumn|\bfield|поле в|\brls\b|row level|політик[аиу] доступу|access polic|\bseed|наповни|тестов\w* дан|міграц|migration|\bsql\b|збереж\w* дан|зберігат\w* дан|store data|persist|data studio|supabase|postgres)/iu,
+  data: /(?:(?<!\p{L})баз[аиуі]\s+даних?(?!\p{L})|баз[аыуе] данных|(?<!\p{L})бд(?!\p{L})|database|datenbank|\btabelle|base\s+de\s+(?:données|donnees|datos|dados)|banco\s+de\s+dados|\btabla|\btabela|baz[aęy]\s+danych|veritaban|\btablo|数据库|数据表|データベース|テーブル|데이터베이스|테이블|قاعدة\s*(?:ال)?بيانات|جدول|डेटाबेस|तालिका|\bdb\b|таблиц|\btable|схем[аиуі] (?:бази|даних)|schema|колонк|\bcolumn|\bfield|поле в|\brls\b|row level|політик[аиу] доступу|access polic|\bseed|наповни|тестов\w* дан|міграц|migration|\bsql\b|збереж\w* дан|зберігат\w* дан|store data|persist|data studio|supabase|postgres)/iu,
   planning: /(?:(?<!\p{L})план(?!\p{L})|сплануй|сплануват|\bplan\b|\btodo\b|список задач|покроков|step[- ]by[- ]step)/iu,
   workspace: /(?:перейменуй|перемісти|rename|\bmove\b|видали файл|видали теку|delete (?:the )?file|remove (?:the )?file|undo|відкоти|скасуй останн|revert|outline|символи файлу|\bsymbols?\b)/iu,
 };
@@ -176,7 +178,7 @@ export function intentGroupMatches(context: CodeToolVisibilityContext, runtimeTo
   for (const [group, pattern] of Object.entries(GROUP_PATTERNS) as Array<[Exclude<CodeToolIntentGroup, "mcp">, RegExp]>) {
     if (pattern.test(message)) groups.add(group);
   }
-  if (context.dataBackendAttached) groups.add("data");
+  if (context.dataBackendAttached || context.dataModelRequested) groups.add("data");
   if (context.sessionMode === "plan" || context.requireImplementation) groups.add("planning");
   // A runtime MCP tool is offered when the user names MCP or the tool/connection itself.
   const lowered = message.toLowerCase();

@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import type { FastifyInstance, FastifyRequest } from "fastify";
-import { authenticateRunnerRequest, signRunnerRequest } from "./runner-readiness";
+import { authenticateRunnerRequest, runnerAuthSettings, signRunnerRequest } from "./runner-readiness";
 import { validProjectApiRequest, validProjectApiResponse, PROJECT_API_RESPONSE_HEADERS, PROJECT_API_RESPONSE_LIMIT,
   type ProjectApiBindingRequest, type ProjectApiBindingResponse } from "./sandbox-project-api-binding.mjs";
 
@@ -46,7 +46,7 @@ export function registerProjectApiControlServer(app: FastifyInstance, secret: st
     });
   };
   const authenticate = (request: FastifyRequest<{ Body: string }>) =>
-    authenticateRunnerRequest({ headers: request.headers, body: request.body ?? "", secret, seen });
+    authenticateRunnerRequest({ headers: request.headers, body: request.body ?? "", secret, seen, method: request.method, path: request.url, ...runnerAuthSettings() });
   for (const action of ["dispatch", "poll", "reply", "status"] as const) {
     app.post<{ Body: string }>(PREFIX + "/" + action, async (request, reply) => {
       const auth = authenticate(request);
@@ -89,8 +89,9 @@ export function registerProjectApiControlClient(app: FastifyInstance, options: {
   const jobs: Promise<void>[] = [];
   const post = async (action: string, payload: unknown) => {
     const body = JSON.stringify(payload);
-    const response = await fetch(base.replace(/\/$/, "") + PREFIX + "/" + action, {
-      method: "POST", body, headers: signRunnerRequest({ secret, body }),
+    const url = new URL(base.replace(/\/$/, "") + PREFIX + "/" + action);
+    const response = await fetch(url, {
+      method: "POST", body, headers: signRunnerRequest({ secret, body, method: "POST", path: url.pathname + url.search }),
       signal: AbortSignal.any([controller.signal, AbortSignal.timeout(20000)]),
     });
     if (!response.ok) throw new Error("project_api_control_unavailable");

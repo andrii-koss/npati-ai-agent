@@ -1,7 +1,7 @@
 import { getStoredAuthToken, useAuth } from "./AuthContext";
 import { readSettingsSnapshot, requestSettingsRead, writeSettingsSnapshot } from "./settings-page-cache";
 import { ReactNode, createContext, useContext, useEffect, useRef, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link } from "react-router";
 import { chatOpen, isChatPage } from "./chat-open";
 import { api } from "./workspace-api";
 import { openGoalsPage } from "./goals-page-read";
@@ -61,7 +61,7 @@ export function PageIntro({ eyebrow, title, copy, action }: { eyebrow: string; t
   return <div className="workspace-page-head"><div><p className="eyebrow">{eyebrow}</p><h1>{title}</h1><p>{copy}</p></div>{action}</div>;
 }
 export function EmptyBusiness({ feature }: { feature: string }) {
-  return <Notice><strong>Set up a business first.</strong><span>{feature} are isolated per business, so NPATI needs an active business workspace.</span><Link to="/business">Set up business →</Link></Notice>;
+  return <Notice><strong>Set up a business first.</strong><span>{feature} are isolated per business, so Npati needs an active business workspace.</span><Link to="/business">Set up business →</Link></Notice>;
 }
 export const WorkspaceContext = createContext<WorkspaceValue | null>(null);
 export function WorkspaceProvider({ children, deferInitialOverview = false }: { children: ReactNode; deferInitialOverview?: boolean }) {
@@ -127,7 +127,7 @@ export const DEFAULT_SKILLS: Skill[] = [
   {
     id: "web-research",
     name: "Web Research",
-    description: "Searches and reads public web sources through the protected NPATI Web Research boundary.",
+    description: "Searches and reads public web sources through the protected Npati Web Research boundary.",
     capabilities: ["web.search", "web.fetch", "web.crawl"],
   },
   {

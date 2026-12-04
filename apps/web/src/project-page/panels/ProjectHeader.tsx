@@ -1,5 +1,5 @@
 import { isolatedPreviewUrl } from "../../preview-origin";
-import { Link } from "react-router-dom";
+import { Link } from "react-router";
 import type { Project } from "../../ProjectSection";
 import type { PreviewStatusResponse } from "../types";
 

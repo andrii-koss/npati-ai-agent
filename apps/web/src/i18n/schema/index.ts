@@ -11,3 +11,5 @@ export * from "./pages-goals-content";
 export * from "./pages-connections-memory";
 export * from "./integrations-page";
 export * from "./code-metrics";
+export * from "./billing";
+export * from "./creators";

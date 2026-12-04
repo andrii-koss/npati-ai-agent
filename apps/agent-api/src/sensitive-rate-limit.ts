@@ -16,6 +16,7 @@ export const SENSITIVE_RATE_RULES: readonly RateRule[] = [
   { name: "inbound_webhook", match: /^\/(?:api\/)?v1\/(?:integrations|webhooks)\//, perMinute: 600 },
   { name: "connection_probe", match: /\/email-accounts\/[^/]+\/(?:test-connection|dns-check|oauth\/authorize)$/, perMinute: 10 },
   { name: "media_generation", match: /^\/(?:api\/)?media\/(?:images|video|music|documents|audio)\//, perMinute: 30 },
+  { name: "landing_analytics", match: /^\/(?:api\/)?analytics\/visit$/, perMinute: 60 },
 ];
 
 export class FixedWindowLimiter {

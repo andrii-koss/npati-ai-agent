@@ -275,7 +275,7 @@ describe("Agent API", () => {
       "final_generation_started",
       "final_generation_completed",
     ]);
-    expect(receivedSystemPrompt).toContain("NPATI Web Research & Crawler");
+    expect(receivedSystemPrompt).toContain("Npati Web Research & Crawler");
     expect(receivedSystemPrompt).toContain("NPATI is a Free Classified Ads & Video Marketplace.");
     expect(receivedSystemPrompt).toContain("Do NOT claim that you lack real-time web browsing access");
     expect(response.body).toContain('"sources":[{"url":"https://www.npati.com/"');
@@ -774,8 +774,8 @@ describe("Agent API", () => {
             ? { content: "Привіт! Радий познайомитися. Що ви хочете створити або продавати?" }
             : { content: "Схоже, ми почали не з того. Напишіть коротко, що ви хочете створити або продавати." };
         }
-        if (instruction.includes("NPATI Hub")) {
-          return { content: "Бізнес зрозумілий. Перший етап — залучення трафіку. Для цього бізнесу варто підключити Instagram, TikTok і Facebook до NPATI Hub, щоб разом створювати дописи та планувати публікації. Коли підключите, напишіть мені — я перевірю підключення." };
+        if (instruction.includes("Npati Hub")) {
+          return { content: "Бізнес зрозумілий. Перший етап — залучення трафіку. Для цього бізнесу варто підключити Instagram, TikTok і Facebook до Npati Hub, щоб разом створювати дописи та планувати публікації. Коли підключите, напишіть мені — я перевірю підключення." };
         }
         const prefix = /[іїєґ]/i.test(instruction.match(/latest answer is: ([^\n]+)/)?.[1] ?? "") ? "Добре. " : "Great. ";
         return { content: prefix + (instruction.match(/intended question is: ([^\n]+)/)?.[1] ?? "Tell me more.") };
@@ -826,7 +826,7 @@ describe("Agent API", () => {
 
     const localized = await app.inject({ method: "POST", url: "/chat", payload: { message: "Хочу отримати перших 1000 клієнтів." } });
     expect(localized.statusCode).toBe(200);
-    expect(localized.json().message).toContain("NPATI Hub");
+    expect(localized.json().message).toContain("Npati Hub");
     expect(localized.json().message).not.toMatch(/[—–]/);
     expect(localized.json().onboarding.status).toBe("completed");
     const goals = await app.inject({ method: "GET", url: `/businesses/${localized.json().onboarding.businessId}/goals` });
@@ -910,8 +910,8 @@ describe("Agent API", () => {
         if (instruction.includes("answer validator")) {
           return { content: '{"valid":true,"feedback":"","business":{"name":"Eco Home","description":"online eco home shop","market":"Ukraine","businessStage":"idea","teamType":"solo","businessModel":"B2C","presenceType":"online","audienceSummary":"people reducing single-use plastic","productsServicesSummary":"reusable bottles, bags and containers"}}' };
         }
-        if (instruction.includes("NPATI Hub")) {
-          return { content: "Бізнес зрозумілий. Перший етап — залучення трафіку. Рекомендую Instagram, TikTok і Facebook. Підключіть їх до NPATI Hub, а потім напишіть мені — я перевірю підключення." };
+        if (instruction.includes("Npati Hub")) {
+          return { content: "Бізнес зрозумілий. Перший етап — залучення трафіку. Рекомендую Instagram, TikTok і Facebook. Підключіть їх до Npati Hub, а потім напишіть мені — я перевірю підключення." };
         }
         return { content: "Якої першої конкретної цілі ви хочете досягти? Наприклад: отримати перших 1000 клієнтів." };
       },
@@ -929,7 +929,7 @@ describe("Agent API", () => {
 
     const invalidGoal = await app.inject({ method: "POST", url: "/chat", payload: { message: "asdf qwer zzzz" } });
     expect(invalidGoal.statusCode).toBe(200);
-    expect(invalidGoal.json().message).toContain("NPATI Hub");
+    expect(invalidGoal.json().message).toContain("Npati Hub");
     expect(invalidGoal.json().onboarding.status).toBe("completed");
 
     const businessId = invalidGoal.json().onboarding.businessId;
@@ -939,7 +939,7 @@ describe("Agent API", () => {
     const conversation = await app.inject({ method: "GET", url: `/businesses/${businessId}/conversations/${history.json()[0].id}` });
     const messages = conversation.json().messages;
     expect(messages.at(-2)?.content).toContain("Goals");
-    expect(messages.at(-1)?.content).toContain("NPATI Hub");
+    expect(messages.at(-1)?.content).toContain("Npati Hub");
   });
 
   it("stores Business and Goal from one short message without asking optional questions", async () => {
@@ -962,7 +962,7 @@ describe("Agent API", () => {
             }),
           };
         }
-        if (instruction.includes("NPATI Hub")) {
+        if (instruction.includes("Npati Hub")) {
           return { content: "Для залучення покупців спробуйте Facebook та Instagram. Підключити канали можна тут: https://www.npati.com/hub/ Після підключення напишіть мені, і я перевірю з’єднання." };
         }
         return { content: "Це запитання не повинно з’явитися." };

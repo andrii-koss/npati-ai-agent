@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
-import { useParams } from "react-router-dom";
+import { useParams } from "react-router";
 import { useTranslation } from "./i18n";
 import { listProjectFiles, readProjectFile, searchProjectFiles } from "./project-files-client";
 import type { Project } from "./ProjectSection";
@@ -106,8 +106,8 @@ export function ProjectPage() {
     if (!base) return;
     const confirmMessage =
       language === "uk"
-        ? `Відновити стан проєкту до "${checkpoint.name}"?\n\nБезпека: NPATI автоматично створить резервну точку (авто-бекап) перед відкатом.`
-        : `Restore project to "${checkpoint.name}"?\n\nSafety: NPATI will automatically create a pre-restore backup checkpoint before rolling back.`;
+        ? `Відновити стан проєкту до "${checkpoint.name}"?\n\nБезпека: Npati автоматично створить резервну точку (авто-бекап) перед відкатом.`
+        : `Restore project to "${checkpoint.name}"?\n\nSafety: Npati will automatically create a pre-restore backup checkpoint before rolling back.`;
     if (!window.confirm(confirmMessage)) return;
 
     setRestoringCheckpointId(checkpoint.id);

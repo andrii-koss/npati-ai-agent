@@ -29,12 +29,15 @@ import { ProjectWorkspaceBaseResolver } from "./workspace-base-resolver";
 import { FeatureFlagService } from "./feature-flags";
 import { ProjectTerminalEventsRepository } from "./project-terminal-events";
 import { ProjectSandboxService } from "./project-sandbox-service";
-import { RemoteSandboxProvider } from "./sandbox-provider";
+import { assertDeploymentRuntimePolicy } from "./sandbox-provider";
+import { createConfiguredSandboxProvider } from "./sandbox-manager";
 import { createProviderDataGuard, conservativeHostedPolicy } from "./provider-data-guard";
 import { keepPoolErrorsFromCrashing } from "./pg-pool-errors";
 
 // Audit C1: never run with a secret that ships in this repository (or a missing encryption key).
 assertProductionSecrets();
+// Audit 2026-11-24 F1: the same runtime policy as the API.
+assertDeploymentRuntimePolicy();
 keepPoolErrorsFromCrashing();
 const databaseUrl=process.env.DATABASE_URL,redisUrl=process.env.REDIS_URL;
 if(!databaseUrl||!redisUrl)throw new Error("DATABASE_URL and REDIS_URL are required by the Company worker");
@@ -47,8 +50,10 @@ const ai=process.env.NPATI_CODE_PROVIDER_DATA_ENFORCEMENT==="true"
   ?createProviderDataGuard(baseAi,{resolvePolicy:(input)=>conservativeHostedPolicy(input)})
   :baseAi;
 const store=new PostgresWorkspaceStore(databaseUrl);await store.initialize();
-if(providerIsolation)setProcessTenantProviders(new TenantAIProviders({store,preferences:new AIPreferencesStore(store),marketplace:new OmniRouteMarketplace({baseUrl:process.env.OMNIROUTE_BASE_URL,apiKey:process.env.OMNIROUTE_API_KEY,managementPassword:process.env.OMNIROUTE_MANAGEMENT_PASSWORD})}));
-const research=createWebResearch(baseAi,process.env.CRAWL4AI_BASE_URL);
+const omniMarketplace=new OmniRouteMarketplace({baseUrl:process.env.OMNIROUTE_BASE_URL,apiKey:process.env.OMNIROUTE_API_KEY,managementPassword:process.env.OMNIROUTE_MANAGEMENT_PASSWORD});
+if(providerIsolation)setProcessTenantProviders(new TenantAIProviders({store,preferences:new AIPreferencesStore(store),marketplace:omniMarketplace}));
+// OmniRoute 3.8.54+ takes the private SearXNG address only from its stored connection (as in the API process).
+const research=createWebResearch(baseAi,process.env.CRAWL4AI_BASE_URL,process.env,{prepareSearxng:(baseUrl)=>omniMarketplace.ensureSearchProviderBaseUrl("searxng-search",baseUrl).catch((error:unknown)=>{console.warn("SearXNG connection could not be registered with OmniRoute:",error instanceof Error?error.message:String(error));throw error;})});
 const attachments=process.env.NPATI_DATA_DIR?path.join(process.env.NPATI_DATA_DIR,"chat-attachments"):undefined;
 const required=["MINIO_ENDPOINT","MINIO_ACCESS_KEY","MINIO_SECRET_KEY"] as const;for(const name of required)if(!process.env[name])throw new Error(name+" is required by the Company worker");
 const storage=new MinioObjectStorage({endPoint:process.env.MINIO_ENDPOINT!,port:Number.parseInt(process.env.MINIO_PORT??"9000",10),useSSL:process.env.MINIO_USE_SSL==="true",accessKey:process.env.MINIO_ACCESS_KEY!,secretKey:process.env.MINIO_SECRET_KEY!,region:process.env.MINIO_REGION,operationTimeoutMs:Number.parseInt(process.env.MINIO_OPERATION_TIMEOUT_MS??"15000",10),streamIdleTimeoutMs:Number.parseInt(process.env.MINIO_STREAM_IDLE_TIMEOUT_MS??"30000",10),streamTotalTimeoutMs:Number.parseInt(process.env.MINIO_STREAM_TOTAL_TIMEOUT_MS??"300000",10)});await storage.initialize();
@@ -83,8 +88,9 @@ const projectWorkspaceBases = new ProjectWorkspaceBaseResolver({
 });
 const projectWorkspace = new MountedWorkspaceProvider(projects, { root: projectWorkspaceRoot, bases: projectWorkspaceBases, maxFileBytes: Number(process.env.NPATI_PROJECT_MAX_FILE_BYTES) || undefined, maxFiles: Number(process.env.NPATI_PROJECT_MAX_FILES) || undefined });
 const terminalEvents = new ProjectTerminalEventsRepository(projects, (store as any).pool);
-const runnerUrl = process.env.NPATI_SANDBOX_RUNNER_URL, runnerSecret = process.env.NPATI_SANDBOX_RUNNER_SECRET;
-const projectSandbox = runnerUrl && runnerSecret ? new ProjectSandboxService(projects, store, projectWorkspace, new RemoteSandboxProvider(runnerUrl, runnerSecret), terminalEvents, browserCredentials, {
+// The same runner, or Sandbox Manager over NPATI_SANDBOX_NODES, as the API (sandbox audit 2026-11-24, stage 2).
+const sandboxProvider = createConfiguredSandboxProvider({ pool: (store as unknown as { pool?: import("pg").Pool }).pool, log: (message) => console.warn(message) });
+const projectSandbox = sandboxProvider ? new ProjectSandboxService(projects, store, projectWorkspace, sandboxProvider, terminalEvents, browserCredentials, {
   commandTimeoutMs: Number(process.env.NPATI_TERMINAL_TIMEOUT_MS) || undefined,
   installBuildTimeoutMs: Number(process.env.NPATI_TERMINAL_BUILD_TIMEOUT_MS) || undefined,
   outputLimitBytes: Number(process.env.NPATI_TERMINAL_OUTPUT_LIMIT_BYTES) || undefined,

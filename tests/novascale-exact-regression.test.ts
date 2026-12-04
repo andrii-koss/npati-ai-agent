@@ -57,7 +57,7 @@ describe("exact NovaScale Labs production chat regression", () => {
       for (let attempt = 0; attempt < 2; attempt++) {
         const response = await app.inject({ method: "POST", url: "/chat/stream", payload: { message: prompt, contextType: "none" } });
         expect(response.statusCode).toBe(200);
-        expect(response.body).not.toContain("NPATI Agent could not complete this message");
+        expect(response.body).not.toContain("Npati Agent could not complete this message");
         const result = resultEvent(response.body);
         expect(result.message).toContain("NovaScale Labs");
         expect(result.message).toContain(attempt === 0 ? "created" : "already exists");
@@ -94,7 +94,7 @@ describe("exact NovaScale Labs production chat regression", () => {
     try {
       const response = await app.inject({ method: "POST", url: "/chat/stream", payload: { message: prompt, contextType: "business", businessId: anchor.id } });
       expect(response.statusCode).toBe(200);
-      expect(response.body).not.toContain("NPATI Agent could not complete this message");
+      expect(response.body).not.toContain("Npati Agent could not complete this message");
       expect(resultEvent(response.body).message).toContain("NovaScale Labs");
       const businesses = await store.listUserBusinesses(auth);
       expect(businesses.map((item) => item.name).sort()).toEqual(["Context Anchor", "NovaScale Labs"]);
@@ -127,7 +127,7 @@ describe("exact NovaScale Labs production chat regression", () => {
     try {
       const response = await app.inject({ method: "POST", url: "/chat/stream", payload: { message: prompt, contextType: "none" } });
       expect(response.statusCode).toBe(200);
-      expect(response.body).not.toContain("NPATI Agent could not complete this message");
+      expect(response.body).not.toContain("Npati Agent could not complete this message");
       const result = resultEvent(response.body);
       expect(result.message).toContain("NovaScale Labs");
       expect(result.message).toContain("Registration details");

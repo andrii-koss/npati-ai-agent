@@ -167,13 +167,13 @@ async function writeIdentity(pool: Pool, context: AuthContext) {
   finally { client.release(); }
 }
 
-export async function assertMember(pool: Pool, context: AuthContext) {
+export async function assertMember(pool: Pick<Pool, "query">, context: AuthContext) {
   const result = await pool.query("SELECT role FROM workspace_members WHERE workspace_id=$1 AND user_id=$2", [context.workspaceId, context.userId]);
   if (!result.rowCount) throw new WorkspaceAccessError("Workspace access denied");
   return String(result.rows[0].role);
 }
 
-export async function getBusiness(pool: Pool, context: AuthContext, businessId: string) {
+export async function getBusiness(pool: Pick<Pool, "query">, context: AuthContext, businessId: string) {
   await assertMember(pool, context);
   // Business Profiles belong to their owner, like companies: another member of the same workspace cannot reach them.
   const result = await pool.query<Business>(`SELECT ${businessColumns} FROM businesses WHERE id=$1 AND workspace_id=$2 AND owner_user_id=$3`, [businessId, context.workspaceId, context.userId]);
@@ -183,7 +183,7 @@ export async function getBusiness(pool: Pool, context: AuthContext, businessId: 
 }
 
 /** A company-scoped credential (API key, remote token) reaches only the Business linked to its own company. */
-export async function assertBusinessInCredentialScope(pool: Pool, context: AuthContext, businessId: string) {
+export async function assertBusinessInCredentialScope(pool: Pick<Pool, "query">, context: AuthContext, businessId: string) {
   if (!context.companyId) return;
   const linked = await pool.query<{ businessId: string | null }>(`SELECT business_id AS "businessId" FROM companies WHERE id=$1 AND workspace_id=$2 AND user_id=$3`,
     [context.companyId, context.workspaceId, context.userId]);
@@ -193,10 +193,10 @@ export async function assertBusinessInCredentialScope(pool: Pool, context: AuthC
 /** List filter for the same rule; `param` is the position of `context.companyId ?? null`. */
 export const businessCredentialScopeSql = (param: number) => `($${param}::text IS NULL OR id=(SELECT business_id FROM companies WHERE id=$${param}))`;
 
-export async function assertCompany(pool: Pool, context: AuthContext, companyId: string) {
+export async function assertCompany(pool: Pick<Pool, "query">, context: AuthContext, companyId: string, lock = false) {
   if (context.companyId && context.companyId !== companyId) throw new WorkspaceAccessError("API key is not valid for this company");
   await assertMember(pool, context);
-  const result = await pool.query<Company>(`SELECT ${companyColumns} FROM companies WHERE id=$1 AND workspace_id=$2 AND user_id=$3`, [companyId, context.workspaceId, context.userId]);
+  const result = await pool.query<Company>(`SELECT ${companyColumns} FROM companies WHERE id=$1 AND workspace_id=$2 AND user_id=$3${lock ? " FOR UPDATE" : ""}`, [companyId, context.workspaceId, context.userId]);
   if (!result.rowCount) throw new WorkspaceAccessError("Company is not available to this user");
   return result.rows[0]!;
 }

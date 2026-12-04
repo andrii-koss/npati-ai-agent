@@ -12,6 +12,20 @@ export interface AuthUser {
   role?: string;
 }
 
+/**
+ * Starts the NPATI sign-in. A Creator Program link code the landing page kept for this tab (`?ref=cr…`) goes with it;
+ * the backend checks it and attributes only a new account created by this sign-in.
+ */
+export function startInstallationSignIn(): Promise<Response> {
+  let referralCode: string | null = null;
+  try { referralCode = sessionStorage.getItem("npati_agent_ref"); } catch { /* storage unavailable: no attribution */ }
+  return fetch("/api/auth/installation/start", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(referralCode ? { referralCode } : {}),
+  });
+}
+
 export interface InstallationPairing {
   deviceCode: string;
   userCode: string;
@@ -216,7 +230,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         body: "{}",
       }).catch(() => null);
       if (!response?.ok) {
-        throw new Error("Signed out of NPATI Agent, but could not sign out of npati.com. Please sign out there manually.");
+        throw new Error("Signed out of Npati Agent, but could not sign out of npati.com. Please sign out there manually.");
       }
     }
   }, [logout]);
@@ -225,14 +239,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     sessionStorage.setItem(SSO_SUPPRESSED_KEY, "1");
     await authCheckInFlight.current?.catch(() => undefined);
     const currentToken = getStoredAuthToken();
-    if (!currentToken) throw new Error("An authenticated NPATI session is required.");
+    if (!currentToken) throw new Error("An authenticated Npati session is required.");
     const response = await fetch("/api/auth/installation/disconnect", {
       method: "POST",
       headers: { authorization: "Bearer " + currentToken },
     });
     const payload = await response.json().catch(() => null);
     if (!response.ok || !payload?.success) {
-      throw new Error(payload?.error?.message || "Could not disconnect this NPATI account.");
+      throw new Error(payload?.error?.message || "Could not disconnect this Npati account.");
     }
     setStoredAuthToken(null);
     setStoredRefreshToken(null);
@@ -253,7 +267,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const payload = await response.json().catch(() => null);
     if (response.status === 202 || payload?.data?.status === "authorization_pending") return false;
     if (!response.ok || !payload?.success || !hasSession(payload.data) || !payload.data?.user) {
-      const message = payload?.error?.message || "NPATI account connection failed.";
+      const message = payload?.error?.message || "Npati account connection failed.";
       setError(message);
       throw new Error(message);
     }
@@ -352,10 +366,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
 
       try {
-        const startResponse = await fetch("/api/auth/installation/start", { method: "POST" });
+        const startResponse = await startInstallationSignIn();
         const startPayload = await startResponse.json().catch(() => null);
         if (!startResponse.ok || !startPayload?.success) {
-          throw new Error(startPayload?.error?.message || "Could not start NPATI SSO.");
+          throw new Error(startPayload?.error?.message || "Could not start Npati SSO.");
         }
         const pairing = startPayload.data as InstallationPairing;
         const approveResponse = await fetch(`${NPATI_CENTRAL_API_URL}/api/v1/auth/agent/pairing/approve`, {
@@ -379,7 +393,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           return;
         }
         if (!approveResponse.ok || !approvePayload?.success) {
-          throw new Error(approvePayload?.error?.message || "Could not synchronize the current NPATI account.");
+          throw new Error(approvePayload?.error?.message || "Could not synchronize the current Npati account.");
         }
         let connected = false;
         for (let attempt = 0; attempt < 4 && !connected; attempt++) {
@@ -387,7 +401,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           connected = await completeInstallationConnection(pairing.deviceCode);
         }
         if (!connected) {
-          throw new Error("NPATI account synchronization is still pending.");
+          throw new Error("Npati account synchronization is still pending.");
         }
         setIsLoading(false);
         return;
@@ -400,7 +414,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           setToken(null);
           setUser(null);
         }
-        setError(cause instanceof Error ? cause.message : "Could not synchronize the current NPATI account.");
+        setError(cause instanceof Error ? cause.message : "Could not synchronize the current Npati account.");
         setIsLoading(false);
         return;
       }
@@ -706,10 +720,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setError(null);
     await authCheckInFlight.current?.catch(() => undefined);
     sessionStorage.removeItem(SSO_SUPPRESSED_KEY);
-    const response = await fetch("/api/auth/installation/start", { method: "POST" });
+    const response = await startInstallationSignIn();
     const payload = await response.json().catch(() => null);
     if (!response.ok || !payload?.success) {
-      const message = payload?.error?.message || "Could not start NPATI account connection.";
+      const message = payload?.error?.message || "Could not start Npati account connection.";
       setError(message);
       throw new Error(message);
     }
@@ -740,6 +754,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       {children}
     </AuthContext.Provider>
   );
+}
+
+/** The signed-in user's id ("anonymous" when there is none, also outside an AuthProvider) and whether sign-in is still being checked. */
+export function useAuthSession(): { userId: string; isLoading: boolean } {
+  const context = useContext(AuthContext);
+  return { userId: context?.user?.id || "anonymous", isLoading: context?.isLoading ?? false };
+}
+
+/** The signed-in user's id, or "anonymous" (also outside an AuthProvider). Used to scope query cache keys. */
+export function useAuthUserId(): string {
+  return useAuthSession().userId;
 }
 
 export function useAuth() {

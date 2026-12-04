@@ -9,7 +9,7 @@ export const activity = {
       "title": "Perfis de modelo: alternativa conservadora.",
       "emptyHint": "Nenhuma opção code.model_profile.<id> está ativada neste contexto; por isso, todas as execuções usam o perfil conservador (uma chamada de ferramenta por vez e detecção automática de chamadas), mesmo quando o modelo corresponde a um dos {{count}} perfis do registro. Ative as opções dos perfis permitidos nesta implantação para iniciar a adoção."
     },
-    "heroCopy": "Explore e audite os 306 recursos canônicos do NPATI Agent. Verifique os limites do resolvedor efetivo de recursos, a visibilidade das ferramentas e as políticas de risco no ambiente real de execução.",
+    "heroCopy": "Explore e audite os 306 recursos canônicos do Npati Agent. Verifique os limites do resolvedor efetivo de recursos, a visibilidade das ferramentas e as políticas de risco no ambiente real de execução.",
     "stats": {
       "totalLabel": "recursos no total",
       "totalDesc": "IDs canônicos de 1 a 306 verificados",
@@ -94,7 +94,7 @@ export const activity = {
       "kicker": "Integrações verificadas do produto",
       "title": "Canais de mensagens implementados",
       "manage": "Gerenciar integrações",
-      "sharedRuntime": "Ambiente compartilhado do NPATI Agent",
+      "sharedRuntime": "Ambiente compartilhado do Npati Agent",
       "loading": "Carregando status das integrações...",
       "notice": "O status das integrações está disponível quando a API do agente está conectada."
     }

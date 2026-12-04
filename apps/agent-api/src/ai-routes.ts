@@ -1,17 +1,17 @@
 import { randomUUID } from "node:crypto";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import type { AuthContext } from "@npati/workspace";
-import { OmniRouteError, type AIEngine, type MarketplaceQuery, type OmniRouteMarketplace, type ProviderAuthType, type ProviderFreeStatus } from "@npati/omniroute-adapter";
+import { OmniRouteError, type AccountUsage, type AIEngine, type MarketplaceQuery, type OmniRouteMarketplace, type ProviderAuthType, type ProviderFreeStatus, type ProviderModelHealth } from "@npati/omniroute-adapter";
 import { AIPreferencesStore, type AICompressionMode, type AIMode } from "./ai-preferences";
 import type { AuthProvider } from "./auth";
 import { ResilientEmbeddingPipeline } from "./resilient-inference-pipeline";
 import { isAdministrator } from "./admin-access";
 
-const publicMarketplaceMessage = (error: unknown) => error instanceof Error ? error.message.replace(/OmniRoute/gi, "NPATI AI") : "Unexpected AI marketplace error";
+const publicMarketplaceMessage = (error: unknown) => error instanceof Error ? error.message.replace(/OmniRoute/gi, "Npati AI") : "Unexpected AI marketplace error";
 
 function sendError(reply: FastifyReply, error: unknown) {
   if (error instanceof OmniRouteError) {
-    return reply.code(error.status).send({ error: { code: error.code, message: error.message.replace(/OmniRoute/gi, "NPATI AI") } });
+    return reply.code(error.status).send({ error: { code: error.code, message: error.message.replace(/OmniRoute/gi, "Npati AI") } });
   }
   if (error instanceof AIAccessError) return reply.code(403).send({ error: { code: error.code, message: error.message } });
   const message = publicMarketplaceMessage(error);
@@ -33,6 +33,27 @@ async function authorize(auth: AuthProvider, request: FastifyRequest, permission
     throw new AIAccessError(`Missing permission: ${permission}`);
   }
   return scope;
+}
+
+/**
+ * The account's usage and model status for the opening read of Settings -> AI, started with the catalog. `ready()`
+ * gives what has arrived so far: a part still being read (or failed) is null, and the page then reads it alone.
+ */
+function openingInsights(marketplace: OmniRouteMarketplace) {
+  const result: { usage: AccountUsage | null; modelHealth: ProviderModelHealth[] | null } = { usage: null, modelHealth: null };
+  const done = Promise.all([
+    marketplace.accountUsage().then((value) => { result.usage = value; }, () => undefined),
+    marketplace.modelHealth().then((value) => { result.modelHealth = value; }, () => undefined),
+  ]);
+  return {
+    /** Never holds the answer for long: at most `graceMs` after the catalog is in. */
+    ready: async (graceMs = 150) => {
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      await Promise.race([done, new Promise((resolve) => { timer = setTimeout(resolve, graceMs); })]);
+      clearTimeout(timer);
+      return { ...result };
+    },
+  };
 }
 
 export function registerAIRoutes(app: FastifyInstance, marketplace: OmniRouteMarketplace, preferences: AIPreferencesStore, auth: AuthProvider, ai: AIEngine) {
@@ -171,8 +192,26 @@ export function registerAIRoutes(app: FastifyInstance, marketplace: OmniRouteMar
     try {
       // Breakers and connection lockouts of the whole installation (every account's connections): operators only.
       if (!isAdministrator(await authorize(auth, request, "workspace:read"))) return reply.code(403).send({ error: { code: "ADMIN_REQUIRED", message: "AI routing status is limited to administrators." } });
-      if (!ai.resilienceStatus) return reply.code(503).send({ error: { code: "OMNIROUTE_RESILIENCE_UNAVAILABLE", message: "NPATI AI routing status is unavailable" } });
+      if (!ai.resilienceStatus) return reply.code(503).send({ error: { code: "OMNIROUTE_RESILIENCE_UNAVAILABLE", message: "Npati AI routing status is unavailable" } });
       return await ai.resilienceStatus();
+    } catch (error) { return sendError(reply, error); }
+  });
+
+  // What the signed-in account's own AI key has used. Hosted: from its OmniRoute key; shared installation: unavailable.
+  app.get("/ai/usage", async (request, reply) => {
+    try {
+      await authorize(auth, request, "workspace:read");
+      reply.header("cache-control", "private, no-store");
+      return await marketplace.accountUsage();
+    } catch (error) { return sendError(reply, error); }
+  });
+
+  // Live state of the connected providers and their models. Hosted: the account's own connections only.
+  app.get("/ai/model-health", async (request, reply) => {
+    try {
+      await authorize(auth, request, "workspace:read");
+      reply.header("cache-control", "private, no-store");
+      return { providers: await marketplace.modelHealth() };
     } catch (error) { return sendError(reply, error); }
   });
 
@@ -196,11 +235,15 @@ export function registerAIRoutes(app: FastifyInstance, marketplace: OmniRouteMar
       const addedModelIds = stored.addedModels.map((model) => model.id);
       if (request.query.includeLibrary !== "true" || query.offset !== 0) return await marketplace.marketplace(query, addedModelIds);
       reply.header("cache-control", "private, no-store");
+      // Settings -> AI opens with this one request: the account's usage and model status are read at the same time as
+      // the catalog and come with it when ready. They never delay the library and the catalog (see openingInsights).
+      const insights = openingInsights(marketplace);
       try {
-        return { library: stored, catalog: await marketplace.marketplace(query, addedModelIds) };
+        const catalog = await marketplace.marketplace(query, addedModelIds);
+        return { library: stored, catalog, insights: await insights.ready() };
       } catch (error) {
         // The personal library remains available if the provider catalog temporarily fails.
-        return { library: stored, catalog: null, catalogError: publicMarketplaceMessage(error) };
+        return { library: stored, catalog: null, catalogError: publicMarketplaceMessage(error), insights: await insights.ready(0) };
       }
     } catch (error) { return sendError(reply, error); }
   });

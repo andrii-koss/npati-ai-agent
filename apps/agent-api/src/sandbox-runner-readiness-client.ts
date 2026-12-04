@@ -117,9 +117,10 @@ export class RunnerReadinessClient {
     const timer = setTimeout(() => controller.abort(), this.timeoutMs);
     try {
       const body = "{}";
-      const response = await this.transport(`${this.baseUrl}/v1/readiness`, {
+      const url = new URL(`${this.baseUrl}/v1/readiness`);
+      const response = await this.transport(url.toString(), {
         method: "POST",
-        headers: signRunnerRequest({ secret: this.secret, body, timestamp: this.now() }),
+        headers: signRunnerRequest({ secret: this.secret, body, timestamp: this.now(), method: "POST", path: url.pathname + url.search }),
         body,
         signal: controller.signal,
       });

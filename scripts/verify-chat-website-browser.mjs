@@ -11,7 +11,7 @@ mkdirSync(path.dirname(reportPath), { recursive: true });
 const { chromium } = await import(pathToFileURL(process.env.NPATI_DRILL_PLAYWRIGHT ?? path.join(root, "artifacts/async-step-8-browser/node_modules/playwright/index.mjs")).href);
 const executablePath = process.env.NPATI_DRILL_BROWSER ?? ["C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe", "C:/Program Files/Google/Chrome/Application/chrome.exe"].find(existsSync);
 const html = `<!doctype html><html><body><div id="root"></div><script type="module">
-import React from 'react'; import {createRoot} from 'react-dom/client'; import {BrowserRouter} from 'react-router-dom';
+import React from 'react'; import {createRoot} from 'react-dom/client'; import {BrowserRouter} from 'react-router';
 import {WorkspaceProvider,BusinessChatPage} from '/src/BusinessWorkspace.tsx'; import '/src/styles.css';
 import {I18nProvider} from '/src/i18n/index.tsx';
 createRoot(document.getElementById('root')).render(React.createElement(I18nProvider,null,React.createElement(BrowserRouter,null,

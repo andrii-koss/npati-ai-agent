@@ -1,0 +1,75 @@
+import type { CreatorsSchema } from "../../schema/creators";
+import { cabinetJa, settingsCardJa } from "./creators-cabinet";
+
+export const creatorsJa: CreatorsSchema = {
+  settingsCard: settingsCardJa,
+  cabinet: cabinetJa,
+  common: { kicker: "Creator Program", back: "戻る", loading: "読み込み中", retry: "再試行", unavailable: "このインストールでは Creator Program を利用できません。", loadFailed: "Creator Program のステータスを読み込めませんでした。" },
+  apply: {
+    title: "Creator Program に応募",
+    intro: "あなたのチャンネルについて教えてください。すべての応募は担当者が確認し、自動で付与されるものはありません。",
+    signInTitle: "応募するにはサインイン",
+    signInText: "応募は Npati アカウントに紐づきます。サインイン後、このフォームに戻ります。",
+    signIn: "Npati でサインイン",
+    formTitle: "応募内容",
+    required: "必須",
+    fields: {
+      displayName: "クリエイター名またはチャンネル名", displayNameHint: "視聴者に知られている名前。",
+      email: "メール", emailHint: "Npati アカウントのメールです。応募についてこのアドレスに連絡します。",
+      platform: "主なプラットフォーム", platformYoutube: "YouTube",
+      channelUrl: "チャンネル URL", channelUrlHint: "例: https://www.youtube.com/@yourchannel",
+      language: "コンテンツの言語", topic: "テーマ", topicHint: "例: スモールビジネス、プログラミング、生産性。",
+      about: "どんな内容を制作する予定ですか？", aboutHint: "Npati Agent を使って予定している動画について数文で（20〜1000 文字）。",
+    },
+    youtube: {
+      title: "YouTube チャンネルを接続",
+      text: "接続するとチャンネルを管理していることが確認できます。Npati はチャンネルの公開データのみを読み取り、Google のトークンは保存しません。",
+      connectAfter: "送信後すぐに Google で YouTube チャンネルを接続する",
+      notConfigured: "YouTube の接続はまだ利用できません。チャンネルは担当者が確認します。",
+      googleNotice: "Google から読み取り専用アクセスの確認を求められます。Google が Npati アプリの確認を終えるまでは警告が表示される場合がありますが、いつでも中止できます。",
+    },
+    consent: {
+      terms: "受け取った特典をコンテンツ内で開示することを含め、Creator Program の規約に同意します。",
+      termsLink: "規約を読む",
+      privacy: "応募データの利用方法に関するプライバシー通知を読みました。",
+      privacyLink: "プライバシー通知",
+    },
+    submit: "応募を送信", submitting: "送信中", openingGoogle: "チャンネル確認のため Google を開いています",
+    invalid: {
+      displayName: "クリエイター名またはチャンネル名を入力してください。", contentLanguage: "コンテンツの言語を選択してください。", contentTopic: "コンテンツのテーマを入力してください。",
+      channelUrl: "選んだプラットフォームのチャンネルまたはプロフィールのアドレスを入力してください。",
+      about: "予定しているコンテンツを 20〜1000 文字で説明してください。", acceptTerms: "応募するには Creator Program の規約に同意してください。",
+      acceptPrivacy: "プライバシー通知を読んだことを確認してください。",
+    },
+    errors: {
+      generic: "応募を送信できませんでした。もう一度お試しください。", network: "Npati に接続できません。接続を確認して再度お試しください。",
+      EMAIL_NOT_VERIFIED: "先に npati.com でメールアドレスを確認してから、もう一度応募を送信してください。",
+      TERMS_OUTDATED: "フォーム入力中に規約が変更されました。ページを再読み込みして確認してください。",
+      APPLICATION_EXISTS: "審査中の応募がすでにあります。", ALREADY_APPROVED: "すでに承認済みのクリエイターです。",
+      REAPPLY_COOLDOWN: "{{date}} 以降に再度応募できます。", CREATOR_ACCESS_REVOKED: "このアカウントのクリエイター権限は取り消されました。",
+      CREATOR_PROGRAM_DISABLED: "Creator Program は現在応募を受け付けていません。", ACCOUNT_NOT_ACTIVE: "このアカウントは応募できません。",
+      INVALID_CHANNEL: "チャンネルのアドレスを確認してください。", RATE_LIMITED: "試行回数が多すぎます。少し待ってから再度お試しください。",
+    },
+    existing: {
+      title: "応募内容", pending: "応募は審査中です。担当者が確認したらメールでお知らせします。",
+      approved: "承認済みのクリエイターです。", cooldown: "{{date}} 以降に再度応募できます。",
+      revoked: "このアカウントのクリエイター権限は取り消されました。", disabled: "Creator Program は現在応募を受け付けていません。", open: "クリエイター設定を開く",
+    },
+  },
+  status: {
+    title: "Creator Program", intro: "応募のステータスと接続済みのチャンネル。", application: "応募", submittedOn: "{{date}} に送信",
+    states: { pending: "審査中", approved: "承認済み", rejected: "不承認", withdrawn: "取り下げ" },
+    pendingText: "担当者が応募を確認しています。承認されるまでプランは変わりません。",
+    rejectedReason: "理由: {{reason}}", none: "まだ応募していません。", apply: "Creator Program に応募",
+    applied: "応募を送信しました。ステータス: 審査中。", youtubeTitle: "YouTube チャンネル", youtubeConnected: "接続済み",
+    youtubeNone: "まだチャンネルが接続されていません。", youtubeConnect: "YouTube チャンネルを接続",
+    youtubeNotConfigured: "YouTube の接続はまだ利用できません。チャンネルは担当者が確認します。",
+    youtubeReturned: "YouTube チャンネルが接続されました。", youtubeFailed: "YouTube チャンネルは接続されませんでした。",
+    youtubeReasons: {
+      access_denied: "Google での確認をキャンセルしました。", invalid_state: "確認リンクの有効期限が切れました。最初からやり直してください。",
+      channel_taken: "このチャンネルは別のアカウントに接続されています。", too_many_channels: "接続できるチャンネル数の上限に達しました。",
+      no_channel: "この Google アカウントには YouTube チャンネルがありません。", not_configured: "YouTube の接続はまだ利用できません。",
+      not_allowed: "このアカウントは現在チャンネルを接続できません。", google_error: "Google がアクセスを確認しませんでした。もう一度お試しください。",
+    },
+  },
+};

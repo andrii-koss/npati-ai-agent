@@ -5,12 +5,9 @@ import { registerBrowserSessionCookies } from "./browser-session";
 import { PasskeyService, PasskeyStore, registerPasskeyRoutes } from "./passkeys";
 import Fastify from "fastify";
 import path from "node:path";
-import { OmniRouteEngine, type OmniRouteMarketplace, type AIEngine } from "@npati/omniroute-adapter";
-import { type WebResearchService } from "@npati/web-research";
-import { type ServiceHealth } from "@npati/shared";
-import { type AuthContext, type WorkspaceStore } from "@npati/workspace";
-import { AuthenticationError, NpatiBackendAuthProvider, redactedRequestSerializer, type AuthProvider } from "./auth";
-import { type NpatiAuthClient } from "@npati/hub-connector";
+import { OmniRouteEngine } from "@npati/omniroute-adapter";
+import { PostgresWorkspaceStore, type AuthContext, type ReadPlanResourceLimit } from "@npati/workspace";
+import { AuthenticationError, NpatiBackendAuthProvider, redactedRequestSerializer } from "./auth";
 import { ProjectService } from "./project-service";
 import { MountedWorkspaceProvider } from "./mounted-workspace-provider";
 import { ProjectWorkspaceBaseResolver, type MountedFolderFlagPort } from "./workspace-base-resolver";
@@ -25,7 +22,6 @@ import { CosignImageSignatureVerifier } from "./sandbox-image-signature";
 import { type CodeSubagentOperationService, type CodeSubagentDetachedRunner } from "./code-subagent-operations";
 import { CodeWorkspaceRevisionGuard } from "./code-workspace-revision";
 import { FeatureFlagService } from "./feature-flags";
-import { type CodeAgentLimits } from "./code-agent-config";
 import { ProjectFileLeaseManager } from "./project-file-lock";
 import { ProjectPreviewService } from "./project-preview-service";
 import { registerReliabilityAndOperationsRoutes, globalAdmissionQueue } from "./reliability-and-operations-routes";
@@ -40,14 +36,8 @@ import { type McpIntegrationSource } from "./mcp-runtime-transport";
 import { EmailInboxRepository } from "./email-inbox-repository";
 import { EmailAgentTools } from "./email-agent-tools";
 import { EmailAttachmentStorage } from "./email-attachment-storage";
-import { type ObjectStorage } from "./object-storage";
-import { type FileMetadataRepository } from "./file-metadata";
-import { type StorageProtection } from "./storage-protection";
-import { type StorageReconcilerOptions } from "./storage-reconciler";
 import { SecurityPolicyViolation } from "./security-guardrails";
-import { type ActiveSessionRegistry } from "./distributed-session-registry";
 import { isSpreadsheetEditRequest, mapColumnDirectiveFromProposal } from "./chat-text-directives";
-import type { AuditLogService } from "./audit-log";
 import { createAuditServices } from "./audit-services";
 import { createCoreServices } from "./core-services";
 import { createDataBackendServices } from "./data-backend-services";
@@ -68,6 +58,13 @@ import { createAppChatOrchestration } from "./app-chat-orchestration";
 import { registerAppRoutesAndLifecycle } from "./app-routes-and-lifecycle";
 import type { GitWriteIntent } from "./code-git-write-policy";
 import { TenantAIProviders, aiProviderIsolationEnabled, installTenantScope, setProcessTenantProviders, tenantMarketplace, tenantScopedAuth } from "./ai-tenant-providers";
+import { AgentBillingService, billingErrorBody, findBillingError } from "./billing/billing-service";
+import { PlatformPool } from "./billing/platform-pool";
+import { PlatformAccess, setProcessPlatformAccess } from "./billing/platform-access";
+import { setCodeRunPlanLimit } from "./code-run-admission";
+import { registerPlatformRoutes as registerPlatformModelRoutes } from "./billing/platform-routes";
+import { billingBackendClientFromEnv } from "./billing/billing-backend-client";
+import { registerBillingAccountRoutes, registerBillingRoutes, startBillingMaintenance } from "./billing/billing-routes";
 export { isSpreadsheetEditRequest, mapColumnDirectiveFromProposal };
 
 function* boundedResponseChunks(value:string,maxCharacters=1_024){
@@ -81,67 +78,8 @@ function* boundedResponseChunks(value:string,maxCharacters=1_024){
 
 const AUDIT_SYSTEM_WORKSPACE = process.env.NPATI_WORKSPACE_ID ?? "dev-workspace";
 
-export interface AppConfig {
-  webDistDirectory?: string;
-  webOrigin?: string;
-  omnirouteBaseUrl?: string;
-  omnirouteApiKey?: string;
-  omnirouteManagementPassword?: string;
-  omnirouteTranscriptionModel?: string;
-  omnirouteTtsModel?: string;
-  omnirouteEmbeddingModel?: string;
-  omnirouteRerankModel?: string;
-  omnirouteVisionModel?: string;
-  dataDirectory?: string;
-  projectWorkspaceRoot?: string;
-
-  codeAgentLimits?: Partial<CodeAgentLimits>;
-  hubBaseUrl?: string;
-  hubApiKey?: string;
-  databaseUrl?: string;
-  workspaceStore?: WorkspaceStore;
-  auditLogService?: AuditLogService;
-  authProvider?: AuthProvider;
-  authClient?: NpatiAuthClient;
-  npatiBackendUrl?: string;
-  npatiJwtSecret?: string;
-  strictAuth?: boolean;
-  agentPublicDomain?: string;
-  messagingWebhookBaseUrl?: string;
-  agentVersion?: string;
-  deploymentType?: "self_hosted" | "npati_hosted";
-  hostedRegistrationToken?: string;
-  allowLegacyPasswordAuth?: boolean;
-  aiEngine?: AIEngine;
-  marketplace?: OmniRouteMarketplace;
-  crawlerBaseUrl?: string;
-  webResearch?: WebResearchService;
-  companyRunTimeoutMs?: number;
-  redisUrl?: string;
-  redisHealthCheck?: () => Promise<ServiceHealth>;
-  coreBackendHealthCheck?: () => Promise<ServiceHealth>;
-  browserUseWorkerUrl?: string;
-  browserUseInternalToken?: string;
-  objectStorage?: ObjectStorage;
-  fileMetadataRepository?: FileMetadataRepository;
-  storageProtection?: StorageProtection;
-  storageReconcilerOptions?: StorageReconcilerOptions;
-  activeSessionRegistry?: ActiveSessionRegistry;
-  projectSandbox?: ProjectSandboxService;
-}
-
-/**
- * Audit L2: which reverse proxies may set X-Forwarded-For. Unset = none (the socket address is the client), a number =
- * that many proxy hops, otherwise a comma-separated list of proxy addresses/CIDRs. Never "trust everyone" by default:
- * a directly exposed API would let any client choose its own IP for remote-token IP allowlists.
- */
-export function resolveTrustProxy(value: string | undefined): boolean | string[] | ((address: string, hop: number) => boolean) {
-  const raw = value?.trim();
-  if (!raw || raw === "false" || raw === "0") return false;
-  if (/^\d+$/.test(raw)) { const hops = Number(raw); return (_address: string, hop: number) => hop < hops; }
-  if (raw === "true") return true;
-  return raw.split(",").map((entry) => entry.trim()).filter(Boolean);
-}
+export { resolveTrustProxy, type AppConfig } from "./app-config";
+import { resolveTrustProxy, type AppConfig } from "./app-config";
 
 export function buildApp(config: AppConfig = {}) {
   const app = Fastify({ rewriteUrl: rewriteBrowserApiUrl, logger: process.env.NODE_ENV !== "test" ? {serializers:{req:redactedRequestSerializer},redact:{paths:["req.headers.authorization","req.headers.x-npati-api-key","req.body.password","req.body.apiKey","req.body.token","req.body.imapConfig.password","req.body.smtpConfig.password","req.body.imapConfig.accessToken","req.body.smtpConfig.accessToken","req.body.imapConfig.refreshToken","req.body.smtpConfig.refreshToken","req.body.imapConfig.clientSecret","req.body.smtpConfig.clientSecret"],censor:"[REDACTED]"}} : false, bodyLimit: 30 * 1024 * 1024, trustProxy: resolveTrustProxy(process.env.NPATI_TRUST_PROXY) });
@@ -712,6 +650,45 @@ export function buildApp(config: AppConfig = {}) {
     async (ctx, action, details) => { app.log.info({ audit: action, userId: ctx.userId, workspaceId: ctx.workspaceId, ...details }, action); });
   // Audit L6: short-lived single-path tickets replace the session token in URLs.
   registerStreamTicketRoutes(app, authProvider);
+  // NPATI Agent billing (docs/billing-plans-credits-platform-models.md): credits need Postgres; without it the
+  // routes answer 503 and platform models stay unavailable instead of unmetered.
+  const billingPool = config.databaseUrl ? (workspaceStore as unknown as { pool?: import("pg").Pool }).pool : undefined;
+  const billingBackend = billingBackendClientFromEnv();
+  const billing = billingPool ? new AgentBillingService(billingPool, billingBackend) : undefined;
+  if (billing && !selfHosted) {
+    const readPlanLimit: ReadPlanResourceLimit = (context, resource) => billing.resourceLimit(context.userId, resource);
+    if (workspaceStore instanceof PostgresWorkspaceStore) workspaceStore.setPlanResourceLimits(readPlanLimit);
+    dataBackendRepository?.setPlanResourceLimits(readPlanLimit);
+  }
+  registerBillingRoutes(app, { auth: authProvider, billing, eventsSecret: process.env.AGENT_BILLING_EVENTS_SECRET,
+    backendUrl: config.npatiBackendUrl ?? process.env.NPATI_BACKEND_URL ?? process.env.NPATI_HUB_BASE_URL });
+  registerBillingAccountRoutes(app, { auth: authProvider, billing });
+  // NPATI platform models (AI mode "NPATI Auto"): hosted installations with per-account provider isolation only.
+  const platformPool = billingPool ? new PlatformPool(billingPool, sharedMarketplace) : undefined;
+  const platformAccess = platformPool && billing && providerIsolation ? new PlatformAccess(platformPool, billing, workspaceStore) : undefined;
+  setProcessPlatformAccess(platformAccess);
+  // Npati Code on NPATI's servers: the plan's monthly run allowance (own models included). Hosted installations only.
+  setCodeRunPlanLimit(billing && providerIsolation ? {
+    assert: (ticket) => billing.assertCodeRunAllowed(ticket.userId),
+    claim: (ticket) => billing.claimCodeRun(ticket),
+    discardUnstarted: (ticket) => billing.discardUnstartedCodeRun(ticket.userId, ticket.sessionId),
+  } : undefined);
+  registerPlatformModelRoutes(app, {
+    auth: authProvider,
+    pool: platformPool,
+    access: platformAccess,
+    billingBackend: selfHosted ? undefined : billing?.backendClient,
+    hasOwnKey: async (ctx) => Boolean(await tenantProviders?.keyFor(ctx)),
+    libraryModel: async (ctx, modelId) => {
+      const found = (await aiPreferences.get(ctx)).addedModels.find((model) => model.id === modelId);
+      return found ? { id: found.id, providerId: found.providerId, name: found.name, capabilities: found.capabilities ?? [] } : undefined;
+    },
+    ownConnection: async (ctx, providerId) => (await tenantProviders?.connectionFor(ctx, providerId))?.connectionId,
+  });
+  if (billing && process.env.NODE_ENV !== "test") {
+    const stopBilling = startBillingMaintenance(billing, app.log);
+    app.addHook("onClose", async () => stopBilling());
+  }
   // Audit L5: without a configured web origin a production API answers same-origin only instead of reflecting any origin.
   app.register(cors, { origin: config.webOrigin ?? (process.env.NODE_ENV === "production" ? false : true) });
   app.setErrorHandler((error, _request, reply) => {
@@ -725,6 +702,8 @@ export function buildApp(config: AppConfig = {}) {
         error: { code: error.code, reasonCode: error.reasonCode, message: error.message },
       });
     }
+    const billingRefusal = findBillingError(error);
+    if (billingRefusal) return reply.code(billingRefusal.status).send({ error: billingErrorBody(billingRefusal) });
     return reply.send(error);
   });
 
@@ -821,7 +800,7 @@ export function buildApp(config: AppConfig = {}) {
     app, config, log: app.log, boundedResponseChunks, aiEngine, hub, workspaceStore, researchBundle,
     objectStorage, redisHealthCheck, coreBackendHealthCheck, agent, authProvider,
     discoverRuntimeMcpCapabilities, featureFlagService, mcpRuntimeCapabilities,
-    activeContextResolver, chatFiles, browserTool, projectMediaService, activeChatStreams, companyRuntime, getAIContext, marketplace,
+    activeContextResolver, chatFiles, browserTool, projectMediaService, mediaWorkspace: projectWorkspace, activeChatStreams, companyRuntime, getAIContext, marketplace,
     persistAutomaticCompanyMemory, projectOrchestrator, runBusinessMessage, runNeutralMessage,
     codeService, projectService, projectTerminalEvents, codeRbacForRun, codeProjectTrust, codeSessionRunExecutor, codeRunAdmission,
     codeBackgroundRuns, codeSessionInbox, projectSandbox, projectPreviewService, projectBrowserQaService, codeRunCancellation,

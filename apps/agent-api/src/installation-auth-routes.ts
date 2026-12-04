@@ -15,6 +15,13 @@ const failure = (reply: FastifyReply, error: unknown) => reply.code(Number((erro
   error: { code: "INSTALLATION_AUTH_FAILED", message: error instanceof Error ? error.message : "Installation authorization failed" },
 });
 
+/** A Creator Program link code ("cr" + 4–16 letters or digits), or null. */
+export function creatorReferralCode(value: unknown): string | null {
+  if (typeof value !== "string") return null;
+  const code = value.trim().toLowerCase();
+  return /^cr[0-9a-z]{4,16}$/.test(code) ? code : null;
+}
+
 export function registerInstallationAuthRoutes(app: FastifyInstance, options: {
   authClient?: NpatiAuthClient;
   store: InstallationAuthStore;
@@ -26,7 +33,7 @@ export function registerInstallationAuthRoutes(app: FastifyInstance, options: {
   const { authClient, store } = options;
   const unavailable = (reply: FastifyReply) => {
     if (authClient?.startInstallationPairing && authClient.exchangeInstallationDeviceCode && authClient.createInstallationSession) return false;
-    reply.code(503).send({ success: false, error: { code: "NPATI_BACKEND_UNAVAILABLE", message: "Central NPATI backend is not configured." } });
+    reply.code(503).send({ success: false, error: { code: "NPATI_BACKEND_UNAVAILABLE", message: "Central Npati backend is not configured." } });
     return true;
   };
   const registerGet = (path: string, handler: (request: FastifyRequest, reply: FastifyReply) => Promise<unknown>) => {
@@ -49,16 +56,20 @@ export function registerInstallationAuthRoutes(app: FastifyInstance, options: {
     } });
   });
 
-  registerPost("/auth/installation/start", async (_request, reply) => {
+  registerPost<{ referralCode?: unknown }>("/auth/installation/start", async (request, reply) => {
     if (unavailable(reply)) return;
     const state = await store.load();
+    const deploymentType = options.deploymentType ?? "self_hosted";
+    // Creator Program link of the visitor (?ref=cr…), hosted Agent only. Not trusted: the backend resolves and checks it.
+    const referralCode = deploymentType === "npati_hosted" ? creatorReferralCode(request.body?.referralCode) : null;
     try {
       const data = await authClient!.startInstallationPairing!({
         installationId: state.installationId,
         domain: options.publicDomain ?? null,
         version: options.version ?? null,
-        deploymentType: options.deploymentType ?? "self_hosted",
+        deploymentType,
         hostedRegistrationToken: options.hostedRegistrationToken,
+        ...(referralCode ? { referralCode } : {}),
       });
       return reply.code(201).send({ success: true, data });
     } catch (error) { return failure(reply, error); }
@@ -86,7 +97,7 @@ export function registerInstallationAuthRoutes(app: FastifyInstance, options: {
     if (unavailable(reply)) return;
     const browserSession = await store.getBrowserSession(cookie(request));
     if (!browserSession) return reply.code(401).send({
-      success: false, error: { code: "LOCAL_SESSION_REQUIRED", message: "Reconnect this browser to the NPATI installation." },
+      success: false, error: { code: "LOCAL_SESSION_REQUIRED", message: "Reconnect this browser to the Npati installation." },
     });
     try { return reply.send({ success: true, data: await authClient!.createInstallationSession!(browserSession.installationToken) }); }
     catch (error) { return failure(reply, error); }

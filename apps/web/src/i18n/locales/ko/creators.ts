@@ -1,0 +1,75 @@
+import type { CreatorsSchema } from "../../schema/creators";
+import { cabinetKo, settingsCardKo } from "./creators-cabinet";
+
+export const creatorsKo: CreatorsSchema = {
+  settingsCard: settingsCardKo,
+  cabinet: cabinetKo,
+  common: { kicker: "Creator Program", back: "뒤로", loading: "불러오는 중", retry: "다시 시도", unavailable: "이 설치 환경에서는 Creator Program을 사용할 수 없습니다.", loadFailed: "Creator Program 상태를 불러오지 못했습니다." },
+  apply: {
+    title: "Creator Program 신청",
+    intro: "채널을 소개해 주세요. 모든 신청서는 사람이 검토하며 자동으로 부여되는 것은 없습니다.",
+    signInTitle: "신청하려면 로그인하세요",
+    signInText: "신청서는 Npati 계정에 연결됩니다. 로그인 후 이 양식으로 돌아옵니다.",
+    signIn: "Npati로 로그인",
+    formTitle: "신청서",
+    required: "필수",
+    fields: {
+      displayName: "크리에이터 또는 채널 이름", displayNameHint: "시청자가 알고 있는 이름입니다.",
+      email: "이메일", emailHint: "Npati 계정의 이메일입니다. 신청과 관련해 이 주소로 연락드립니다.",
+      platform: "주요 플랫폼", platformYoutube: "YouTube",
+      channelUrl: "채널 URL", channelUrlHint: "예: https://www.youtube.com/@yourchannel",
+      language: "콘텐츠 언어", topic: "주제", topicHint: "예: 소상공인, 프로그래밍, 생산성.",
+      about: "어떤 콘텐츠를 만들 계획인가요?", aboutHint: "Npati Agent로 계획 중인 영상에 대해 몇 문장으로 적어 주세요(20~1000자).",
+    },
+    youtube: {
+      title: "YouTube 채널 연결",
+      text: "연결하면 채널을 직접 관리한다는 것이 확인됩니다. Npati는 채널의 공개 데이터만 읽으며 Google 토큰을 보관하지 않습니다.",
+      connectAfter: "보낸 직후 Google로 내 YouTube 채널 연결하기",
+      notConfigured: "YouTube 연결은 아직 사용할 수 없습니다. 채널은 사람이 확인합니다.",
+      googleNotice: "Google에서 읽기 전용 액세스를 확인하라는 요청이 표시됩니다. Google이 Npati 앱 확인을 마치기 전까지 경고가 표시될 수 있으며, 언제든지 중단할 수 있습니다.",
+    },
+    consent: {
+      terms: "받은 혜택을 콘텐츠에 공개하는 것을 포함하여 Creator Program 약관에 동의합니다.",
+      termsLink: "약관 읽기",
+      privacy: "신청 데이터가 어떻게 사용되는지에 대한 개인정보 고지를 읽었습니다.",
+      privacyLink: "개인정보 고지",
+    },
+    submit: "신청서 보내기", submitting: "보내는 중", openingGoogle: "채널 확인을 위해 Google을 여는 중",
+    invalid: {
+      displayName: "크리에이터 또는 채널 이름을 입력하세요.", contentLanguage: "콘텐츠 언어를 선택하세요.", contentTopic: "콘텐츠 주제를 입력하세요.",
+      channelUrl: "선택한 플랫폼의 채널 또는 프로필 주소를 입력하세요.",
+      about: "계획 중인 콘텐츠를 20~1000자로 설명하세요.", acceptTerms: "신청하려면 Creator Program 약관에 동의하세요.",
+      acceptPrivacy: "개인정보 고지를 읽었음을 확인하세요.",
+    },
+    errors: {
+      generic: "신청서를 보내지 못했습니다. 다시 시도하세요.", network: "Npati에 연결할 수 없습니다. 연결을 확인한 후 다시 시도하세요.",
+      EMAIL_NOT_VERIFIED: "먼저 npati.com에서 이메일 주소를 확인한 다음 신청서를 다시 보내세요.",
+      TERMS_OUTDATED: "양식을 작성하는 동안 약관이 변경되었습니다. 페이지를 새로고침하여 확인하세요.",
+      APPLICATION_EXISTS: "이미 검토 중인 신청서가 있습니다.", ALREADY_APPROVED: "이미 승인된 크리에이터입니다.",
+      REAPPLY_COOLDOWN: "{{date}} 이후에 다시 신청할 수 있습니다.", CREATOR_ACCESS_REVOKED: "이 계정의 크리에이터 권한이 취소되었습니다.",
+      CREATOR_PROGRAM_DISABLED: "Creator Program은 현재 신청을 받지 않습니다.", ACCOUNT_NOT_ACTIVE: "이 계정은 신청할 수 없습니다.",
+      INVALID_CHANNEL: "채널 주소를 확인하세요.", RATE_LIMITED: "시도 횟수가 너무 많습니다. 잠시 후 다시 시도하세요.",
+    },
+    existing: {
+      title: "신청서", pending: "신청서를 검토 중입니다. 담당자가 확인하면 이메일로 알려 드립니다.",
+      approved: "승인된 크리에이터입니다.", cooldown: "{{date}} 이후에 다시 신청할 수 있습니다.",
+      revoked: "이 계정의 크리에이터 권한이 취소되었습니다.", disabled: "Creator Program은 현재 신청을 받지 않습니다.", open: "크리에이터 설정 열기",
+    },
+  },
+  status: {
+    title: "Creator Program", intro: "신청 상태와 연결된 채널입니다.", application: "신청", submittedOn: "{{date}}에 보냄",
+    states: { pending: "검토 중", approved: "승인됨", rejected: "승인되지 않음", withdrawn: "철회됨" },
+    pendingText: "담당자가 신청서를 검토하고 있습니다. 승인 전까지 요금제는 변경되지 않습니다.",
+    rejectedReason: "사유: {{reason}}", none: "아직 신청하지 않았습니다.", apply: "Creator Program 신청",
+    applied: "신청서를 보냈습니다. 상태: 검토 중.", youtubeTitle: "YouTube 채널", youtubeConnected: "연결됨",
+    youtubeNone: "아직 연결된 채널이 없습니다.", youtubeConnect: "YouTube 채널 연결",
+    youtubeNotConfigured: "YouTube 연결은 아직 사용할 수 없습니다. 채널은 사람이 확인합니다.",
+    youtubeReturned: "YouTube 채널이 연결되었습니다.", youtubeFailed: "YouTube 채널이 연결되지 않았습니다.",
+    youtubeReasons: {
+      access_denied: "Google에서 확인을 취소했습니다.", invalid_state: "확인 링크가 만료되었습니다. 다시 시작하세요.",
+      channel_taken: "이 채널은 다른 계정에 연결되어 있습니다.", too_many_channels: "연결할 수 있는 최대 채널 수에 도달했습니다.",
+      no_channel: "이 Google 계정에는 YouTube 채널이 없습니다.", not_configured: "YouTube 연결은 아직 사용할 수 없습니다.",
+      not_allowed: "이 계정은 지금 채널을 연결할 수 없습니다.", google_error: "Google이 액세스를 확인하지 않았습니다. 다시 시도하세요.",
+    },
+  },
+};

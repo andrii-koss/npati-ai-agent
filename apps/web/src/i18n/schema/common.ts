@@ -9,6 +9,12 @@ export interface ProjectSectionSchema {
 
 export interface CommonSchema {
     save: string;
+    pageError: {
+      title: string;
+      description: string;
+      retry: string;
+      reload: string;
+    };
     cancel: string;
     delete: string;
     edit: string;

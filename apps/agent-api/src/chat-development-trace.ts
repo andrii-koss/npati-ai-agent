@@ -157,6 +157,7 @@ async function readDevelopmentTrace(store: WorkspaceStore, ctx: AuthContext, pro
   const run = recordedRun ? {...recordedRun,status:normalizeCodeRunStatus(recordedRun.status,recordedRun.details?.stopReason)} : null;
   if (run && (run.workspaceId !== ctx.workspaceId || run.projectId !== process.projectId || run.sessionId !== process.sessionId)) return progress;
   const calls = new Map<string, DevelopmentProcessProgressItem>();
+  let automaticRoute = false;
   if (run) {
     const activity = await store.listCodeActivityEvents({ companyId: process.companyId, runId: run.runId, limit: 200 });
     // Read all metadata pages rather than silently losing early calls on long runs.
@@ -167,6 +168,7 @@ async function readDevelopmentTrace(store: WorkspaceStore, ctx: AuthContext, pro
       if(!page.length || page.at(-1)?.id===last.id) break;
       activity.push(...page);
     }
+    automaticRoute = activity.some(event => event.kind === "run_activity" && event.payload.automaticRoute === true);
     activity.sort((a,b)=>(executionTimestamp(a.createdAt) ?? 0)-(executionTimestamp(b.createdAt) ?? 0) || a.id.localeCompare(b.id));
     for(const event of activity) {
       const p=event.payload;
@@ -237,7 +239,7 @@ async function readDevelopmentTrace(store: WorkspaceStore, ctx: AuthContext, pro
         result: output ?? live?.result, resultTruncated: replay?.truncated === true || live?.resultTruncated,
         durationMs: started !== undefined && finished !== undefined && finished >= started ? finished - started : live?.durationMs,
         error: string(data.error) ?? string(object(result.error).message) ?? live?.error, errorCode: call.errorCode ?? string(replay?.errorCode) ?? live?.errorCode,
-        agentId: string(input.agentId) ?? string(run.details.agentId) ?? (typeof run.details.agentType === "string" ? run.details.agentType + " " + run.runId.slice(0, 8) : "NPATI Coding Agent"),
+        agentId: string(input.agentId) ?? string(run.details.agentId) ?? (typeof run.details.agentType === "string" ? run.details.agentType + " " + run.runId.slice(0, 8) : "Npati Coding Agent"),
       }));
     }
     // Some older runs only have Activity metadata, not write-ahead call records.
@@ -296,5 +298,11 @@ async function readDevelopmentTrace(store: WorkspaceStore, ctx: AuthContext, pro
     if (run.status === "completed" && event.stage === "preview") continue;
     if ((!event.runId || event.runId === run.runId) && (event.status === "running" || event.status === "active")) event.status = run.status === "waiting_for_user" ? "waiting_for_approval" : run.status === "completed" ? "completed" : run.status === "cancelled" ? "cancelled" : "failed";
   }
-  return Array.from(new Map([...progress, ...calls.values()].map(item => [item.id, item])).values()).sort((a, b) => Date.parse(a.at) - Date.parse(b.at) || (a.sequence ?? 0) - (b.sequence ?? 0) || a.id.localeCompare(b.id));
+  const events = Array.from(new Map([...progress, ...calls.values()].map(item => [item.id, item])).values()).sort((a, b) => Date.parse(a.at) - Date.parse(b.at) || (a.sequence ?? 0) - (b.sequence ?? 0) || a.id.localeCompare(b.id));
+  if (!automaticRoute) return events;
+  return events.map(item => item.runId === run?.runId ? {
+    ...item,
+    title: /^Model call\s/.test(item.title) ? "Model call" : item.title,
+    ...(item.modelUsage ? { modelUsage: { ...item.modelUsage, model: undefined, provider: undefined } } : {}),
+  } : item);
 }

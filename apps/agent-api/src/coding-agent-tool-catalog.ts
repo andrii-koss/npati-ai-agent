@@ -187,6 +187,7 @@ export async function offeredToolsForRun(input: {
     requireImplementation: input.run.requireImplementation === true,
     imageCount: input.run.images?.length ?? 0,
     dataBackendAttached: input.run.toolContext?.dataBackendAttached === true,
+    dataModelRequested: input.run.toolContext?.dataModelRequested === true,
     dataStudioEnabled: input.dataStudioEnabled,
   });
   const visible = new Set(decision.visible);

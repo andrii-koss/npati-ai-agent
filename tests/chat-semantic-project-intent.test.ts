@@ -117,6 +117,26 @@ describe("semantic project routing", () => {
     expect(f.chat).not.toHaveBeenCalled();
   });
 
+  it.each([
+    "додай до таблиці, інформацію, про створений цей сайт, блоки фото, відео якого формату.",
+    "я тобі в чат завантажив таблицю, і попросив змінити саму таблицю, і у таблицю додати інформацію про цей сат, у саму таблицю.",
+    "Add details about the HTML table on this website to the attached spreadsheet.",
+  ])("uses the attached workbook as the edit target in a project chat: %s", async message => {
+    const f = fixture({ intent: "EDIT_WEBSITE", confidence: 0.99, targets: [] });
+    const result = await f.resolve(auth, { message, activeProjectId: "project", attachmentNames: ["bouquets.xlsx"] });
+    expect(result).toMatchObject({ decision: { intent: "CHAT" }, spreadsheetEdit: true, coreRoute: { format: "table" } });
+    expect(f.chat).not.toHaveBeenCalled();
+  });
+
+  it("keeps an explicit website edit when a workbook is attached as input", async () => {
+    const f = fixture({ intent: "EDIT_WEBSITE", confidence: 0.99, targets: [] });
+    const result = await f.resolve(auth, { message: "Update the HTML table on the website using the attached spreadsheet.",
+      activeProjectId: "project", attachmentNames: ["bouquets.xlsx"] });
+    expect(result.decision.intent).toBe("EDIT_WEBSITE");
+    expect(result.spreadsheetEdit).toBeUndefined();
+    expect(JSON.parse(f.chat.mock.calls[0]![0].messages[1]!.content)).toMatchObject({ attachmentNames: ["bouquets.xlsx"] });
+  });
+
   it.each([{ message: "Add a database table", activeProjectId: undefined }, { message: "Add a column", activeProjectId: "project" }])(
     "retains semantic project/data routing despite a spreadsheet when explicitly requested: %j", async input => {
       const f = fixture({ intent: "ADD_DATA_MODEL", confidence: 0.99, targets: [] });

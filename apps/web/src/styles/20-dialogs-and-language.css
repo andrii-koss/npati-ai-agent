@@ -74,6 +74,24 @@
   color: var(--npati-red, #e11d2e);
 }
 
+.npati-language-trigger.icon-only {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  background: var(--npati-gray-50);
+  border-color: var(--npati-gray-100);
+}
+
+.npati-language-trigger.icon-only:hover,
+.npati-language-trigger.icon-only.open {
+  background: #eeeef0;
+  border-color: #dedee2;
+}
+
+.npati-language-trigger.icon-only:hover .npati-language-globe { color: #52525b; }
+
 .npati-language-current-label {
   letter-spacing: 0.04em;
   font-size: 11px;
@@ -237,15 +255,6 @@
 }
 
 /* Sidebar Footer language area */
-.sidebar-footer-row {
-  margin-top: auto;
-  padding: 12px 14px;
-  border-top: 1px solid rgba(0, 0, 0, 0.06);
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
-
 /* ==========================================================================
    Email AI Inbox Scoped Styles (.email-inbox-*)
    ========================================================================== */

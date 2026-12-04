@@ -4,18 +4,36 @@ export const business = {
   "aiMarketplace": {
     "eyebrow": "Configurações · IA",
     "title": "Provedor de IA",
-    "description": "Conecte provedores de IA e escolha os modelos que o NPATI Agent pode usar.",
+    "description": "Conecte provedores de IA e escolha os modelos que o Npati Agent pode usar.",
     "stats": {
       "providersAvailable": "provedores disponíveis",
       "modelsAvailable": "modelos disponíveis",
       "providersConnected": "provedores conectados",
       "modelsAdded": "modelos adicionados"
     },
+    "usage": {
+      "requestsToday": "pedidos hoje",
+      "requestsWeek": "pedidos esta semana",
+      "tokensMonth": "tokens este mês",
+      "costMonth": "custo este mês",
+      "unpriced": "{{count}} pedidos a modelos sem preço"
+    },
+    "health": {
+      "label": "Estado do modelo",
+      "healthy": "Disponível",
+      "degraded": "Instável",
+      "rateLimited": "Limite de pedidos",
+      "modelLocked": "Em pausa",
+      "authFailed": "Chave recusada",
+      "providerDown": "Fornecedor indisponível",
+      "connectionBlocked": "Ligação bloqueada",
+      "unknown": "Estado desconhecido"
+    },
     "routing": {
       "kicker": "Modo de IA",
       "manualTitle": "Modelo manual",
       "autoTitle": "IA automática",
-      "manualDesc": "O NPATI usa apenas o modelo selecionado em Meus modelos.",
+      "manualDesc": "O Npati usa apenas o modelo selecionado em Meus modelos.",
       "autoDesc": "Rota Npati: {{route}}",
       "automatic": "Automático",
       "recommended": "Recomendado",
@@ -48,7 +66,7 @@ export const business = {
       "heading": "Meus modelos",
       "addedCount": "{{count}} adicionados",
       "emptyTitle": "Nenhum modelo adicionado ainda.",
-      "emptyDesc": "Conecte um provedor, explore seus modelos e adicione os que o NPATI deve usar.",
+      "emptyDesc": "Conecte um provedor, explore seus modelos e adicione os que o Npati deve usar.",
       "defaultBadge": "PADRÃO",
       "setDefault": "Definir como padrão",
       "remove": "Remover"
@@ -65,7 +83,7 @@ export const business = {
       "noFoundDesc": "Tente outra pesquisa ou filtro.",
       "exploreProviders": "Explorar provedores",
       "engineUnavailable": "Mecanismo de IA indisponível",
-      "engineErrorPrefix": "O NPATI Agent não consegue carregar os provedores no momento.",
+      "engineErrorPrefix": "O Npati Agent não consegue carregar os provedores no momento.",
       "retry": "Tentar novamente",
       "loadingProviders": "Carregando provedores…"
     },
@@ -193,7 +211,7 @@ export const business = {
       "noModelsTitle": "Nenhum modelo retornado.",
       "noModelsDescConnected": "Tente atualizar os modelos ou verifique a conexão do provedor.",
       "noModelsDescNotConnected": "Conecte este provedor para descobrir os modelos disponíveis.",
-      "addToNpati": "Adicionar ao NPATI",
+      "addToNpati": "Adicionar ao Npati",
       "added": "Adicionado",
       "connectFirst": "Conecte primeiro",
       "connectionHealthy": "A conexão está funcionando",
@@ -225,7 +243,7 @@ export const business = {
       "openProviderSignIn": "Abrir login do provedor ↗",
       "openProviderDoc": "Abrir documentação do provedor ↗",
       "optional": "opcional",
-      "notConfiguredRuntime": "Este provedor não pode ser configurado no ambiente NPATI atual.",
+      "notConfiguredRuntime": "Este provedor não pode ser configurado no ambiente Npati atual.",
       "readyToConnect": "Pronto para conectar",
       "credentialsRequired": "Credenciais necessárias",
       "loginRequired": "Login necessário",
@@ -236,7 +254,7 @@ export const business = {
     },
     "oauthCallback": {
       "completing": "Concluindo a conexão do provedor…",
-      "missingCode": "O retorno não contém o fluxo ou o código de autorização. Volte ao NPATI e cole a URL de retorno.",
+      "missingCode": "O retorno não contém o fluxo ou o código de autorização. Volte ao Npati e cole a URL de retorno.",
       "success": "Conectado com sucesso",
       "failed": "A conexão OAuth falhou",
       "closeWindow": "Você pode fechar esta janela e voltar ao catálogo de provedores de IA.",
@@ -246,12 +264,12 @@ export const business = {
   "businessSettings": {
     "eyebrow": "Configurações · Negócio",
     "title": "Perfis de negócios",
-    "description": "Gerencie os perfis de negócios, mercados, públicos e contexto operacional que o NPATI usa nas conversas e recomendações.",
+    "description": "Gerencie os perfis de negócios, mercados, públicos e contexto operacional que o Npati usa nas conversas e recomendações.",
     "newBusinessTitle": "Novo negócio",
     "newBusinessCopy": "Crie um perfil completo de negócio manualmente. Você pode atualizar todos os campos depois.",
     "editDraftCopy": "Edite os detalhes salvos desta ideia de negócio.",
-    "editCopy": "Mantenha corretos e completos os fatos do negócio usados pelo NPATI.",
-    "loadingCopy": "Gerencie o contexto do negócio que o NPATI usa nas conversas e recomendações.",
+    "editCopy": "Mantenha corretos e completos os fatos do negócio usados pelo Npati.",
+    "loadingCopy": "Gerencie o contexto do negócio que o Npati usa nas conversas e recomendações.",
     "notFoundError": "Este negócio não existe ou não está disponível para seu usuário.",
     "backToSettings": "Voltar às configurações",
     "backToProfiles": "Voltar aos perfis de negócios",
@@ -261,7 +279,7 @@ export const business = {
       "businessProfiles": "perfis de negócios",
       "allActiveDesc": "Todos os perfis ativos e rascunhos",
       "activeBusinesses": "negócios ativos",
-      "readyToUse": "Pronto para usar com o NPATI Agent",
+      "readyToUse": "Pronto para usar com o Npati Agent",
       "setupDrafts": "rascunhos de configuração",
       "awaitingCompletion": "Perfis aguardando conclusão",
       "currentContext": "contexto atual",
@@ -274,7 +292,7 @@ export const business = {
     },
     "empty": {
       "title": "Ainda não há perfis de negócios",
-      "description": "Crie o primeiro perfil de negócio para fornecer ao NPATI o contexto necessário para recomendações relevantes."
+      "description": "Crie o primeiro perfil de negócio para fornecer ao Npati o contexto necessário para recomendações relevantes."
     },
     "card": {
       "setupDraft": "Rascunho de configuração",
@@ -301,7 +319,7 @@ export const business = {
     },
     "form": {
       "sectionTitle": "Perfil do negócio",
-      "sectionDesc": "Forneça ao NPATI contexto suficiente para recomendações relevantes. Você pode aprimorar isso depois.",
+      "sectionDesc": "Forneça ao Npati contexto suficiente para recomendações relevantes. Você pode aprimorar isso depois.",
       "businessName": "Nome do negócio",
       "businessNamePlaceholder": "Nome do negócio",
       "optionalForNow": "Opcional por enquanto",
@@ -503,7 +521,7 @@ export const business = {
     "runtime": {
       "kicker": "Ambiente de execução",
       "title": "Delegar uma tarefa",
-      "subtitle": "O agente principal planeja via A2A; a execução usa NPATI Auto, Pipeline ou Fusion.",
+      "subtitle": "O agente principal planeja via A2A; a execução usa Npati Auto, Pipeline ou Fusion.",
       "taskPlaceholder": "Dê uma tarefa à sua empresa de IA (ex.: auditar ofertas de concorrentes, sintetizar o perfil de cliente ideal e gerar planos de marketing)...",
       "executionMode": "Modo de execução:",
       "autoMode": "Automático pelo agente principal",
@@ -539,7 +557,7 @@ export const business = {
     "knowledge": {
       "kicker": "Contexto",
       "title": "Conhecimento da empresa",
-      "subtitle": "Documentos privados no MinIO, vetores semânticos e reclassificação do NPATI.",
+      "subtitle": "Documentos privados no MinIO, vetores semânticos e reclassificação do Npati.",
       "documentsTitle": "Documentos de conhecimento",
       "uploadDoc": "Enviar documento",
       "uploading": "Enviando...",
@@ -597,11 +615,11 @@ export const business = {
       "description": "Descrição",
       "ai": "IA",
       "model": "Modelo",
-      "autoNpati": "Automático  -  NPATI",
+      "autoNpati": "Automático  -  Npati",
       "fallbackModel": "Modelo alternativo",
       "loadingModels": "Carregando modelos conectados...",
       "couldNotLoadModels": "Não foi possível carregar os modelos conectados:",
-      "noModelsHint": "Nenhum modelo em Meus modelos. O modo automático usa o roteamento NPATI; adicione modelos em Provedores de IA.",
+      "noModelsHint": "Nenhum modelo em Meus modelos. O modo automático usa o roteamento Npati; adicione modelos em Provedores de IA.",
       "instructions": "Instruções",
       "systemInstruction": "Instrução do sistema",
       "promptGuidelines": "Diretrizes de instruções",

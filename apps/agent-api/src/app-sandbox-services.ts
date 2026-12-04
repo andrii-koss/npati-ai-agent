@@ -13,7 +13,8 @@ import { DataStudioUiService } from "./data-studio/studio-service";
 import { AgentDataStudioService } from "./data-studio/agent-data-service";
 import { ProjectTerminalEventsRepository } from "./project-terminal-events";
 import { ProjectSandboxService } from "./project-sandbox-service";
-import { RemoteSandboxProvider, projectRuntimeMode } from "./sandbox-provider";
+import { projectRuntimeMode } from "./sandbox-provider";
+import { SandboxManager, createConfiguredSandboxProvider } from "./sandbox-manager";
 import { createCompanyProjectCleanup, startProjectOrphanSweep } from "./project-orphan-sweep";
 
 export interface AppSandboxServicesDeps {
@@ -91,14 +92,14 @@ export function createAppSandboxServices(deps: AppSandboxServicesDeps) {
           projectWorkspace,
           projectAuthService as never,
           promoteService,
-          dataBackendService ? async (ctx, companyId, projectId, name) => {
+          dataBackendService ? async (ctx, companyId, projectId, name, replaceSharedBackendId) => {
             const result = await dataBackendService.ensureForProject(ctx, companyId, projectId, name, async backend => {
               await projectAuthService?.ensureInitialized(ctx, backend, "dev");
               const environment = await projectApiGatewayService?.getSandboxEnvironment(ctx, companyId, projectId) ?? {};
               const origin = process.env.NPATI_WEB_ORIGIN;
               if (origin) await dataStudioService?.registerPreviewCorsOrigin(ctx, companyId, projectId, "dev", new URL(origin).origin);
               return environment;
-            });
+            }, replaceSharedBackendId);
             const environment = result.environment ?? {};
             if (result.created) {
               const setting = await workspaceStore.getUserSetting(ctx, "chat-development-processes:v1");
@@ -128,17 +129,17 @@ export function createAppSandboxServices(deps: AppSandboxServicesDeps) {
   let projectSandbox: ProjectSandboxService | undefined = initialProjectSandbox;
   const sandboxRunnerUrl = process.env.NPATI_SANDBOX_RUNNER_URL;
   const sandboxRunnerSecret = process.env.NPATI_SANDBOX_RUNNER_SECRET;
-  const runnerClient = !projectSandbox && sandboxRunnerUrl && sandboxRunnerSecret
-    ? new RemoteSandboxProvider(
-        sandboxRunnerUrl,
-        sandboxRunnerSecret,
-        undefined,
-        undefined,
-        projectRuntimeMode({
+  // One runner, or a Sandbox Manager over NPATI_SANDBOX_NODES with placements in Postgres (sandbox audit 2026-11-24, stage 2).
+  const runnerClient = !projectSandbox
+    ? createConfiguredSandboxProvider({
+        pool: config.databaseUrl ? (workspaceStore as unknown as { pool?: Pool }).pool : undefined,
+        deploymentType: config.deploymentType,
+        runtimeMode: process.env.NPATI_SANDBOX_NODES ? undefined : projectRuntimeMode({
           ...process.env,
           ...(config.deploymentType ? { NPATI_DEPLOYMENT_TYPE: config.deploymentType } : {}),
         }),
-      )
+        log: (message) => log.warn(message),
+      })
     : undefined;
   if (runnerClient) {
     projectSandbox = new ProjectSandboxService(
@@ -203,6 +204,17 @@ export function createAppSandboxServices(deps: AppSandboxServicesDeps) {
       }, 60_000)
     : undefined;
   sandboxRetentionTimer?.unref();
+
+  // Sandbox audit 2026-11-24, stage 5: placements follow what the nodes really hold.
+  const sandboxReconcileTimer = runnerClient instanceof SandboxManager
+    ? setInterval(() => {
+        void runnerClient.reconcile().then(async (result) => {
+          if (result.removed.length) log.info({ removed: result.removed.length, checked: result.checked }, "sandbox_placements_reconciled");
+          log.debug({ nodes: await runnerClient.capacityReport() }, "sandbox_node_capacity");
+        }).catch((error) => log.warn({ err: error }, "sandbox_reconcile_failed"));
+      }, Math.max(60_000, (Number(process.env.NPATI_SANDBOX_RECONCILE_SECONDS) || 600) * 1000))
+    : undefined;
+  sandboxReconcileTimer?.unref();
 
   // A project gone from the database leaves no files: deleting a company removes its projects first, and a sweep
   // removes whatever an earlier deletion left in the API workspace or the runner. NPATI_PROJECT_ORPHAN_SWEEP=off stops it.

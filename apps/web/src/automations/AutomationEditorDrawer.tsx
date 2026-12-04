@@ -1,11 +1,13 @@
 import type { FormEvent } from "react";
 import { useTranslation } from "../i18n";
 import type { Agent, CronPreset } from "./types";
+import { RecordCompanyField, type RecordCompanyFieldProps } from "../record-company-field";
 
 export interface AutomationEditorDrawerProps {
   isOpen: boolean;
   onClose: () => void;
   editingId: string | null;
+  creation: RecordCompanyFieldProps;
   formName: string;
   setFormName: (val: string) => void;
   formDescription: string;
@@ -27,6 +29,7 @@ export function AutomationEditorDrawer({
   isOpen,
   onClose,
   editingId,
+  creation,
   formName,
   setFormName,
   formDescription,
@@ -68,6 +71,7 @@ export function AutomationEditorDrawer({
           </button>
         </header>
         <form onSubmit={onSave}>
+          {!editingId && <RecordCompanyField {...creation} label={t("nav.company")} placeholder={t("automations.selectCompanyAria")} disabled={saving} />}
           <section>
             <h3>{t("automations.editor.taskParamsHeading")}</h3>
             <label>
@@ -148,7 +152,7 @@ export function AutomationEditorDrawer({
             <button type="button" className="button-secondary" onClick={onClose}>
               {t("automations.editor.cancelBtn")}
             </button>
-            <button className="button-primary automations-action-primary" disabled={saving}>
+            <button className="button-primary automations-action-primary" disabled={saving || (!editingId && !creation.value)}>
               {saving ? t("automations.editor.savingBtn") : t("automations.editor.saveBtn")}
             </button>
           </footer>

@@ -15,7 +15,7 @@ function engine(route: { coreCapability: string | null; coreMutation: boolean },
         return { content: "", toolCalls: [{ id: "route", type: "function", function: { name: "npati_classify_chat_intent", arguments: JSON.stringify(args) } }] };
       }
       const system = request.messages[0];
-      if (system?.role !== "system" || !String(system.content).startsWith("You are NPATI Agent")) return { content: "{}" };
+      if (system?.role !== "system" || !String(system.content).startsWith("You are Npati Agent")) return { content: "{}" };
       main.push(request);
       request.onTextDelta?.("2 + 2 ");
       request.onTextDelta?.("= 4");

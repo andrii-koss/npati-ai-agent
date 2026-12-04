@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useCallback } from "react";
+import React, { useLayoutEffect, useState, useCallback } from "react";
 import { readPreviewSide } from "./PreviewSideButton";
 
 export const SPLIT_STORAGE_KEY = "npati_live_preview_split_ratio";
@@ -33,7 +33,7 @@ export function LivePreviewSplitResizer({
   const [isDragging, setIsDragging] = useState(false);
 
   // Sync ratio to CSS custom properties on documentElement
-  useEffect(() => {
+  useLayoutEffect(() => {
     document.documentElement.style.setProperty("--chat-split-ratio", `${ratio}%`);
     document.documentElement.style.setProperty("--preview-split-ratio", `${100 - ratio}%`);
     try {

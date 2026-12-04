@@ -1,4 +1,6 @@
+import { ArrowLeft, KeyRound, ShieldCheck } from "lucide-react";
 import { useCallback, useContext, useEffect, useState } from "react";
+import { Link } from "react-router";
 import { I18nContextRef } from "./i18n";
 import { registerPasskey } from "./passkey-step-up";
 
@@ -48,35 +50,57 @@ export function SecurityPage() {
   };
 
   const date = (value: string | null) => value ? new Date(value).toLocaleString(isUk ? "uk-UA" : undefined) : "—";
+  const backLabel = isUk ? "Назад до налаштувань" : "Back to settings";
+
   return (
-    <section className="settings-page security-settings-page">
-      <header>
-        <h1>{isUk ? "Безпека" : "Security"}</h1>
-        <p>{isUk
-          ? "Passkey підтверджує дії, після яких лишаються довготривалі доступи: створення API-ключів і токенів, показ збережених паролів і секретів. Без нього ці дії недоступні з браузера."
-          : "A passkey confirms actions that leave long-lived access behind: creating API keys and tokens, revealing saved passwords and secrets. Without one, these actions are unavailable in the browser."}</p>
+    <main className="ai-marketplace security-settings-page">
+      <header className="marketplace-hero">
+        <div>
+          <p className="eyebrow">{isUk ? "Налаштування" : "Settings"}</p>
+          <h1>
+            <Link to="/settings" className="marketplace-back-button" aria-label={backLabel} title={backLabel}>
+              <ArrowLeft size={20} strokeWidth={2.5} aria-hidden="true" />
+            </Link>
+            <span>{isUk ? "Безпека" : "Security"}</span>
+          </h1>
+          <p>{isUk
+            ? "Passkey підтверджує дії, після яких лишаються довготривалі доступи: створення API-ключів і токенів, показ збережених паролів і секретів. Без нього ці дії недоступні з браузера."
+            : "A passkey confirms actions that leave long-lived access behind: creating API keys and tokens, revealing saved passwords and secrets. Without one, these actions are unavailable in the browser."}</p>
+        </div>
       </header>
-      {!supported && <p className="settings-warning">{isUk ? "Цей браузер не підтримує passkey." : "This browser does not support passkeys."}</p>}
-      <div className="security-passkey-add">
-        <input value={name} onChange={(event) => setName(event.target.value)} maxLength={80} placeholder={isUk ? "Назва (наприклад, «Ноутбук»)" : "Name (for example, \"Laptop\")"} aria-label={isUk ? "Назва passkey" : "Passkey name"} />
-        <button type="button" className="button-primary" disabled={busy || !supported} onClick={() => void add()}>{isUk ? "Додати passkey" : "Add a passkey"}</button>
-      </div>
-      {message && <p role="status">{message}</p>}
-      {items === null ? <p>{isUk ? "Завантаження…" : "Loading…"}</p> : items.length === 0 ? (
-        <p>{isUk ? "Passkey ще не додано." : "No passkey yet."}</p>
-      ) : (
-        <table className="security-passkey-table">
-          <thead><tr><th>{isUk ? "Назва" : "Name"}</th><th>{isUk ? "Додано" : "Added"}</th><th>{isUk ? "Останнє використання" : "Last used"}</th><th /></tr></thead>
-          <tbody>
-            {items.map((passkey) => (
-              <tr key={passkey.id}>
-                <td>{passkey.name}</td><td>{date(passkey.createdAt)}</td><td>{date(passkey.lastUsedAt)}</td>
-                <td><button type="button" className="button-secondary" disabled={busy} onClick={() => void remove(passkey)}>{isUk ? "Видалити" : "Remove"}</button></td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      )}
-    </section>
+
+      <section className="security-passkey-panel" aria-labelledby="security-passkeys-heading">
+        <h2 id="security-passkeys-heading">
+          <span className="security-passkey-icon"><ShieldCheck size={20} aria-hidden="true" /></span>
+          {isUk ? "Ключі доступу" : "Passkeys"}
+        </h2>
+        {!supported && <p className="security-passkey-notice">{isUk ? "Цей браузер не підтримує passkey." : "This browser does not support passkeys."}</p>}
+        <div className="security-passkey-add">
+          <input value={name} onChange={(event) => setName(event.target.value)} maxLength={80} placeholder={isUk ? "Назва (наприклад, «Ноутбук»)" : "Name (for example, \"Laptop\")"} aria-label={isUk ? "Назва passkey" : "Passkey name"} />
+          <button type="button" className="button-primary" disabled={busy || !supported} onClick={() => void add()}>
+            <KeyRound size={17} aria-hidden="true" />
+            {isUk ? "Додати passkey" : "Add a passkey"}
+          </button>
+        </div>
+        {message && <p className="security-passkey-notice" role="status">{message}</p>}
+        {items === null ? <p>{isUk ? "Завантаження…" : "Loading…"}</p> : items.length === 0 ? (
+          <p className="security-passkey-empty">{isUk ? "Passkey ще не додано." : "No passkey yet."}</p>
+        ) : (
+          <div className="security-passkey-table-wrap">
+            <table className="security-passkey-table">
+              <thead><tr><th>{isUk ? "Назва" : "Name"}</th><th>{isUk ? "Додано" : "Added"}</th><th>{isUk ? "Останнє використання" : "Last used"}</th><th /></tr></thead>
+              <tbody>
+                {items.map((passkey) => (
+                  <tr key={passkey.id}>
+                    <td>{passkey.name}</td><td>{date(passkey.createdAt)}</td><td>{date(passkey.lastUsedAt)}</td>
+                    <td><button type="button" className="button-secondary" disabled={busy} onClick={() => void remove(passkey)}>{isUk ? "Видалити" : "Remove"}</button></td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
+    </main>
   );
 }

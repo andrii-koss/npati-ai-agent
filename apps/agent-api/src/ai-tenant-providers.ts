@@ -10,21 +10,20 @@
  * Self-hosted installations keep one shared provider pool (the owner's) unless NPATI_AI_PROVIDER_ISOLATION=per_user.
  */
 import type { FastifyInstance, FastifyRequest } from "fastify";
-import { currentOmniRouteCredential, withOmniRouteCredential, type AIProviderSummary, type OmniRouteCredential, type OmniRouteMarketplace, type ProviderConnectInput } from "@npati/omniroute-adapter";
+import { currentOmniRouteCredential, withOmniRouteCredential, type AccountUsage, type AIProviderSummary, type OmniRouteCredential, type OmniRouteMarketplace, type ProviderConnectInput, type ProviderModelHealth } from "@npati/omniroute-adapter";
 import { CryptoVault, type AuthContext, type WorkspaceStore } from "@npati/workspace";
 import type { AuthProvider } from "./auth";
 import type { AIPreferencesStore } from "./ai-preferences";
+import { currentPlatformAccess } from "./billing/platform-access";
 
 export const TENANT_PROVIDERS_SETTING = "ai.tenant-providers";
 
 export interface TenantConnection { providerId: string; connectionId: string; createdAt: string }
 interface TenantProviderRecord { keyId?: string; key?: string; connections: TenantConnection[] }
-interface TenantScope extends OmniRouteCredential { account?: AuthContext }
+interface TenantScope extends OmniRouteCredential { account?: AuthContext; platform?: true }
 
 export function aiProviderIsolationEnabled(deploymentType?: string, env: NodeJS.ProcessEnv = process.env): boolean {
-  if (env.NPATI_AI_PROVIDER_ISOLATION === "per_user") return true;
-  if (env.NPATI_AI_PROVIDER_ISOLATION === "shared") return false;
-  return deploymentType === "npati_hosted";
+  return deploymentType === "npati_hosted" || env.NPATI_AI_PROVIDER_ISOLATION === "per_user";
 }
 
 export class TenantProviderError extends Error {
@@ -33,10 +32,10 @@ export class TenantProviderError extends Error {
 
 /** Connection modes an account can bring on a hosted installation: its own API key, nothing on the server's network. */
 export function tenantConnectable(provider: Pick<AIProviderSummary, "authType" | "local" | "connectionMode" | "credentialOptional">): string | null {
-  if (provider.local || provider.authType === "local" || provider.connectionMode === "local") return "Local providers run on the server and are not available on the hosted service.";
+  if (provider.local || provider.authType === "local" || provider.connectionMode === "local" || provider.connectionMode === "local_cli" || provider.connectionMode === "embedded_service") return "Local providers run on the server and are not available on the hosted service.";
   if (provider.authType === "oauth" || provider.connectionMode === "oauth") return "Sign-in providers are not available on the hosted service yet. Use a provider with an API key.";
   if (provider.authType === "web_session" || provider.connectionMode === "web_session") return "Browser-session providers are not available on the hosted service.";
-  if (provider.authType === "none" || provider.credentialOptional) return "Providers without a key of your own are not available on the hosted service.";
+  if (provider.authType !== "api_key" || provider.credentialOptional || (provider.connectionMode !== "api_key" && provider.connectionMode !== "cloud_agent")) return "Only providers with a personal API key are available on the hosted service.";
   return null;
 }
 
@@ -85,6 +84,11 @@ export class TenantAIProviders {
     return key;
   }
 
+  /** The id of the account's OmniRoute key (never the key itself), or undefined while it has none. */
+  async keyIdFor(ctx: AuthContext): Promise<string | undefined> {
+    return (await this.read(ctx)).record.keyId;
+  }
+
   async resolveAutoModel(ctx: AuthContext): Promise<string | undefined> {
     return (await this.deps.preferences.get(ctx)).routing.defaultModelId ?? undefined;
   }
@@ -93,9 +97,9 @@ export class TenantAIProviders {
     const refusal = tenantConnectable(provider);
     if (refusal) throw new TenantProviderError(refusal, 400, "PROVIDER_NOT_AVAILABLE");
     // The provider's own endpoint only: an address of the caller's choosing would make the server call it.
-    if (input.baseUrl?.trim()) throw new TenantProviderError("A custom endpoint is not available on the hosted service.", 400, "CUSTOM_ENDPOINT_NOT_ALLOWED");
+    if (input.baseUrl?.trim() || Object.keys(input.providerSpecificData ?? {}).length) throw new TenantProviderError("A custom endpoint is not available on the hosted service.", 400, "CUSTOM_ENDPOINT_NOT_ALLOWED");
     if (await this.connectionFor(ctx, provider.id)) throw new TenantProviderError("This provider is already connected to your account.", 409, "ALREADY_CONNECTED");
-    const result = await this.deps.marketplace.connect(provider.id, { apiKey: input.apiKey, ...(input.providerSpecificData ? { providerSpecificData: input.providerSpecificData } : {}) }, { ownedBy: ctx.userId });
+    const result = await this.deps.marketplace.connect(provider.id, { apiKey: input.apiKey }, { ownedBy: ctx.userId });
     try {
       await this.update(ctx, async (record) => {
         const connections = [...record.connections.filter((item) => item.providerId !== provider.id), { providerId: provider.id, connectionId: result.connectionId, createdAt: new Date().toISOString() }];
@@ -175,33 +179,50 @@ export function tenantMarketplace(base: OmniRouteMarketplace, providers: () => T
     return ctx;
   };
   const own = async () => { const ctx = account(); return ctx ? registry().connections(ctx) : []; };
+  const allowed = (provider: AIProviderSummary) => {
+    const refusal = tenantConnectable(provider);
+    if (refusal) throw new TenantProviderError(refusal, 404, "PROVIDER_NOT_FOUND");
+    return provider;
+  };
   const sso = "Sign-in providers are not available on the hosted service yet. Use a provider with an API key.";
   const overrides: Record<string, unknown> = {
     async marketplace(query: Parameters<OmniRouteMarketplace["marketplace"]>[0] = {}, addedModelIds: string[] = []) {
       const connections = await own();
-      const connectedTab = query.tab === "connected";
-      const listing = await base.marketplace(connectedTab ? { ...query, tab: undefined, offset: 0, limit: 1000 } : query, addedModelIds);
-      let visible = listing.providers.map((provider) => registry().view(provider, connections));
-      let pagination = listing.pagination;
-      if (connectedTab) {
-        const all = visible.filter((provider) => provider.connected);
-        const offset = Math.max(0, query.offset ?? 0), limit = Math.max(1, query.limit ?? 24);
-        visible = all.slice(offset, offset + limit);
-        pagination = { offset, limit, returned: visible.length, total: all.length, hasMore: offset + visible.length < all.length };
-      }
-      return { ...listing, providers: visible, pagination,
-        counts: { ...listing.counts, connected: connections.length },
-        overview: { ...listing.overview, connectedProviders: connections.length } };
+      return base.marketplace(query, addedModelIds, (provider) => tenantConnectable(provider) ? null : registry().view(provider, connections));
     },
     async provider(providerId: string, refresh?: boolean) {
-      return registry().view(await base.provider(providerId, refresh), await own());
+      return registry().view(allowed(await base.provider(providerId, refresh)), await own());
+    },
+    async models(providerId: string, addedModelIds: string[] = [], refresh = false) {
+      const connections = await own();
+      return base.models(providerId, addedModelIds, refresh, (provider) => registry().view(allowed(provider), connections));
     },
     async connect(providerId: string, input: ProviderConnectInput) {
       return registry().connect(required(), await base.provider(providerId, true), input);
     },
     async disconnect(providerId: string) { return registry().disconnect(required(), providerId); },
-    async test(providerId: string) { return registry().test(required(), providerId); },
-    async refreshModels(providerId: string) { return registry().refreshModels(required(), providerId); },
+    async test(providerId: string) {
+      const ctx = required();
+      allowed(await base.provider(providerId));
+      return registry().test(ctx, providerId);
+    },
+    async refreshModels(providerId: string) {
+      const ctx = required();
+      allowed(await base.provider(providerId));
+      return registry().refreshModels(ctx, providerId);
+    },
+    // The usage tiles show only inference on the account?s own provider key.
+    async accountUsage(): Promise<AccountUsage> {
+      const ctx = required();
+      const keyId = await registry().keyIdFor(ctx);
+      if (keyId) return base.keyUsage(keyId);
+      const empty = { requests: 0, totalTokens: 0, cachedTokens: 0, costUsd: 0, unpricedRequests: 0 };
+      return { available: true, generatedAt: new Date().toISOString(), today: empty, week: empty, month: empty };
+    },
+    async modelHealth(): Promise<ProviderModelHealth[]> {
+      const connections = await registry().connections(required());
+      return connections.length ? base.modelHealth(connections.map((item) => item.connectionId)) : [];
+    },
     async startOAuth() { throw new TenantProviderError(sso, 400, "PROVIDER_NOT_AVAILABLE"); },
     async pollOAuth() { throw new TenantProviderError(sso, 400, "PROVIDER_NOT_AVAILABLE"); },
     async completeOAuth() { throw new TenantProviderError(sso, 400, "PROVIDER_NOT_AVAILABLE"); },
@@ -226,11 +247,18 @@ export function installTenantScope(app: FastifyInstance) {
 }
 
 async function fillScope(scope: TenantScope, ctx: AuthContext, providers: TenantAIProviders) {
-  // One request belongs to one account: a second, different identity never takes over the first one's key.
-  if (scope.account && accountKey(scope.account) !== accountKey(ctx)) return;
+  // Keep the same account and meter when a handler authenticates more than once in one request.
+  if (scope.account) return;
   scope.account = ctx;
-  scope.apiKey = await providers.keyFor(ctx).catch(() => undefined);
+  const ownKey = await providers.keyFor(ctx).catch(() => undefined);
+  scope.apiKey = ownKey;
   scope.resolveAutoModel = () => providers.resolveAutoModel(ctx);
+  delete scope.resolveAutoCandidates;
+  delete scope.meter;
+  delete scope.platform;
+  // NPATI Auto (docs/billing-plans-credits-platform-models.md, section 7): the platform pool, metered with credits.
+  const platform = await currentPlatformAccess()?.scopeFor(ctx, Boolean(ownKey)).catch(() => null);
+  if (platform) Object.assign(scope, platform);
 }
 
 /** The same AuthProvider, recording the authenticated account in the request scope. */
@@ -264,6 +292,15 @@ export async function runAsAccount<T>(providers: TenantAIProviders | undefined, 
 // request — automations, inbound messages, email drafts, webhook runs — reaches the AI as its owning account.
 let processProviders: TenantAIProviders | undefined;
 export function setProcessTenantProviders(providers: TenantAIProviders | undefined) { processProviders = providers; }
+
+/**
+ * Records an account the request did not authenticate through the AuthProvider (an in-process messaging turn) in the
+ * request scope, exactly as tenantScopedAuth does: its own key, NPATI Auto platform access and credit meter.
+ */
+export async function scopeRequestAccount(ctx: AuthContext): Promise<void> {
+  const scope = currentOmniRouteCredential() as TenantScope | null | undefined;
+  if (scope && processProviders) await fillScope(scope, ctx, processProviders);
+}
 
 /** Runs `fn` as `ctx`'s account, unless the current scope already belongs to it (then nothing changes). */
 export async function asAccount<T>(ctx: AuthContext, fn: () => Promise<T>): Promise<T> {

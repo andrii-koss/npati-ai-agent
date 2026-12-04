@@ -60,6 +60,8 @@ export interface NpatiInstallationPairingInput {
   version?: string | null;
   deploymentType?: "self_hosted" | "npati_hosted";
   hostedRegistrationToken?: string;
+  /** Creator Program link code the visitor arrived with; the backend accepts it from the official hosted Agent only. */
+  referralCode?: string;
 }
 
 export interface NpatiInstallationPairing {

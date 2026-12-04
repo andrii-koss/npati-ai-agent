@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import React, { act } from "react";
 import { createRoot } from "react-dom/client";
-import { MemoryRouter } from "react-router-dom";
+import { MemoryRouter } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ChatProjectPreviewCard, ChatProjectThumbnailsContext } from "../ChatProjectPreviewCard";
 import type { ProjectCardData } from "@npati/shared";
@@ -26,6 +26,25 @@ describe("ChatProjectPreviewCard", () => {
     await act(async () => root!.render(<MemoryRouter><ChatProjectThumbnailsContext.Provider value={{ '["company","bundled-project"]': dataUrl }}><ChatProjectPreviewCard card={card} /></ChatProjectThumbnailsContext.Provider></MemoryRouter>));
     expect(host.querySelector(".chat-preview-card-thumbnail-img")?.getAttribute("src")).toBe(dataUrl);
     expect(fetch.mock.calls.some(([url]) => url.endsWith("/qa/thumbnail"))).toBe(false);
+  });
+
+  it.each(["data:image/webp;base64,UklGRg==", null])("checks for the thumbnail of a finished Astro card missing from the chat bundle (%s)", async (dataUrl) => {
+    vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+    let finish!: (response: Response) => void;
+    const screenshot = new Promise<Response>(resolve => { finish = resolve; });
+    const fetchMock = vi.fn(async (url: string) => url.endsWith("/qa/thumbnail") ? screenshot : Response.json({ isRunning: true }));
+    vi.stubGlobal("fetch", fetchMock);
+    const host = document.createElement("div"); document.body.append(host); root = createRoot(host);
+    const card: ProjectCardData = { id: dataUrl ? "astro-with-image" : "astro-no-image", companyId: "company", name: "Blog", framework: "Astro", kind: "code_project", status: "completed", lastBuildStatus: "ready", previewUrl: "/preview/blog" };
+    await act(async () => root!.render(<MemoryRouter><ChatProjectThumbnailsContext.Provider value={{}}><ChatProjectPreviewCard card={card} /></ChatProjectThumbnailsContext.Provider></MemoryRouter>));
+    const preview = host.querySelector(".chat-project-preview-card");
+    expect(preview).not.toBeNull();
+    expect(preview?.querySelector(".chat-preview-card-svg")).toBeNull();
+    expect(fetchMock.mock.calls.filter(([url]) => url.endsWith("/qa/thumbnail"))).toEqual([[`/api/companies/company/projects/${card.id}/qa/thumbnail`, expect.anything()]]);
+    await act(async () => finish(Response.json({ thumbnail: dataUrl ? { dataUrl } : null })));
+    expect(host.querySelector(".chat-project-preview-card")).toBe(preview);
+    expect(preview?.querySelector("img")?.getAttribute("src") ?? null).toBe(dataUrl);
+    expect(Boolean(preview?.querySelector(".chat-preview-card-svg"))).toBe(!dataUrl);
   });
   it("renders Website project card matching design specifications", async () => {
     Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });

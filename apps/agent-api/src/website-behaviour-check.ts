@@ -1,5 +1,7 @@
 import type { BrowserQaAction, BrowserQaInteraction } from "@npati/workspace";
+import { chatNotice, chatNoticeCode, chatNoticeList, type CompanyChatLanguage } from "@npati/shared";
 import type { BrowserQaReportResult } from "./project-browser-qa-service";
+import { browserNoticeCopy } from "./website-browser-notice-i18n";
 
 /**
  * Behaviour check for requests that must keep behaviour ("винеси картку в компонент без зміни поведінки", "refactor").
@@ -107,18 +109,11 @@ export async function compareBehaviour(baseline: BehaviourBaseline, inspect: Beh
 }
 
 /** What the user reads: which control behaves differently, in their language. */
-export function behaviourMessage(language: string, outcome: { findings: BehaviourFinding[]; checked: number }): string {
-  const uk = language === "uk", ru = language === "ru";
+export function behaviourMessage(language: CompanyChatLanguage, outcome: { findings: BehaviourFinding[]; checked: number }): string {
+  const copy = browserNoticeCopy[language];
   if (!outcome.findings.length) {
-    return uk ? `Перевірка поведінки: ${outcome.checked} кнопок після зміни працюють так само, як до неї.`
-      : ru ? `Проверка поведения: ${outcome.checked} кнопок после изменения работают так же, как до него.`
-      : `Behaviour check: ${outcome.checked} buttons work the same as before the change.`;
+    return chatNotice(copy.behaviourPassed, `**${copy.checked}** · ${new Intl.NumberFormat(language).format(outcome.checked)}`);
   }
-  const head = uk ? "Зміна мала зберегти поведінку, але перевірка в браузері знайшла відмінності, які не вдалося виправити автоматично:"
-    : ru ? "Изменение должно было сохранить поведение, но проверка в браузере нашла отличия, которые не удалось исправить автоматически:"
-    : "The change had to keep behaviour, but the browser check found differences that could not be fixed automatically:";
-  const line = (finding: BehaviourFinding) => uk ? `- Кнопка «${finding.label}»: до зміни після натискання було «…${finding.before}…», тепер «…${finding.after}…».`
-    : ru ? `- Кнопка «${finding.label}»: до изменения после нажатия было «…${finding.before}…», теперь «…${finding.after}…».`
-    : `- Button "${finding.label}": before the change a click showed "…${finding.before}…", now "…${finding.after}…".`;
-  return [head, ...outcome.findings.map(line)].join("\n");
+  const items = outcome.findings.map(finding => `${chatNoticeCode(finding.label)} · **${copy.before}** ${chatNoticeCode(finding.before || "–")} · **${copy.after}** ${chatNoticeCode(finding.after || "–")}`);
+  return chatNotice(copy.behaviourFailed, chatNoticeList(items));
 }

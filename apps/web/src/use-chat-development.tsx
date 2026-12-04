@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { chatOpenData, currentChatConversationId, isChatPage, type ChatProjectThumbnails } from "./chat-open";
 import { developmentIsActive, requestsDevelopmentRestore, planChatDevelopment, createDevelopmentAssistantIntro, type DevelopmentProcess, type DevelopmentTarget } from "@npati/shared";
-import { useNavigate, useSearchParams } from "react-router-dom";
+import { useLocation, useNavigate, useSearchParams } from "react-router";
 import { api } from "./business-workspace-shared";
 import type { CodeChatSession } from "./code-inbox-client";
 import { watchDevelopmentTrace } from "./chat-development-stream";
@@ -16,6 +16,7 @@ export function useChatDevelopment(options: {
   latestProjectId?: string;
 }) {
   const navigate = useNavigate(); const [search] = useSearchParams();
+  const { pathname } = useLocation();
   const { language } = useTranslation();
   const queryProjectId = search.get("project") ?? undefined; const root = search.get("developmentRoot");
   const [processes, setProcesses] = useState<DevelopmentProcess[]>([]);
@@ -46,7 +47,8 @@ export function useChatDevelopment(options: {
     ?? (queryProjectId ? processes.find(p => p.projectId === queryProjectId) : undefined);
   const projectId = runningInChat?.projectId ?? latestWorked?.projectId ?? queryProjectId ?? currentProcess?.projectId;
   // Opening a project from Settings first moves to its own chat; a message sent meanwhile would be cut off by that move.
-  const [openingProjectChat, setOpeningProjectChat] = useState(false);
+  const linkCompanyId = search.get("company");
+  const openingProjectChat = pathname === "/chat" && Boolean(queryProjectId && linkCompanyId && !root && !options.conversationId && !options.busy);
   const previousStatuses = useRef(new Map<string, string>());
   const pendingReload = useRef(false);
   const followUps = useRef<number[]>([]);
@@ -84,7 +86,7 @@ export function useChatDevelopment(options: {
     const generation = snapshotGeneration.current;
     const task = async () => { let readConversation: string | null = null; try {
     // The chat page's single open request already carries this chat's processes; later reads ask only for this
-    // chat's and running processes. A project link still needs the full list to find that project's chat.
+    // chat's and running processes.
     const conversationId = callbacks.current.conversationId ?? currentChatConversationId();
     readFor.current = conversationId; readConversation = conversationId;
     const shared = opening && conversationId && isChatPage() ? chatOpenData(conversationId) : null;
@@ -112,8 +114,8 @@ export function useChatDevelopment(options: {
   // The chat id arriving after the first read of the same page chat needs no second read.
   useEffect(() => {
     const conversationId = options.conversationId ?? currentChatConversationId();
-    if ((conversationId || queryProjectId) && readFor.current !== conversationId) void refresh(true).catch(() => {});
-  }, [options.conversationId, queryProjectId]);
+    if (!openingProjectChat && (conversationId || queryProjectId) && readFor.current !== conversationId) void refresh(true).catch(() => {});
+  }, [options.conversationId, queryProjectId, openingProjectChat]);
   useEffect(() => {
     // A chat without development processes needs no polling and no live stream; a started process turns them on.
     if (!live) return;
@@ -148,16 +150,13 @@ export function useChatDevelopment(options: {
     // Websites links recover a dedicated development chat, even after its previous chat was deleted. Only a project named
     // by the address is such a link: a new chat learns the project its own reply creates before it learns its own id, and
     // moving away then aborted that reply and cancelled the run (V6 step 07, a game never built).
-    const companyId = search.get("company");
-    if (!queryProjectId || !companyId || options.conversationId || root || options.busy) return;
+    if (!openingProjectChat) return;
     let cancelled = false;
-    setOpeningProjectChat(true);
-    void api<{ url: string }>("/chat/development/project", { method: "POST", body: JSON.stringify({ companyId, projectId: queryProjectId }) })
+    void api<{ url: string }>("/chat/development/project", { method: "POST", body: JSON.stringify({ companyId: linkCompanyId, projectId: queryProjectId }) })
       .then(data => { if (!cancelled) navigate(data.url, { replace: true }); })
-      .catch(error => { if (!cancelled) callbacks.current.onError(error instanceof Error ? error.message : "Could not restore project chat"); })
-      .finally(() => { if (!cancelled) setOpeningProjectChat(false); });
-    return () => { cancelled = true; setOpeningProjectChat(false); };
-  }, [queryProjectId, root, options.conversationId, options.busy, search, navigate]);
+      .catch(error => { if (!cancelled) callbacks.current.onError(error instanceof Error ? error.message : "Could not restore project chat"); });
+    return () => { cancelled = true; };
+  }, [openingProjectChat, queryProjectId, linkCompanyId, navigate]);
   useEffect(() => {
     const process = processes.find(p => p.projectId === projectId && p.sessionId && p.conversationId === options.conversationId);
     if (process?.inboxEnabled && process.sessionId && process.sessionId !== options.boundSessionId && options.conversationId) callbacks.current.onSession({ companyId: process.companyId, projectId: process.projectId!, sessionId: process.sessionId, inboxEnabled: true }, options.conversationId);

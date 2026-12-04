@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Link, useSearchParams } from "react-router-dom";
+import { Link, useSearchParams } from "react-router";
 import { useTranslation } from "./i18n";
 import { CodeSettingsPage } from "./CodeSettingsPage";
 import type { Provider } from "./ai-marketplace-types";
@@ -35,7 +35,7 @@ const DEFAULT_BUILTIN: BuiltInAgent = {
   builtIn: true,
   connected: true,
   category: "built-in",
-  description: "Built-in NPATI coding agent with full workspace, repository, sandbox, browser, website builder and tool access.",
+  description: "Built-in Npati coding agent with full workspace, repository, sandbox, browser, website builder and tool access.",
   capabilities: ["code", "projects", "repositories", "sessions", "terminal", "sandbox", "preview", "browser", "datastudio"],
 };
 
@@ -49,7 +49,7 @@ function AgentIcon({ size, small = false }: { size?: "small" | "large"; small?: 
       className={`provider-avatar code-agent-avatar${isSmall ? " small" : ""}${isLarge ? " large" : ""}`}
       aria-hidden="true"
     >
-      <img src="/npati-auto.png" alt="NPATI" />
+      <img src="/npati-auto.png" alt="Npati" />
     </span>
   );
 }
@@ -174,7 +174,7 @@ function CodeAgentsCatalog() {
       list.push({
         id: "npati",
         name: builtIn.name,
-        providerName: "NPATI",
+        providerName: "Npati",
         description: builtIn.description,
         isBuiltIn: true,
       });
@@ -281,8 +281,8 @@ function CodeAgentsCatalog() {
           </h1>
           <p>
             {isUk
-              ? "Обирайте активного кодінг-агента для NPATI Chat, підключайте зовнішніх агентів (Claude Code, OpenAI Codex тощо) та керуйте доступом до інструментів."
-              : "Select the active coding agent for NPATI Chat, connect external agents (Claude Code, OpenAI Codex, etc.), and manage access to development tools."}
+              ? "Обирайте активного кодінг-агента для Npati Chat, підключайте зовнішніх агентів (Claude Code, OpenAI Codex тощо) та керуйте доступом до інструментів."
+              : "Select the active coding agent for Npati Chat, connect external agents (Claude Code, OpenAI Codex, etc.), and manage access to development tools."}
           </p>
         </div>
       </header>
@@ -297,7 +297,7 @@ function CodeAgentsCatalog() {
       </section>
 
       {/* My Agents / Library */}
-      <section className="my-models">
+      <section className="my-models marketplace-library">
         <div className="section-heading">
           <div>
             <p className="section-kicker">{translate("aiMarketplace.myModels.kicker") || (isUk ? "Бібліотека" : "Library")}</p>
@@ -324,26 +324,28 @@ function CodeAgentsCatalog() {
                   ) : (
                     <ProviderIcon providerId={agent.id} name={agent.name} size="small" />
                   )}
-                  <span>
+                  <span className="my-model-name">
                     <strong>{agent.name}</strong>
                     <small>via {agent.providerName}</small>
                   </span>
-                  {isDefault && <Badge tone="red">{defaultBadgeLabel}</Badge>}
-                  <button
-                    type="button"
-                    disabled={isDefault || busy === agent.id}
-                    onClick={() => handleSetActive(agent.id, agent.name)}
-                  >
-                    {setDefaultLabel}
-                  </button>
-                  <button
-                    type="button"
-                    className="text-danger"
-                    disabled={busy === agent.id}
-                    onClick={() => handleRemove(agent.id, agent.name)}
-                  >
-                    {removeLabel}
-                  </button>
+                  <span className="my-model-badges">{isDefault && <Badge tone="red">{defaultBadgeLabel}</Badge>}</span>
+                  <div className="my-model-actions">
+                    <button
+                      type="button"
+                      disabled={isDefault || busy === agent.id}
+                      onClick={() => handleSetActive(agent.id, agent.name)}
+                    >
+                      {setDefaultLabel}
+                    </button>
+                    <button
+                      type="button"
+                      className="text-danger"
+                      disabled={busy === agent.id}
+                      onClick={() => handleRemove(agent.id, agent.name)}
+                    >
+                      {removeLabel}
+                    </button>
+                  </div>
                 </div>
               );
             })}
@@ -438,8 +440,8 @@ function CodeAgentsCatalog() {
                 </div>
                 <p className="provider-description">
                   {isUk
-                    ? "Працюйте з репозиторіями, запускайте сесії агента та керуйте інструментами розробки в NPATI."
-                    : "Work with repositories, launch agent sessions and manage development tools in NPATI."}
+                    ? "Працюйте з репозиторіями, запускайте сесії агента та керуйте інструментами розробки в Npati."
+                    : "Work with repositories, launch agent sessions and manage development tools in Npati."}
                 </p>
                 <div className="capability-row">
                   {(isUk
@@ -450,7 +452,7 @@ function CodeAgentsCatalog() {
                   ))}
                 </div>
                 <div className="provider-card-footer">
-                  <span>{isUk ? "Від NPATI" : "By NPATI"}</span>
+                  <span>{isUk ? "Від Npati" : "By Npati"}</span>
                   <button
                     type="button"
                     className={preferences.enabledAgentIds.includes("npati") ? "button-secondary code-agent-manage" : "button-primary"}

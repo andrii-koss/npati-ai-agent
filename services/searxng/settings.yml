@@ -29,3 +29,20 @@ outgoing:
 
 ui:
   static_use_hash: true
+
+# Engines merged into the defaults by name.
+engines:
+  # Brave now returns its result links as relative click-tracking redirects (/go/v1/...); SearXNG (up to
+  # 2026.11.23) turns them into host-less "http:///go/v1/..." URLs, and the page address is not in the payload.
+  - name: brave
+    disabled: true
+  # Replaces Brave as the second general engine beside Google CSE: direct links, relevant results in Ukrainian
+  # and English from this network.
+  - name: yahoo
+    disabled: false
+  # Refused from the stand on every request (DuckDuckGo: CAPTCHA; Wikidata: access denied); they only added
+  # errors to each search.
+  - name: duckduckgo
+    disabled: true
+  - name: wikidata
+    disabled: true

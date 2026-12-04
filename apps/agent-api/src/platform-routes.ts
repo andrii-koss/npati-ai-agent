@@ -14,7 +14,6 @@ import { registerBrowserAutomationRoutes } from "./browser-automation-routes";
 import { BrowserCredentialsRepository } from "./browser-credentials-repository";
 import { readBrowserCampaign, registerBrowserCredentialsRoutes } from "./browser-credentials-routes";
 import { BrowserUseClient } from "./browser-tool";
-import { isShortAffirmativeReply, requestsCompositeCompanyDeletionIntent } from "./chat-intent-helpers";
 import { publicCompanyRunMessage } from "./chat-public-errors";
 import { registerCodeApprovalRoutes } from "./code-approval-routes";
 import { CodeApprovalScopeService } from "./code-approval-scope";
@@ -36,7 +35,6 @@ import { CodeRunStateLog } from "./code-run-state";
 import { CodeService } from "./code-service";
 import { CodeSessionModeService } from "./code-session-mode-routes";
 import { CodePrivilegedAuditPort } from "./code-step-up";
-import { CompanyChatActions } from "./company-chat-actions";
 import { CompanyKnowledgeProcessor } from "./company-knowledge";
 import { CompanyKnowledgeQueue } from "./company-knowledge-queue";
 import { registerCompanyKnowledgeRoutes } from "./company-knowledge-routes";
@@ -50,12 +48,10 @@ import { createCoreServices } from "./core-services";
 import { resolveEgressAllowlist } from "./egress-allowlist";
 import { EmailAutomationHooks } from "./email-ai-processor";
 import { EmailAttachmentStorage } from "./email-attachment-storage";
-import { EmailChatActions } from "./email-chat-actions";
 import { EmailInboxRepository } from "./email-inbox-repository";
 import { emailEnvelopeToGatewayMessage } from "./email-messaging-adapter";
 import { registerEmailInboxRoutes } from "./email-routes";
 import { EmailInboxWorker } from "./email-worker";
-import { PerRequestNoMemoryGate } from "./ephemeral-no-memory-and-rtk";
 import { FeatureFlagService } from "./feature-flags";
 import { registerGuardrailPolicyRoutes } from "./guardrail-policy-routes";
 import { IntegrationsRepository } from "./integrations-repository";
@@ -69,6 +65,10 @@ import { McpToolPolicyStore } from "./mcp-tool-policy-repository";
 import { registerMemoryDocumentRoutes } from "./memory-document-routes";
 import { GatewayOutboundAttachment, MessagingGateway, formatTelegramCards } from "./messaging-gateway";
 import { MessagingIntegrationsRepository } from "./messaging-integrations-repository";
+import { ensureMessagingConversation } from "./messaging-conversation";
+import { projectLinkFromResult, runMessagingChatTurn } from "./messaging-chat-bridge";
+import { developmentStartFromEvent, messagingNotices, projectOutcomeMessage, projectRunFailed } from "./messaging-notices";
+import { projectPhoto } from "./messaging-project-photo";
 import { registerMessagingIntegrationRoutes } from "./messaging-integrations-routes";
 import { MessagingScopeRouter } from "./messaging-scope-router";
 import { registerMultimodalRoutes } from "./multimodal-routes";
@@ -83,11 +83,10 @@ import { registerProjectQaRoutes } from "./project-qa-routes";
 import { registerReliabilityAndOperationsRoutes } from "./reliability-and-operations-routes";
 import { resolveEgressEnforcement } from "./sandbox-egress-enforcement";
 import { registerScopedMemoryRoutes } from "./scoped-memory-routes";
-import { WorkspaceChatActions } from "./workspace-chat-actions";
 import { AuthContext, Business } from "@npati/workspace";
 import path from "node:path";
 import { ChatAttachmentInput } from "./chat-attachments";
-import { ResearchProgressListener } from "@npati/web-research";
+import type { ChatTurnProgressListener } from "./chat-spreadsheet-progress";
 import { NoMemoryEvaluationResult } from "./ephemeral-no-memory-and-rtk";
 
 export interface PlatformRouteDeps {
@@ -148,7 +147,7 @@ export interface PlatformRouteDeps {
   projectDeployService: ProjectDeployService;
   projectWorkspaceRoot: string;
   runAutomation: (automation: import("./automations-repository").CompanyAutomation, executionKey: string) => Promise<{ result: string }>;
-  runNeutralMessage: (auth: AuthContext, message: string, conversationId: string | undefined, attachments?: ChatAttachmentInput[], progress?: ResearchProgressListener, memoryPolicy?: NoMemoryEvaluationResult, onDelta?: (chunk: string) => void, signal?: AbortSignal, managementCompany?: { id: string; name: string }) => Promise<{ message: string; companyAction?: { companyId: string; action: string } }>;
+  runNeutralMessage: (auth: AuthContext, message: string, conversationId: string | undefined, attachments?: ChatAttachmentInput[], progress?: ChatTurnProgressListener, memoryPolicy?: NoMemoryEvaluationResult, onDelta?: (chunk: string) => void, signal?: AbortSignal, managementCompany?: { id: string; name: string }) => Promise<{ message: string; companyAction?: { companyId: string; action: string } }>;
   scopedMemory: ReturnType<typeof createCoreServices>["scopedMemory"];
   workspaceStore: ReturnType<typeof createCoreServices>["workspaceStore"];
 }
@@ -455,8 +454,9 @@ export function registerPlatformRoutes(app: FastifyInstance, deps: PlatformRoute
     auth: authProvider, store: workspaceStore, repo: messagingIntegrationsRepo, gateway: messagingGateway,
     emailRepo: emailInboxRepo,
     webhookBaseUrl: config.messagingWebhookBaseUrl ?? (config.webOrigin?.startsWith("https://") ? config.webOrigin : undefined),
+    appOrigin: config.webOrigin,
     resetConversation:async({context,conversationId})=>{await workspaceStore.deleteNeutralConversation(context,conversationId);},
-    handleMessage: async ({ context, connection, session, text, attachments, conversationId, replyContext, signal, onDelta }) => {
+    handleMessage: async ({ context, connection, session, text, attachments, conversationId, replyContext, signal, onDelta, onNotice }) => {
       const scope = await messagingScopeRouter.resolve(context, connection, text, session);
       if (scope.handled) return { message: scope.message || "Messaging context updated." };
       const company = scope.company;
@@ -472,19 +472,48 @@ export function registerPlatformRoutes(app: FastifyInstance, deps: PlatformRoute
       }
       if(/^\/(?:approve|deny)$/iu.test(text))return{message:"Usage: /approve APPROVAL_ID or /deny APPROVAL_ID. Use /approvals to list pending requests."};
       const decision=/^\/(approve|deny)\s+([0-9a-f-]{8,})$/iu.exec(text);if(decision){if(!company)return{message:"Select a Company before deciding an approval."};if(!approvalsRepo)return{message:"Persistent approvals are unavailable because the database is not configured."};const approval=await approvalsRepo.decide(context,company.id,decision[2]!,decision[1]!.toLowerCase()==="approve"?"approved":"rejected","Decision submitted through an authorized messaging connection");return{message:`Approval ${approval.id} is ${approval.status}.`};}
-      if (!conversationId) {const created = await workspaceStore.createNeutralConversation(context, connection.channel+": "+connection.displayName);conversationId=created.id;await messagingIntegrationsRepo.setSessionConversation(session,created.id);}
+      // A chat whose conversation was deleted in the app gets a new one instead of failing every message.
+      conversationId = (await ensureMessagingConversation({ store: workspaceStore, repo: messagingIntegrationsRepo, context, connection, session, conversationId })).conversationId;
       const runtimeText=replyContext?.text?text+"\n\n"+connection.channel+" reply context (message "+replyContext.messageId+"):\n"+replyContext.text:text;
-      const managementRequest = Boolean(text && (isShortAffirmativeReply(text) || requestsCompositeCompanyDeletionIntent(text) || EmailChatActions.isManagementRequest(text) || CompanyChatActions.isManagementRequest(text) || CompanyChatActions.isPotentialMutationRequest(text) || WorkspaceChatActions.isManagementRequest(text) || WorkspaceChatActions.isPotentialMutationRequest(text)));
-      if (!company) {
-        const result = await runNeutralMessage(context, runtimeText, conversationId, attachments, undefined, PerRequestNoMemoryGate.evaluate(),onDelta,signal);
-        if (connection.scope === "account" && result.companyAction?.companyId && result.companyAction.action !== "delete") {
-          await messagingIntegrationsRepo.setActiveContext(connection, result.companyAction.companyId, null,session);
-        }
-        return {...result,message:messagingResultText(result.message),attachments:await messagingResultAttachments(context,result.message)};
-      }
       const targetAgent = scope.agent;
-      const runnableMainAgent = targetAgent?.isActive ?? (company.mainAgentId ? await workspaceStore.getCompanyAgent(context, company.id, company.mainAgentId).then((agent) => agent.isActive).catch(() => false) : false);
-      if (managementRequest || !runnableMainAgent){const result=await runNeutralMessage(context, runtimeText, conversationId, attachments, undefined, PerRequestNoMemoryGate.evaluate(),onDelta,signal,{ id: company.id, name: company.name });return{...result,message:messagingResultText(result.message),attachments:await messagingResultAttachments(context,result.message)};}
+      if (!company || !targetAgent) {
+        // Everything the web chat does (websites, apps, games, edits, research, company work, plan limits) runs
+        // through the same /chat/stream route, in this chat's conversation and selected company.
+        let announced: "create" | "change" | null = null;
+        const turn = await runMessagingChatTurn(app, context, {
+          message: runtimeText, conversationId, attachments,
+          ...(company ? { contextType: "company" as const, companyId: company.id } : { contextType: "none" as const }),
+        }, { signal, onDelta, onEvent: (event, data) => {
+          // The chat started building or changing a project: tell the person now, in their language, and when to expect
+          // the result. The coding run always announces itself as a "code_runner" (or "chat_development") progress event.
+          const started = developmentStartFromEvent(event, data);
+          if (started && !announced) {
+            announced = started;
+            const notices = messagingNotices(text);
+            onNotice?.(started === "create" ? notices.developmentStarted : notices.changesStarted);
+          }
+        } });
+        if (!turn.result) {
+          const notice = turn.error?.message?.trim() || "NPATI could not complete the request. Try again in a moment.";
+          return { message: messagingResultText(notice) };
+        }
+        const companyAction = turn.result.companyAction as { companyId?: string; action?: string } | undefined;
+        if (connection.scope === "account" && companyAction?.companyId && companyAction.action !== "delete") {
+          await messagingIntegrationsRepo.setActiveContext(connection, companyAction.companyId, null, session);
+        }
+        const answer = String(turn.result.message ?? turn.error?.message ?? "");
+        const projectLink = projectLinkFromResult(turn.result, config.webOrigin);
+        // A project turn gets its outcome and a link: the chat's full report lists files and code, which the
+        // messaging exfiltration guard refuses to send to a third-party messenger.
+        if (projectLink) {
+          const outcome = projectOutcomeMessage(turn.result, projectLink, text, announced);
+          // A finished project is shown with a picture of the site next to its link (one photo message with a caption).
+          const active = turn.result.activeContext as { companyId: string; projectId: string };
+          const photo = projectRunFailed(turn.result) ? null : await projectPhoto(projectBrowserQaService, context, active.companyId, active.projectId);
+          return { message: outcome, ...(photo ? { photo } : {}) };
+        }
+        return { message: messagingResultText(answer), attachments: await messagingResultAttachments(context, answer) };
+      }
       const task = targetAgent ? `Use the specifically bound Company Agent ${targetAgent.name} (id: ${targetAgent.id}) for this request.\n\n${runtimeText || "Analyze the attached files."}` : (runtimeText || "Analyze the attached files.");
       const result = await companyRuntime.execute(context, company.id, { task, mode: targetAgent ? "single" : "auto", preferredAgentId: targetAgent?.id, memoryScope: { sessionId: conversationId } }, connection.channel+":"+connection.id+":"+session.id+":"+Date.now(),signal);
       if (result.run.errorCode === "SECURITY_GUARDRAIL_BLOCKED") throw Object.assign(new Error(result.run.errorMessage || "Request blocked by security guardrails"), { status: 400, code: result.run.errorCode });

@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate } from "react-router";
 import { type InstallationPairing, useAuth } from "./AuthContext";
 
 export interface AuthModalProps {
@@ -55,7 +55,7 @@ export function AuthModal({ isOpen, onClose, onSuccess }: AuthModalProps) {
         }
       } catch (cause) {
         if (!stopped) {
-          setError(cause instanceof Error ? cause.message : "NPATI account connection failed.");
+          setError(cause instanceof Error ? cause.message : "Npati account connection failed.");
           setBusy(false);
           setPairing(null);
         }
@@ -78,7 +78,7 @@ export function AuthModal({ isOpen, onClose, onSuccess }: AuthModalProps) {
       setPairing(next);
       window.open(buildNpatiSignInUrl(next.verificationUriComplete), "_blank", "noopener,noreferrer");
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Could not connect to NPATI.");
+      setError(cause instanceof Error ? cause.message : "Could not connect to Npati.");
       setBusy(false);
     }
   };
@@ -88,29 +88,29 @@ export function AuthModal({ isOpen, onClose, onSuccess }: AuthModalProps) {
       <div className="auth-modal-card" onClick={(event) => event.stopPropagation()}>
         <button className="auth-modal-close" onClick={onClose} aria-label="Close authentication dialog">&times;</button>
         <div className="auth-modal-header">
-          <h2>Connect your NPATI Account</h2>
-          <p>Authentication happens only on the official NPATI website. This installation never receives your password.</p>
+          <h2>Connect your Npati Account</h2>
+          <p>Authentication happens only on the official Npati website. This installation never receives your password.</p>
         </div>
 
         {error && <div className="auth-error-notice" role="alert"><span>{error}</span></div>}
 
         {pairing ? (
           <div className="auth-modal-form">
-            <p>Enter this one-time code on NPATI:</p>
+            <p>Enter this one-time code on Npati:</p>
             <strong className="auth-modal-code">{pairing.userCode}</strong>
             <a className="button-primary auth-submit-button" href={buildNpatiSignInUrl(pairing.verificationUriComplete)} target="_blank" rel="noreferrer">
-              Open NPATI and approve
+              Open Npati and approve
             </a>
             <small>Waiting for approval. This code expires in {Math.ceil(pairing.expiresIn / 60)} minutes.</small>
           </div>
         ) : (
           <button type="button" className="button-primary auth-submit-button" disabled={busy} onClick={start}>
-            {busy ? "Connecting to NPATI..." : "Connect NPATI Account"}
+            {busy ? "Connecting to Npati..." : "Connect Npati Account"}
           </button>
         )}
 
         <div className="auth-modal-footer">
-          <small>One NPATI account works on npati.com, ai.npati.com and self-hosted NPATI Agent.</small>
+          <small>One Npati account works on npati.com, ai.npati.com and self-hosted Npati Agent.</small>
         </div>
       </div>
     </div>

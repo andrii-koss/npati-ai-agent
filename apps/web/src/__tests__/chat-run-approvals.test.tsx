@@ -4,6 +4,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { I18nProvider } from "../i18n";
 import { ChatRunApprovals } from "../ChatRunApprovals";
+import { QueryTestProvider } from "../query/test-utils";
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 let root: Root | undefined;
@@ -17,8 +18,9 @@ const approvals = [
 async function mount(fetchMock: ReturnType<typeof vi.fn>, language?: string) {
   vi.stubGlobal("fetch", fetchMock);
   const host = document.createElement("div"); document.body.append(host); root = createRoot(host);
-  await act(async () => { root!.render(<I18nProvider><ChatRunApprovals companyId="c" runId="run-1" language={language} /></I18nProvider>); await new Promise(resolve => setTimeout(resolve, 0)); });
-  await act(async () => { await new Promise(resolve => setTimeout(resolve, 0)); });
+  await act(async () => { root!.render(<QueryTestProvider><I18nProvider><ChatRunApprovals companyId="c" runId="run-1" language={language} /></I18nProvider></QueryTestProvider>); await new Promise(resolve => setTimeout(resolve, 0)); });
+  // The setting is read once the approvals are in (TanStack Query delivers each answer on the next tick).
+  for (let tick = 0; tick < 3; tick++) await act(async () => { await new Promise(resolve => setTimeout(resolve, 0)); });
   return host;
 }
 

@@ -1,16 +1,20 @@
 import { runInterruptedNotice } from "./run-interrupted-notice";
+import { findBillingError } from "./billing/billing-service";
+import { chatBillingMessage } from "./chat-billing-notice";
+import { formatCodingStopNotice } from "@npati/shared";
 import { createProjectImplementationPrompt } from "./project-creation-prompt";
 import { assumptionsNote, briefCreationAssumptions } from "./code-creation-assumptions";
-import { resolveCodingConversationLanguage, codingChatResponseInstruction, chatLanguageInstruction } from "./company-chat-i18n";
+import { resolveCodingConversationLanguage, codingChatResponseInstruction, chatLanguageInstruction, type CompanyChatLanguage } from "./company-chat-i18n";
 import { randomUUID } from "node:crypto";
 import { DEVELOPMENT_PROCESS_SETTINGS_KEY, sanitizeExecutionTrace, developmentIsActive, isDesktopProjectFramework, planChatDevelopment, developmentTargetKind, type DevelopmentProcess, type DevelopmentTarget } from "@npati/shared";
-import { WorkspaceNotFoundError, WorkspaceAccessError, type AuthContext, type Project, type WorkspaceStore } from "@npati/workspace";
+import { WorkspaceNotFoundError, WorkspaceAccessError, projectDeletionSettingKey, type AuthContext, type Project, type WorkspaceStore } from "@npati/workspace";
 import type { CodeService } from "./code-service";
 import type { FeatureFlagService } from "./feature-flags";
 import type { ProjectService } from "./project-service";
 import type { ProjectOrchestrator } from "./project-orchestrator";
 import type { CodeSessionRunExecutor } from "./code-session-run-executor";
-import type { CodeRunAdmission } from "./code-run-admission";
+import { createProjectForAdmittedRun, type CodeRunAdmission } from "./code-run-admission";
+import { CodeRunRefusedError } from "./code-run-queue";
 import type { CodeBackgroundRunRegistry } from "./code-background-run-registry";
 import type { CodeSessionInboxService } from "./code-session-inbox";
 import type { ProjectSandboxService } from "./project-sandbox-service";
@@ -22,13 +26,18 @@ import { readChatDatabaseCards, saveChatProjectCard } from "./project-chat-cards
 import { developmentTrace, sanitizeProgress, selectDevelopmentTraceRuns, executionTimestamp, executionResultDetails, compactProgress, metadataOnlyProgress } from "./chat-development-trace";
 import type { ProjectTerminalEventsRepository } from "./project-terminal-events";
 import { readIntentHistory } from "./chat-project-intent";
+import { decodeChatAttachments, type ChatAttachmentInput } from "./chat-attachments";
+import type { ChatFileService } from "./chat-file-service";
+import { isWebsiteChatMedia, isWebsiteMediaPlacement, stageWebsiteChatMedia, websiteChatMediaInstructions, type ProjectChatMediaWorkspace } from "./website-chat-media";
 
 const key = DEVELOPMENT_PROCESS_SETTINGS_KEY;
-type Entry = DevelopmentProcess & { requestId: string; businessId?: string; cardMessageId?: string; resultMessageId?: string;
+type Entry = DevelopmentProcess & { requestId: string; businessId?: string;
   /** A chat that edits a project made elsewhere: it shows only the runs it started (V6 step 17). */
   chatScoped?: boolean;
   /** When this chat last asked for a run of the project: its runs from then on are this chat's (V6 step 18). */
   chatRunsSince?: string };
+type DevelopmentStart = { companyId: string; message: string; targets?: DevelopmentTarget[]; serverTargets?: DevelopmentTarget[];
+  conversationId?: string; businessId?: string; requestId: string; attachments?: ChatAttachmentInput[]; rememberAttachments?: boolean };
 /** A dev server is a working Preview too; only a production start needs a verified build. */
 const previewBuildUsable = (status: string | null | undefined) => status === "ready" || status === "development";
 const STALE_PROCESS_MS = 30 * 60_000;
@@ -45,6 +54,7 @@ export type DevelopmentPorts = {
   preparer: Pick<ProjectOrchestrator, "prepareCodingWebsite" | "prepareCodingMobile">;
   executor: Pick<CodeSessionRunExecutor, "execute">; admission: CodeRunAdmission; background: CodeBackgroundRunRegistry;
   terminalEvents?: ProjectTerminalEventsRepository;
+  chatFiles?: Pick<ChatFileService, "persist" | "linkMessage">; mediaWorkspace?: ProjectChatMediaWorkspace;
   inbox?: CodeSessionInboxService; sandbox?: ProjectSandboxService; preview?: ProjectPreviewService; cancellation?: CodeRunCancellationRegistry;
   log: { warn(payload: unknown, message?: string): void };
 };
@@ -170,7 +180,7 @@ export class ChatDevelopmentService {
       const own = new Set(scopedRuns.get(stored.id) ?? []);
       const since = (stored as Entry).chatRunsSince ? Date.parse((stored as Entry).chatRunsSince!) : NaN;
       if ((stored as Entry).chatScoped && Number.isFinite(since)) for (const run of runs.get(stored.companyId) ?? []) {
-        if (run.projectId === stored.projectId && run.sessionId === stored.sessionId && (executionTimestamp(run.startedAt) ?? 0) >= since - 5_000 && !claimed.has(run.runId)) own.add(run.runId);
+        if (run.projectId === stored.projectId && run.sessionId === stored.sessionId && (executionTimestamp(run.startedAt) ?? 0) >= Math.max(Date.parse(stored.createdAt), since - 5_000) && !claimed.has(run.runId)) own.add(run.runId);
       }
       const traceRuns = selectDevelopmentTraceRuns(runs.get(stored.companyId) ?? [], ctx, stored, (stored as Entry).chatScoped ? { own } : { claimed });
       const latestRun = traceRuns.roots.sort((a, b) => (executionTimestamp(b.startedAt) ?? 0) - (executionTimestamp(a.startedAt) ?? 0))[0];
@@ -183,9 +193,16 @@ export class ChatDevelopmentService {
       }) : null;
       // A project deleted later keeps the steps and files of its work in the chat that built it: they were dropped with
       // the project, so its creation looked like a reply with nothing done (V6 step 14). Nothing can be opened any more.
-      if (project === undefined) return currentOrActiveOnly && detailed ? { ...stored, status: developmentIsActive(stored) ? "cancelled" as const : stored.status, previewUrl: undefined, projectDeleted: true, progress: stored.progress ?? [] } : null;
+      if (project === undefined) {
+        if (!currentOrActiveOnly || !detailed || !stored.projectId) return null;
+        const deletion = await this.d.store.getUserSetting(ctx, projectDeletionSettingKey(stored.projectId));
+        const deletedAt = executionTimestamp(deletion?.value);
+        return { ...stored, status: developmentIsActive(stored) ? "cancelled" : stored.status, previewUrl: undefined,
+          projectDeleted: true, projectDeletedAt: deletedAt === undefined ? undefined : new Date(deletedAt).toISOString(), progress: stored.progress ?? [] };
+      }
       const traceProcess = latestRun ? { ...stored, runId: latestRun.runId, sessionId: stored.sessionId ?? latestRun.sessionId, detail: latestRun.runId === stored.runId ? stored.detail : undefined } : stored;
-      const progress = detailed ? await developmentTrace(this.d.store, ctx, traceProcess, this.d.terminalEvents) : stored.progress ?? [];
+      const hasOwnActivity = !stored.chatScoped || traceProcess.runId || stored.progress?.length;
+      const progress = detailed && hasOwnActivity ? await developmentTrace(this.d.store, ctx, traceProcess, this.d.terminalEvents) : stored.progress ?? [];
       const history = detailed ? await Promise.all([...traceRuns.roots, ...traceRuns.children].filter(run => run.runId !== traceProcess.runId).map(run =>
         developmentTrace(this.d.store, ctx, { ...stored, progress: (stored.progress ?? []).filter(event => event.runId === run.runId), runId: run.runId, sessionId: run.sessionId }, this.d.terminalEvents))) : [];
       const conversationMessages: NonNullable<DevelopmentProcess["conversationMessages"]> = [];
@@ -228,15 +245,15 @@ export class ChatDevelopmentService {
         const live = this.d.background.isLive(latest.runId);
         const expired = latest.status === "running" && (executionTimestamp(latest.leaseExpiresAt) ?? Infinity) < Date.now();
         const previewEvent = merged.filter(event => event.runId === latest.runId && event.stage === "preview").at(-1);
-        // A run that changed no file publishes nothing, so a Preview already serving the site stays ready.
+        // Runs that changed no files can finish without publishing a new Preview.
         const changedNothing = (latest.details?.estimate as { diffStats?: { files?: number } } | undefined)?.diffStats?.files === 0;
         const previewReady = !!project?.previewUrl && (previewEvent ? previewEvent.status === "completed" : previewBuildUsable(project.lastBuildStatus) || (project.status === "previewing" && changedNothing));
         // The coding lease finishes before afterRun starts Preview. Recover this bounded finalization gap. A project
         // without a framework gets Preview only after a change a browser can show, so after a text file or a package
         // install no Preview comes: waiting the full two minutes kept the chat busy and then showed the run as failed.
         // A mobile or desktop project has no Live Preview to wait for, so its finished run is not a failed one.
-        const previewExpected = !!project && !isDesktopProjectFramework(project.framework ?? "") && project.kind !== "mobile_app" && (isCodeChatWebsite(project) || !isPlainProjectFramework(project.framework));
-        const awaitingPreview = !previewEvent && !previewReady && latest.status === "completed"
+        const previewExpected = !changedNothing && !!project && !isDesktopProjectFramework(project.framework ?? "") && project.kind !== "mobile_app" && (isCodeChatWebsite(project) || !isPlainProjectFramework(project.framework));
+        const awaitingPreview = !changedNothing && !previewEvent && !previewReady && latest.status === "completed"
           && Date.now() - (executionTimestamp(latest.finishedAt) ?? 0) < (previewExpected ? 120_000 : 15_000);
         const publishingPreview = awaitingPreview || (previewEvent?.status === "running" || previewEvent?.status === "active")
           && Date.now() - Date.parse(previewEvent.at) < 120_000;
@@ -273,7 +290,7 @@ export class ChatDevelopmentService {
     this.starts.set(owner, work);
     try { return await work; } finally { if (this.starts.get(owner) === work) this.starts.delete(owner); }
   }
-  async start(ctx: AuthContext, input: { companyId: string; message: string; targets?: DevelopmentTarget[]; serverTargets?: DevelopmentTarget[]; conversationId?: string; businessId?: string; requestId: string }) {
+  async start(ctx: AuthContext, input: DevelopmentStart) {
     return this.serialize(ctx, () => this.startOwned(ctx, input));
   }
   async plan(ctx: AuthContext, input: { message: string; projectId?: string; companyId?: string; conversationId?: string; businessId?: string }) {
@@ -296,7 +313,7 @@ export class ChatDevelopmentService {
     if (semantic.targets.length) return semantic.targets;
     return [];
   }
-  private async startOwned(ctx: AuthContext, input: { companyId: string; message: string; targets?: DevelopmentTarget[]; serverTargets?: DevelopmentTarget[]; conversationId?: string; businessId?: string; requestId: string }) {
+  private async startOwned(ctx: AuthContext, input: DevelopmentStart) {
     if (!ctx.permissions.some(p => ["*", "owner", "admin:all", "business:manage", "workspace:write"].includes(p))) throw new DevelopmentError("Coding Agent write permission denied", 403);
     await this.d.store.getCompany(ctx, input.companyId);
     await this.d.flags.assertEnabled(ctx, "coding_agent.enabled", { companyId: input.companyId });
@@ -306,6 +323,8 @@ export class ChatDevelopmentService {
     const existing = await this.entries(ctx);
     const duplicate = existing.filter(p => p.requestId === input.requestId);
     if (duplicate.length) return { conversationId: duplicate[0]!.parentConversationId, processes: duplicate };
+    const attachments = decodeChatAttachments(input.attachments);
+    if (attachments.length && input.rememberAttachments !== false && !this.d.chatFiles) throw new DevelopmentError("Attachment storage is unavailable", 503);
     // Client targets cannot override authoritative server technology planning. Targets the server's own resolver planned
     // for this turn are that planning: a second classification of the same Korean request found none and the site was
     // refused ("Describe a website … to create", V6 step 14).
@@ -354,7 +373,11 @@ export class ChatDevelopmentService {
       catch (error) { if (!input.businessId) throw error; return this.d.store.appendMessage(ctx, input.businessId, conversationId!, role, text); }
     };
     try {
-      const request = await append("user", input.message);
+      const saved = attachments.length && input.rememberAttachments !== false
+        ? await this.d.chatFiles!.persist(ctx, input.businessId, conversationId!, attachments) : [];
+      const display = [...saved.map(item => `[[npati-attachment:${item.kind}:${item.id}:${encodeURIComponent(item.name)}]]`), input.message].join("\n\n");
+      const request = await append("user", display);
+      if (saved.length) await this.d.chatFiles!.linkMessage(ctx, saved.map(item => item.id), request.id);
       // The project card belongs to this request. In a chat that already holds other projects, the first user message
       // is an earlier project's request, and a card there leaves the chat's latest project unchanged.
       for (const process of created) if (process.conversationId === conversationId) {
@@ -369,7 +392,7 @@ export class ChatDevelopmentService {
     created.forEach((process, index) => {
       const controller = new AbortController();
       const jobKey = this.jobKey(ctx, process.id);
-      const promise = this.run(ctx, process, targets[index]!, input.message, controller).catch(error => {
+      const promise = this.run(ctx, process, targets[index]!, input.message, controller, attachments).catch(error => {
         this.d.log.warn({ err: error, processId: process.id }, "chat_development_run_failed");
       }).finally(() => this.jobs.delete(jobKey));
       this.jobs.set(jobKey, { controller, promise });
@@ -429,7 +452,7 @@ export class ChatDevelopmentService {
     await this.change(ctx, items => items.map(item => item.id !== id ? item : { ...item, progress: item.progress?.map(event =>
       ["active", "running"].includes(event.status ?? "") ? { ...event, status: status === "awaiting_approval" ? "waiting_for_approval" as const : status === "completed" ? "completed" as const : status === "cancelled" ? "cancelled" as const : "failed" as const } : event) }));
   }
-  private async card(ctx: AuthContext, process: Entry, project: Project, text: string) {
+  private async card(ctx: AuthContext, process: Entry, project: Project, text: string, finalStatus?: Entry["status"]) {
     const current = (await this.entries(ctx)).find(p => p.id === process.id);
     if (current?.conversationId) process.conversationId = current.conversationId;
     if (!process.conversationId) return;
@@ -454,21 +477,27 @@ export class ChatDevelopmentService {
       await this.patch(ctx, process.id, { cardMessageId: messageId });
     }
     const view = (await this.entries(ctx)).find(item => item.id === process.id);
-    if (view && !developmentIsActive(view) && view.status !== "idle" && !view.resultMessageId && text.trim()) {
-      const appendAssistant = async (content: string) => {
-        try { return await this.d.store.appendNeutralMessage(ctx, process.conversationId!, "assistant", content); }
-        catch { if (!process.businessId) throw new Error("Could not append message"); return this.d.store.appendMessage(ctx, process.businessId, process.conversationId!, "assistant", content); }
-      };
-      const result = await appendAssistant(text);
-      await this.patch(ctx, process.id, { resultMessageId: result.id });
-    }
+    const status = finalStatus ?? view?.status ?? "preparing";
     await saveChatProjectCard(this.d.store, ctx, process.conversationId, messageId, {
-      id: project.id, projectId: project.id, companyId: project.companyId, name: project.name, status: view?.status ?? "preparing",
+      id: project.id, projectId: project.id, companyId: project.companyId, name: project.name, status,
       framework: project.framework, previewUrl: project.previewUrl ?? undefined, lastBuildStatus: project.lastBuildStatus ?? undefined,
       kind: "code_project", sessionId: process.sessionId, runId: process.runId, ...(project.kind ? { projectKind: project.kind } : {}),
     });
+    process.resultMessageId ??= view?.resultMessageId;
+    if (view && !developmentIsActive({ ...view, status }) && status !== "idle" && !process.resultMessageId && text.trim()) {
+      const result = await this.appendResult(ctx, process, process.conversationId, text);
+      process.resultMessageId = result.id;
+      if (!finalStatus) await this.patch(ctx, process.id, { resultMessageId: result.id });
+    }
   }
-  private async run(ctx: AuthContext, process: Entry, target: DevelopmentTarget, message: string, controller: AbortController) {
+  private async appendResult(ctx: AuthContext, process: Entry, conversationId: string, text: string) {
+    try { return await this.d.store.appendNeutralMessage(ctx, conversationId, "assistant", text); }
+    catch (error) {
+      if (!process.businessId) throw error;
+      return this.d.store.appendMessage(ctx, process.businessId, conversationId, "assistant", text);
+    }
+  }
+  private async run(ctx: AuthContext, process: Entry, target: DevelopmentTarget, message: string, controller: AbortController, attachments: ReturnType<typeof decodeChatAttachments>) {
     let lease: Awaited<ReturnType<CodeRunAdmission["admit"]>> | undefined;
     let sink: ReturnType<CodeBackgroundRunRegistry["start"]> | undefined;
     let runResult: unknown;
@@ -481,13 +510,26 @@ export class ChatDevelopmentService {
         process.conversationId = (await this.d.store.createNeutralConversation(ctx, process.name)).id;
         await this.d.store.appendNeutralMessage(ctx, process.conversationId, "user", message);
       }
-      if (!plainHtml) await this.update(ctx, process.id, { conversationId: process.conversationId }, { stage: "project", title: "Preparing project workspace", details: { tool: "code.workspace", status: "running", agentId: "System" } });
+      // Claim a slot before creating any project records. The reserved session ID is saved only after admission.
+      const sessionId = randomUUID();
+      await this.d.store.assertNewProjectPlanSlot?.(ctx);
+      let queueUpdate = Promise.resolve();
+      lease = await this.d.admission.admit({ workspaceId: ctx.workspaceId, userId: ctx.userId, companyId: process.companyId, sessionId }, {
+        signal: controller.signal,
+        onQueued: () => {
+          queueUpdate = this.patch(ctx, process.id, { status: "queued", conversationId: process.conversationId }).catch(error => {
+            this.d.log.warn({ err: error, processId: process.id }, "development_queue_projection_failed");
+          });
+        },
+      }).finally(() => queueUpdate);
       ensureActive();
-      const { project: raw } = await this.d.projects.create(ctx, process.companyId, {
+      if (!plainHtml) await this.update(ctx, process.id, { status: "preparing", conversationId: process.conversationId }, { stage: "project", title: "Preparing project workspace", details: { tool: "code.workspace", status: "running", agentId: "System" } });
+      ensureActive();
+      const { project: raw } = await createProjectForAdmittedRun({ userId: ctx.userId, sessionId }, () => this.d.projects.create(ctx, process.companyId, {
         name: process.name, type: target.kind === "mobile_app" ? "mobile_app" : "code_project", kind: developmentTargetKind(target.kind), description: message.slice(0, 5000),
-      }, "chat-development:" + process.id, { attachDataBackend: false });
+      }, "chat-development:" + process.id, { attachDataBackend: false }));
       process.projectId = raw.id;
-      if (plainHtml) await this.patch(ctx, process.id, { projectId: raw.id, conversationId: process.conversationId });
+      if (plainHtml) await this.patch(ctx, process.id, { status: "running", projectId: raw.id, conversationId: process.conversationId });
       else await this.update(ctx, process.id, { projectId: raw.id, conversationId: process.conversationId }, { stage: "project", title: "Project workspace prepared", details: { tool: "code.workspace", status: "completed", agentId: "System" } });
       await this.card(ctx, process, raw, "Агент готує проєкт. Стан запуску відображається над полем чату.");
       ensureActive();
@@ -500,20 +542,10 @@ export class ChatDevelopmentService {
       if (!plainHtml) await this.report(ctx, process.id, "scaffold", "Framework configuration prepared", { tool: "code.scaffold", status: "completed", agentId: "System" });
       // An empty HTML workspace has no manifests to inspect. Detect the real files during final verification.
       if (!plainHtml) await this.d.code.detectAndPersist(ctx, process.companyId, project.id);
-      session = await this.d.code.createSession(ctx, process.companyId, project.id, { mode: "auto" });
+      session = await this.d.code.createSession(ctx, process.companyId, project.id, { mode: "auto" }, sessionId);
       process.sessionId = session.id; process.runId = randomUUID();
       await this.card(ctx, process, project, "Coding Agent session started.");
       await this.patch(ctx, process.id, { sessionId: session.id, runId: process.runId });
-      let queueUpdate = Promise.resolve();
-      lease = await this.d.admission.admit({ workspaceId: ctx.workspaceId, userId: ctx.userId, companyId: process.companyId, sessionId: session.id }, {
-        signal: controller.signal,
-        onQueued: () => {
-          queueUpdate = this.patch(ctx, process.id, { status: "queued" }).catch(error => {
-            this.d.log.warn({ err: error, processId: process.id }, "development_queue_projection_failed");
-          });
-        },
-      });
-      await queueUpdate;
       ensureActive();
       await this.patch(ctx, process.id, { status: "running" });
       sink = this.d.background.start({ runId: process.runId, sessionId: session.id, companyId: process.companyId, userId: ctx.userId, projectId: project.id });
@@ -533,9 +565,12 @@ export class ChatDevelopmentService {
       ensureActive();
       await this.update(ctx, process.id, { status: "running" }, { stage: "agent", title: "Coding Agent is implementing the requested project", details: { tool: "coding_agent", status: "active", agentId: "Coding Agent" } });
       if (assumptions) await this.report(ctx, process.id, "planning", assumptions, { tool: "code.assumptions", status: "completed", agentId: "System" });
+      const stagedMedia = isCodeChatWebsite(project) && isWebsiteMediaPlacement(message) && attachments.some(isWebsiteChatMedia)
+        ? await stageWebsiteChatMedia(this.d.mediaWorkspace, ctx, process.companyId, project.id, attachments, message, project.framework) : [];
       const outcome = await this.d.executor.execute({
         responseLanguage: process.responseLanguage as import("./company-chat-i18n").CompanyChatLanguage,
         ctx, session, runId: process.runId, requireImplementation: true, emptyHtmlWorkspace: plainHtml,
+        extraSystemPromptLines: websiteChatMediaInstructions(stagedMedia),
         onActivity: event => this.recordActivity(ctx, process.companyId, session!.id, process.conversationId, { ...event, language: process.responseLanguage }),
         prompt: createProjectImplementationPrompt(message, target) + chatLanguageInstruction(message, [], process.responseLanguage as import("./company-chat-i18n").CompanyChatLanguage) + codingChatResponseInstruction(),
         cancelRequested: () => controller.signal.aborted,
@@ -547,32 +582,50 @@ export class ChatDevelopmentService {
       const desktop = isDesktopProjectFramework(target.framework) || target.kind === "mobile_app";
       const ready = desktop ? outcome.terminalStatus === "completed" : hasCodeChatPreview(outcome.result);
       const result = outcome.result as { message?: string } | null;
-      const displayMessage = [result?.message || outcome.reason || (ready ? "Verified build and Live Preview are ready" : "Development stopped before verified completion"), assumptions ? assumptionsNote(assumptions) : ""].filter(Boolean).join("\n\n");
+      const resultText = result?.message || outcome.reason || (ready ? "Verified build and Live Preview are ready" : "Development stopped before verified completion");
+      const displayMessage = [formatCodingStopNotice(resultText, process.responseLanguage, outcome.reason ?? undefined), assumptions ? assumptionsNote(assumptions) : ""].filter(Boolean).join("\n\n");
       const status = controller.signal.aborted ? "cancelled" : outcome.needsApproval ? "awaiting_approval"
         : outcome.terminalStatus === "completed" && !ready ? "failed" : outcome.terminalStatus;
       await this.settleProgress(ctx, process.id, status);
-      await this.patch(ctx, process.id, { status, detail: outcome.reason ?? (desktop ? "Native source/test result; GUI/device/build require a supported toolchain" : ready ? "Build passed · Live Preview" : "Live Preview has not started"), previewUrl: ready && !desktop ? finished.previewUrl ?? undefined : undefined });
-      await this.report(ctx, process.id, status, displayMessage, {
-        tool: "code.verification",
-        status: status === "completed" ? "completed" : status === "failed" ? "failed" : status === "cancelled" ? "cancelled" : "waiting_for_approval",
-        result: result?.message || outcome.reason,
-        agentId: "System",
-      });
       if (status === "failed" || status === "cancelled") await this.d.projects.updatePreview(ctx, process.companyId, project.id, { status: "failed" });
-      await this.card(ctx, process, finished, displayMessage);
+      // The final snapshot is when the client reads the chat. It needs both the saved card and the reply ID.
+      await this.card(ctx, process, finished, displayMessage, status);
+      await this.update(ctx, process.id, {
+        status, detail: outcome.reason ?? (desktop ? "Native source/test result; GUI/device/build require a supported toolchain" : ready ? "Build passed · Live Preview" : "Live Preview has not started"),
+        previewUrl: ready && !desktop ? finished.previewUrl ?? undefined : undefined,
+        resultMessageId: process.resultMessageId,
+      }, {
+        stage: status, title: displayMessage, details: {
+          tool: "code.verification",
+          status: status === "completed" ? "completed" : status === "failed" ? "failed" : status === "cancelled" ? "cancelled" : "waiting_for_approval",
+          result: result?.message || outcome.reason,
+          agentId: "System",
+        },
+      });
     } catch (error) {
       const detail = error instanceof Error ? error.message : "Development failed";
-      sink?.finish(controller.signal.aborted ? "cancelled" : "failed", detail);
-      await this.patch(ctx, process.id, { status: controller.signal.aborted ? "cancelled" : "failed", detail });
-      await this.settleProgress(ctx, process.id, controller.signal.aborted ? "cancelled" : "failed");
-      await this.report(ctx, process.id, controller.signal.aborted ? "cancelled" : "failed", detail, {
-        status: controller.signal.aborted ? "cancelled" : "failed",
-        error: detail,
+      const billing = findBillingError(error);
+      const limitNotice = billing && (billing.code === "CODE_RUN_PLAN_LIMIT" || billing.code === "PLAN_RESOURCE_LIMIT")
+        ? chatBillingMessage(billing, (process.responseLanguage as CompanyChatLanguage | undefined) ?? resolveCodingConversationLanguage(message, []))
+        : undefined;
+      const status = controller.signal.aborted ? "cancelled" : "failed";
+      sink?.finish(status, detail);
+      const rejection = limitNotice ?? (error instanceof CodeRunRefusedError && status === "failed" ? detail : undefined);
+      const result = !process.projectId && process.conversationId && rejection
+        ? await this.appendResult(ctx, process, process.conversationId, rejection).catch(saveError => {
+          this.d.log.warn({ err: saveError }, "development_error_reply_failed");
+          return undefined;
+        }) : undefined;
+      await this.patch(ctx, process.id, { status, conversationId: process.conversationId, detail: limitNotice ? undefined : detail, ...(result ? { resultMessageId: result.id } : {}) });
+      await this.settleProgress(ctx, process.id, status);
+      await this.report(ctx, process.id, status, limitNotice ? billing!.code : detail, {
+        status,
+        ...(limitNotice ? { errorCode: billing!.code } : { error: detail }),
         agentId: "System",
       });
       if (process.projectId && process.conversationId) {
         await this.d.projects.updatePreview(ctx, process.companyId, process.projectId, { status: "failed" });
-        try { await this.card(ctx, process, await this.d.projects.get(ctx, process.companyId, process.projectId), detail); }
+        try { await this.card(ctx, process, await this.d.projects.get(ctx, process.companyId, process.projectId), limitNotice ?? detail); }
         catch (saveError) { this.d.log.warn({ err: saveError }, "development_error_card_failed"); }
       }
     } finally {
@@ -698,18 +751,44 @@ export class ChatDevelopmentService {
   }
   private async openProjectOwned(ctx: AuthContext, companyId: string, projectId: string) {
     const project = await this.d.projects.get(ctx, companyId, projectId);
-    let process = (await this.entries(ctx)).find(p => p.companyId === companyId && p.projectId === projectId);
-    if (!process) {
-      const root = await this.d.store.createNeutralConversation(ctx, "Development projects");
-      const now = new Date().toISOString();
-      process = {
-        id: randomUUID(), requestId: randomUUID(), companyId, projectId, parentConversationId: root.id, name: project.name,
-        framework: project.framework ?? "", status: project.previewUrl && previewBuildUsable(project.lastBuildStatus) ? "completed" : project.lastBuildStatus === "failed" ? "failed" : "idle", hidden: true, createdAt: now, updatedAt: now
-      };
-      const activeIds = new Set((await this.list(ctx)).filter(developmentIsActive).map(p => p.id));
-      await this.change(ctx, items => this.bounded(ctx, [...items, process!], activeIds));
+    const entries = (await this.entries(ctx)).filter(p => p.companyId === companyId && p.projectId === projectId);
+    const chatUrl = (conversationId: string, root: string) => "/c/" + encodeURIComponent(conversationId)
+      + "?" + new URLSearchParams({ company: companyId, project: projectId, developmentRoot: root });
+    for (const entry of entries) {
+      if (!entry.conversationId) continue;
+      try {
+        if (this.d.store.getNeutralConversationPage) await this.d.store.getNeutralConversationPage(ctx, entry.conversationId, undefined, 1);
+        else await this.d.store.getNeutralConversation(ctx, entry.conversationId);
+      } catch (error) {
+        if (!(error instanceof WorkspaceNotFoundError || error instanceof WorkspaceAccessError)) throw error;
+        if (!entry.businessId) continue;
+        try { await this.d.store.getConversation(ctx, entry.businessId, entry.conversationId); }
+        catch (businessError) {
+          if (!(businessError instanceof WorkspaceNotFoundError || businessError instanceof WorkspaceAccessError)) throw businessError;
+          continue;
+        }
+      }
+      return { url: chatUrl(entry.conversationId, entry.parentConversationId) };
     }
-    return this.open(ctx, process.id);
+
+    // Reuse the project and coding session. A new conversation starts with a card and owns only its own activity.
+    const sessionId = entries.reverse().find(entry => entry.sessionId)?.sessionId;
+    const chat = await this.d.store.createNeutralConversation(ctx, project.name);
+    const message = await this.d.store.appendNeutralMessage(ctx, chat.id, "assistant", project.name);
+    const now = new Date().toISOString();
+    const status = project.previewUrl && previewBuildUsable(project.lastBuildStatus) ? "completed" : project.lastBuildStatus === "failed" ? "failed" : "idle";
+    await saveChatProjectCard(this.d.store, ctx, chat.id, message.id, {
+      id: projectId, projectId, companyId, name: project.name, status, framework: project.framework, kind: "code_project",
+      previewUrl: project.previewUrl ?? undefined, lastBuildStatus: project.lastBuildStatus ?? undefined, sessionId, projectKind: project.kind,
+    });
+    const entry: Entry = {
+      id: randomUUID(), requestId: randomUUID(), companyId, projectId, sessionId, conversationId: chat.id, parentConversationId: chat.id,
+      cardMessageId: message.id, name: project.name, framework: project.framework ?? "", status, chatScoped: true,
+      hidden: true, createdAt: now, updatedAt: now,
+    };
+    await this.change(ctx, items => this.bounded(ctx, [...items, entry]));
+    this.notifyListeners();
+    return { url: chatUrl(chat.id, chat.id) };
   }
   async close() {
     this.closing = true;

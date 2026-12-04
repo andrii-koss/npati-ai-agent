@@ -1,9 +1,10 @@
 import type { CodingAgentRunInput } from "./coding-agent-runner-contracts";
-import type { CompanyChatLanguage } from "./company-chat-i18n";
+import { codingResponseLanguage, type CompanyChatLanguage } from "./company-chat-i18n";
 import type { DevelopmentProcessProgressItem } from "@npati/shared";
 import type { AuthContext, CodeSession } from "@npati/workspace";
 import { VERIFICATION_APPROVAL_REQUIRED } from "./code-verification-loop";
 import { visualAcceptanceScreenshot, visualRepairFindings } from "./website-visual-acceptance";
+import { formatCodingSummary } from "./coding-summary-format";
 
 /**
  * C15 — the **one** place a code session is driven.
@@ -232,7 +233,8 @@ function repairHeading(language?: string): string {
  */
 export function withRootReply(result: unknown, rootReply: unknown, responseLanguage?: string): unknown {
   if (typeof rootReply !== "string" || !rootReply.trim() || !result || typeof result !== "object") return result;
-  const view = result as { message?: unknown; status?: unknown };
+  const view = result as { message?: unknown; status?: unknown; reason?: unknown; websitePreview?: { status?: string } };
+  if (view.status !== "completed" && (view.reason === "website_preview_qa_failed" || view.websitePreview?.status === "failed")) return result;
   if (typeof view.message !== "string" || !view.message.trim()) return { ...view, message: rootReply };
   if (view.message.includes(rootReply.trim())) return result;
   // A failed repair ends with the failure notice, which already says the error could not be fixed.
@@ -264,7 +266,8 @@ interface RunnerResultView {
   status?: unknown;
   reason?: unknown;
   code?: unknown;
-  summary?: { remaining?: unknown } | null;
+  message?: unknown;
+  summary?: { remaining?: unknown; filesChanged?: unknown } | null;
 }
 
 const BUILD_REQUEST = /\b(?:build|rebuild|compile|preview|deploy|launch)\b|збер|зібр|збір|компіл|запусти|перезапусти|прев['’ʼ]?ю|превью/iu;
@@ -381,7 +384,7 @@ export class CodeSessionRunExecutor {
             prompt: input.prompt + "\nVisual acceptance failed. Correct these observed screenshot differences in the SAME project, preserving functionality: " + JSON.stringify(findings)
               + (failedCapture ? "\nThe LAST attached image is the current Preview screenshot that failed this check; the other images are the reference. Compare them instead of taking a new screenshot." : "")
               + "\nRead current files before editing. Do not scaffold or reinstall unchanged dependencies. Finish saved edits for automatic build and screenshot review.",
-            runId: repairRunId, runDetails: { parentRunId: rootRunId ?? null, visualParentRunId: rootRunId ?? null, visualRepairAttempt: attempt },
+            runId: repairRunId, responseLanguage: input.responseLanguage, runDetails: { parentRunId: rootRunId ?? null, visualParentRunId: rootRunId ?? null, visualRepairAttempt: attempt },
             quotaSessionId: sessionId, ...(input.maxTurns ? { maxTurns: input.maxTurns } : {}), websiteEdit: true,
             ...(input.toolContext ? { toolContext: input.toolContext } : {}),
             verificationTools, forceVerification: verificationTools?.includes("build"), extraSystemPromptLines: input.extraSystemPromptLines,
@@ -432,9 +435,9 @@ export class CodeSessionRunExecutor {
           previousErrors = errors;
           const repairRunId = String(rootRunId ?? sessionId) + ":qa-repair:" + attempt;
           const repaired = await runner.run({ ctx: input.ctx, session: input.session, model, images: input.images, useInbox: false, skipAsyncCollect: true,
-            prompt: input.prompt + "\nThe build passed, but opening the app in a browser found these errors: " + JSON.stringify({ errors: failed.functionalAcceptance?.diagnostics ?? [], brokenLinks: failed.functionalAcceptance?.brokenLinks ?? [], problems: failed.functionalAcceptance?.findings ?? [] })
+            prompt: input.prompt + "\nWebsite verification found these problems: " + JSON.stringify({ errors: failed.functionalAcceptance?.diagnostics ?? [], brokenLinks: failed.functionalAcceptance?.brokenLinks ?? [], problems: failed.functionalAcceptance?.findings ?? [] })
               + "\nFind the cause in the SAME project and fix it, preserving what works. Read current files before editing. Do not scaffold or reinstall unchanged dependencies. Finish saved edits for the automatic build and browser check.",
-            runId: repairRunId, runDetails: { parentRunId: rootRunId ?? null, qaRepairAttempt: attempt },
+            runId: repairRunId, responseLanguage: input.responseLanguage, runDetails: { parentRunId: rootRunId ?? null, qaRepairAttempt: attempt },
             quotaSessionId: sessionId, ...(input.maxTurns ? { maxTurns: input.maxTurns } : {}), websiteEdit: true,
             ...(input.toolContext ? { toolContext: input.toolContext } : {}),
             verificationTools, forceVerification: verificationTools?.includes("build"), extraSystemPromptLines: input.extraSystemPromptLines,
@@ -488,6 +491,11 @@ export class CodeSessionRunExecutor {
      * the executor **after** the run settled, exactly where the chat path emitted them, so a subscriber that reads
      * the registry cannot observe a "terminal" before the run's own result is in the buffer.
      */
+    if (view?.status === "completed" && typeof view.message === "string" && !input.readOnlyIntent && input.session.mode !== "plan"
+        && (input.requireImplementation || (Array.isArray(view.summary?.filesChanged) && view.summary.filesChanged.length > 0))) {
+      const message = formatCodingSummary(view.message, codingResponseLanguage(input), input.toolContext?.userMessage ?? input.prompt);
+      if (message !== view.message) result = { ...view, message };
+    }
     result = withUnchangedFilesNote(result, input);
     sink?.emitResult(result);
     sink?.emitTerminal(terminalStatus, reason);

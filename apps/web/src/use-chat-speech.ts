@@ -3,7 +3,7 @@ import { useState } from "react";
 import { type ChatAttachmentInput } from "./ChatAttachments";
 import type { Dispatch, SetStateAction } from "react";
 /** Voice draft preferences and audio attachment generation for the chat composer. */
-export function useChatSpeech(input: string, setAttachments: Dispatch<SetStateAction<ChatAttachmentInput[]>>, setNotice: (value: string) => void) {
+export function useChatSpeech(setAttachments: Dispatch<SetStateAction<ChatAttachmentInput[]>>, setNotice: (value: string) => void) {
     const [ttsVoice, setTtsVoice] = useState(() => {
         try {
             return localStorage.getItem("npati_chat_tts_voice") || "alloy";
@@ -20,7 +20,7 @@ export function useChatSpeech(input: string, setAttachments: Dispatch<SetStateAc
         }
         catch { }
     };
-    async function generateSpeechForInput(): Promise<void> {
+    async function generateSpeechForInput(input: string): Promise<void> {
         const text = input.trim();
         if (!text || isGeneratingSpeech)
             return;

@@ -3,7 +3,7 @@ import { isolatedPreviewUrl } from "./preview-origin";
 import { chatCardLabels, type ChatCardLabels } from "./chat-card-i18n";
 import React, { useState, useEffect, useLayoutEffect, useRef, useContext, type SyntheticEvent } from "react";
 import { createPortal } from "react-dom";
-import { useNavigate, Link } from "react-router-dom";
+import { useNavigate, Link } from "react-router";
 import { ExternalLink, ChevronDown, RefreshCw, MessageSquare, GitCommit, Terminal, Eye, ExternalLink as ExtIcon } from "lucide-react";
 import { isDesktopProjectFramework, type ProjectCardData } from "@npati/shared";
 import { getStoredAuthToken } from "./AuthContext";
@@ -12,7 +12,7 @@ import { I18nContextRef } from "./i18n";
 
 import { LivePreviewHeader, type DeviceMode } from "./LivePreviewHeader";
 import { LivePreviewSplitResizer } from "./LivePreviewSplitResizer";
-import { ChatPreviewPanelContext, wasPreviewPanelOpen } from "./ChatPreviewPanel";
+import { ChatPreviewPanelContext, readChatPreview, rememberChatPreview } from "./ChatPreviewPanel";
 import { previewUpdateFailure } from "./preview-update-failure";
 import type { ChatProjectThumbnails } from "./chat-open";
 
@@ -25,18 +25,6 @@ export type PreviewRuntimeStatus = "running" | "starting" | "stopped" | "failed"
  */
 export const ChatPreviewOpenContext = React.createContext<Set<string> | null>(null);
 export const ChatProjectThumbnailsContext = React.createContext<ChatProjectThumbnails | null>(null);
-const OPEN_PREVIEW_KEY = "npati_open_preview";
-const openPreviewValue = (projectId: string) => window.location.pathname + "|" + projectId;
-/** An open panel survives a page reload in this tab, and only in the chat it was opened from. */
-function rememberOpenPreview(projectId: string, open: boolean) {
-  try {
-    if (open) sessionStorage.setItem(OPEN_PREVIEW_KEY, openPreviewValue(projectId));
-    else if (sessionStorage.getItem(OPEN_PREVIEW_KEY) === openPreviewValue(projectId)) sessionStorage.removeItem(OPEN_PREVIEW_KEY);
-  } catch { /* The panel simply stays closed after a reload. */ }
-}
-function wasPreviewOpen(projectId: string) {
-  try { return sessionStorage.getItem(OPEN_PREVIEW_KEY) === openPreviewValue(projectId); } catch { return false; }
-}
 /** Screenshots already fetched on this page, so a card that remounts shows its picture at once. */
 const knownThumbnails = new Map<string, string | null>();
 
@@ -102,19 +90,23 @@ export function ChatProjectPreviewCard({
   const openPreviews = useContext(ChatPreviewOpenContext);
   const previewKey = card.projectId ?? card.id;
   const [previewOpen, setPreviewOpenState] = useState(false);
-  const setPreviewOpen = (open: boolean) => { if (open) openPreviews?.add(previewKey); else openPreviews?.delete(previewKey); rememberOpenPreview(previewKey, open); setPreviewOpenState(open); };
+  const setPreviewOpen = (open: boolean) => { if (open) openPreviews?.add(previewKey); else openPreviews?.delete(previewKey); rememberChatPreview(previewKey, open); setPreviewOpenState(open); };
   const [previewUrl, setPreviewUrl] = useState("");
   const [previewHtml, setPreviewHtml] = useState("");
   const [previewLoading, setPreviewLoading] = useState(false);
   const [previewError, setPreviewError] = useState("");
   const [refreshNotice, setRefreshNotice] = useState("");
   const chatThumbnails = useContext(ChatProjectThumbnailsContext);
-  const hasChatThumbnails = chatThumbnails !== null;
-  const [fetchedThumbnail, setThumbnailUrl] = useState<string | null>(() => hasChatThumbnails ? null : knownThumbnails.get(previewKey) ?? null);
+  const thumbnailKey = JSON.stringify([card.companyId, previewKey]);
+  const bundledThumbnail = chatThumbnails?.[thumbnailKey];
+  // A streamed reply can have a ready Preview without an entry in the thumbnail bundle.
+  const shouldFetchThumbnail = bundledThumbnail === undefined && Boolean(card.companyId && previewKey && (chatThumbnails === null || card.previewUrl));
+  const [fetchedThumbnail, setFetchedThumbnail] = useState<{ key: string; url: string | null }>();
   const [failedThumbnail, setFailedThumbnail] = useState<string | null>(null);
-  const thumbnail = chatThumbnails ? chatThumbnails[JSON.stringify([card.companyId, previewKey])] : fetchedThumbnail;
+  const thumbnail = bundledThumbnail !== undefined ? bundledThumbnail
+    : fetchedThumbnail?.key === thumbnailKey ? fetchedThumbnail.url : knownThumbnails.get(thumbnailKey);
   const thumbnailUrl = thumbnail && thumbnail !== failedThumbnail ? thumbnail : null;
-  // The standard picture appears only once it is certain the project has no screenshot.
+  const thumbnailPending = chatThumbnails !== null && shouldFetchThumbnail && thumbnail === undefined;
   const [dropdownOpen, setDropdownOpen] = useState(false);
   const [runtimeStatus, setRuntimeStatus] = useState<PreviewRuntimeStatus>(() => {
     if (card.status === "failed") return "failed";
@@ -331,10 +323,10 @@ export function ChatProjectPreviewCard({
 
   // Load project thumbnail screenshot if available
   useEffect(() => {
-    if (hasChatThumbnails) return;
+    if (!shouldFetchThumbnail) return;
     let isMounted = true;
     const companyId = card.companyId;
-    const projectId = card.projectId ?? card.id;
+    const projectId = previewKey;
     if (!companyId || !projectId) return;
 
     async function loadThumbnail() {
@@ -342,14 +334,14 @@ export function ChatProjectPreviewCard({
         const token = getStoredAuthToken();
         const headers: Record<string, string> = {};
         if (token) headers.authorization = `Bearer ${token}`;
-        const res = await fetch(`/api/companies/${encodeURIComponent(companyId)}/projects/${encodeURIComponent(projectId)}/qa/thumbnail`, { headers });
+        const res = await fetch(`/api/companies/${encodeURIComponent(companyId)}/projects/${encodeURIComponent(projectId)}/qa/thumbnail`, { headers, signal: AbortSignal.timeout(15_000) });
         const data = res.ok ? await res.json().catch(() => null) as { thumbnail?: { dataUrl?: string } | null } | null : null;
         const url = data?.thumbnail?.dataUrl ?? null;
-        knownThumbnails.set(projectId, url);
         if (!isMounted) return;
-        setThumbnailUrl(url);
+        knownThumbnails.set(thumbnailKey, url);
+        setFetchedThumbnail({ key: thumbnailKey, url });
       } catch {
-        if (isMounted) setThumbnailUrl(knownThumbnails.get(projectId) ?? null);
+        if (isMounted) setFetchedThumbnail({ key: thumbnailKey, url: knownThumbnails.get(thumbnailKey) ?? null });
       }
     }
 
@@ -357,7 +349,7 @@ export function ChatProjectPreviewCard({
     return () => {
       isMounted = false;
     };
-  }, [card.companyId, card.projectId, card.id, hasChatThumbnails]);
+  }, [card.companyId, previewKey, shouldFetchThumbnail, thumbnailKey]);
 
   // Close dropdown on click outside or Escape
   useEffect(() => {
@@ -414,7 +406,11 @@ export function ChatProjectPreviewCard({
     });
   }
 
-  useEffect(() => { if (openPreviews?.has(previewKey) || wasPreviewOpen(previewKey) || (usesPanel && wasPreviewPanelOpen(previewKey))) void openPreview(); }, []);
+  useLayoutEffect(() => {
+    const saved = readChatPreview();
+    // The chat provider restores panels with a saved card before the messages mount.
+    if (openPreviews?.has(previewKey) || (saved?.projectId === previewKey && !saved.card)) void openPreview();
+  }, []);
 
   /** Readies the running site in the hidden frame. It never starts a stopped Preview. */
   async function warmPreview() {
@@ -565,7 +561,7 @@ export function ChatProjectPreviewCard({
                   className="chat-preview-card-thumbnail-img"
                   onError={() => setFailedThumbnail(thumbnailUrl)}
                 />
-              ) : projectType === "website" ? (
+              ) : thumbnailPending ? null : projectType === "website" ? (
                 <WebsiteSvgThumbnail />
               ) : projectType === "mobile_app" ? (
                 <MobileSvgThumbnail />

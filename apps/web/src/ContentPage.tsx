@@ -1,6 +1,6 @@
 import { PageGuideLink } from "./PageGuideLink";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router";
 import { getStoredAuthToken } from "./AuthContext";
 import { confirmModal } from "./ConfirmDialog";
 import { useTranslation } from "./i18n";

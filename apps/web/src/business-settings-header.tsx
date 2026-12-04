@@ -1,7 +1,7 @@
 import { PageGuideLink } from "./PageGuideLink";
 import { useTranslation } from "./i18n";
 import { ReactNode } from "react";
-import { Link } from "react-router-dom";
+import { Link } from "react-router";
 export function BusinessSettingsHeader({ title, copy, action, backTo = "/settings", onBack }: {
     title?: string;
     copy: string;

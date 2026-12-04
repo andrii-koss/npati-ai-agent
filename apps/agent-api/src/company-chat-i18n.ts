@@ -1,4 +1,5 @@
-import { detectCompanyChatLanguage, cyrillicFunctionWords, detectedLanguage, latinLanguageEvidence, normalizedLanguageText, type CompanyChatLanguage } from "@npati/shared";
+import { chatNotice, chatNoticeCode, chatNoticeList, detectCompanyChatLanguage, cyrillicFunctionWords, detectedLanguage, latinLanguageEvidence, normalizedLanguageText, type CompanyChatLanguage } from "@npati/shared";
+import { browserNoticeCopy } from "./website-browser-notice-i18n";
 export { detectCompanyChatLanguage, type CompanyChatLanguage } from "@npati/shared";
 
 export type CompanyChatCopy = {
@@ -163,6 +164,14 @@ export function resolveCodingConversationLanguage(message: string, history: Arra
   const prose = (text:string) => text.replace(/\b(?:npm|pnpm|yarn|bun|git)\s+(?:(?:run|exec)\s+)?[\w:.-]+(?:\s+--[\w=-]+)*/giu," ").replace(/(?:[\w.-]+[\/\\])+[\w.-]+|\b[\w.-]+\.(?:tsx?|jsx?|json|css|html|md|py)\b/giu," ").replace(/\b(?:Next\.js|Live Preview|build|Sandbox|Docker)\b/giu," ");
   return resolveConversationLanguage(prose(message),history.map(item=>({...item,content:typeof item.content==="string" ? prose(item.content) : item.content})));
 }
+
+export function codingResponseLanguage(input: { responseLanguage?: CompanyChatLanguage; prompt?: string; toolContext?: { userMessage?: string } }): CompanyChatLanguage {
+  return input.responseLanguage ?? resolveCodingConversationLanguage(input.toolContext?.userMessage ?? input.prompt ?? "");
+}
+
+function formatUnverifiedNotice(message: string): string {
+  return message.replace(/^⚠️ ([^:：]+)[:：]\s*/u, (_, title: string) => `**${title.trim()}**\n\n`);
+}
 export function codingStartCopy(language: CompanyChatLanguage) {
   const labels: Partial<Record<CompanyChatLanguage,string>> = { en:"Starting development in Sandbox",uk:"\u041f\u043e\u0447\u0438\u043d\u0430\u044e \u0440\u043e\u0437\u0440\u043e\u0431\u043a\u0443 \u0432 Sandbox",de:"Starte die Entwicklung in Sandbox",fr:"D\u00e9marrage du d\u00e9veloppement dans Sandbox",es:"Iniciando el desarrollo en Sandbox",it:"Avvio dello sviluppo in Sandbox",pl:"Rozpoczynam tworzenie w Sandbox",pt:"Iniciando o desenvolvimento no Sandbox" };
   Object.assign(labels,{"nl":"Start de ontwikkeling in Sandbox","tr":"Sandbox içinde geliştirmeye başlıyorum","ru":"Начинаю разработку в Sandbox","zh":"开始在 Sandbox 中开发","ja":"Sandbox で開発を開始します","ko":"Sandbox에서 개발을 시작합니다","ar":"أبدأ التطوير في Sandbox","hi":"Sandbox में विकास शुरू कर रहा हूँ"});
@@ -188,7 +197,7 @@ export function browserCheckUnavailableNotice(language: CompanyChatLanguage): st
     ar:"⚠️ لم يتم التحقق: يعمل Preview لكن فحص المتصفح التلقائي لم يكتمل. يرجى التحقق من الصفحة.",
     hi:"⚠️ जाँच नहीं हुई: Preview चल रहा है, पर ब्राउज़र की स्वचालित जाँच पूरी नहीं हो सकी। कृपया पेज देखें।",
   };
-  return labels[language];
+  return formatUnverifiedNotice(labels[language]);
 }
 
 export function selfReviewFindingsNotice(language: CompanyChatLanguage, detail: string): string {
@@ -258,7 +267,7 @@ export function selfReviewUnavailableNotice(language: CompanyChatLanguage): stri
     ar:"⚠️ لم يتم التحقق: تعذّر إكمال المراجعة التلقائية للكود، لذا لم تتم مراجعة هذه النتيجة.",
     hi:"⚠️ सत्यापित नहीं: स्वचालित कोड समीक्षा पूरी नहीं हो सकी, इसलिए इस परिणाम की समीक्षा नहीं की गई।",
   };
-  return labels[language];
+  return formatUnverifiedNotice(labels[language]);
 }
 
 /** User-facing copy policy only; execution and verification remain unchanged. */
@@ -347,9 +356,5 @@ export function projectCapabilityUnavailableMessage(input: { message: string; to
  * CDN), so what that script draws was never run. Saying "passed" would claim a game nobody saw (V6 step 07).
  */
 export function browserCheckScriptBlockedNotice(language: CompanyChatLanguage, hosts: string[]): string {
-  const list = hosts.join(", ");
-  if (language === "uk") return `⚠️ Не перевірено повністю: сторінка завантажує скрипт з ${list}, а автоматична перевірка зовнішні сервери не відкриває, тож те, що малює цей скрипт (наприклад, гру), не запускалося. Перевірте в Preview.`;
-  if (language === "ru") return `⚠️ Проверено не полностью: страница загружает скрипт с ${list}, а автоматическая проверка внешние серверы не открывает, поэтому то, что рисует этот скрипт (например, игру), не запускалось. Проверьте в Preview.`;
-  if (language === "en") return `⚠️ Not fully verified: the page loads its script from ${list}, and the automatic check does not open outside servers, so what that script draws (such as a game) was not run. Please check it in Preview.`;
-  return `${browserCheckUnavailableNotice(language)} (${list})`;
+  return chatNotice(browserNoticeCopy[language].scriptsBlocked, chatNoticeList(hosts.map(chatNoticeCode)));
 }

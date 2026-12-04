@@ -1,5 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
+import type { AIEngine } from "@npati/omniroute-adapter";
 import { InMemoryWorkspaceStore } from "@npati/workspace";
+import { formatVisualReviewNotice, type CompanyChatLanguage } from "@npati/shared";
 import { CodeSessionRunExecutor, type CodeSessionRunInput } from "../apps/agent-api/src/code-session-run-executor";
 import { CodeRunCancellationRegistry } from "../apps/agent-api/src/code-run-cancellation";
 import { analyzeWebsiteReference, reviewWebsiteReference, visualAcceptanceScreenshot, visualRepairFindings } from "../apps/agent-api/src/website-visual-acceptance";
@@ -12,12 +14,27 @@ async function fixture() {
   const { project } = await store.createProject(ctx, company.id, { name: "Shop", type: "code_project" }, "shop");
   const session = await store.createCodeSession(ctx, company.id, project.id, { mode: "auto" });
   const events: unknown[] = [];
-  const input: CodeSessionRunInput = { ctx, session, runId: "root", prompt: "зміни дизайн сайта як на фото", websiteEdit: true, referenceImageRequired: true, resolvedModel: "connected/vision", images: [{ mimeType: "image/png", dataBase64: png }], cancelRequested: () => false, onActivity: async event => { events.push(event); } };
+  const input: CodeSessionRunInput = { ctx, session, runId: "root", prompt: "Update the website design to match the image", responseLanguage: "en", websiteEdit: true, referenceImageRequired: true, resolvedModel: "connected/vision", images: [{ mimeType: "image/png", dataBase64: png }], cancelRequested: () => false, onActivity: async event => { events.push(event); } };
   const qa = { success: true, report: { id: "actual-report" }, screenshots: [{ base64Data: png, captureMode: "visual" }] } as never;
   const run = { status: "completed", runId: "root", websitePreview: { status: "running" }, summary: { verification: { status: "passed", requestedTools: ["build"] } } };
   return { input, events, qa, run };
 }
 const response = (score: number, differences: string[]) => ({ content: JSON.stringify({ scores: { layout: score, colors: score, typography: score, spacing: score, imagery: score }, differences }) });
+
+it("formats passed, failed and blocked notices consistently across all chat languages", () => {
+  const languages: CompanyChatLanguage[] = ["en", "uk", "ru", "de", "fr", "es", "it", "pl", "pt", "nl", "tr", "zh", "ja", "ko", "ar", "hi"];
+  for (const status of ["passed", "failed", "blocked"] as const) {
+    const headings = languages.map(language => {
+      const message = formatVisualReviewNotice(language, { status, differences: status === "passed" ? [] : ["detail"], minorDifferences: status === "blocked" ? [] : ["one", "two"] });
+      expect(message).toMatch(/^\*\*[^\n]+\*\*\n\n\*\*[^\n]+\*\*\n/u);
+      if (status !== "blocked") expect(message).toContain("\n- one\n- two");
+      if (status !== "passed") expect(message).toContain("\n- detail");
+      expect(message.includes("\n\n> ")).toBe(status === "passed");
+      return message.split("\n")[0];
+    });
+    expect(new Set(headings).size).toBe(languages.length);
+  }
+});
 describe("reference attachment point", () => {
   it("attaches the reference to the current (last) user message, never to the original creation prompt, and never twice", () => {
     const messages = [
@@ -159,6 +176,38 @@ describe("one central visual check, repairs only with findings", () => {
 
 describe("differences are graded: only major ones fail and are repaired", () => {
   const graded = (score: number, differences: Array<{ severity: string; text: string } | string>) => ({ content: JSON.stringify({ scores: { layout: score, colors: score, typography: score, spacing: score, imagery: score }, differences }) });
+
+  it("uses the active conversation language for the review and its Markdown reply", async () => {
+    const f = await fixture();
+    const differences = ["Штрихи логотипа трохи тонші.", "Міжлітерний інтервал трохи менший."];
+    const chat = vi.fn(async (_request: Parameters<AIEngine["chat"]>[0]) => graded(0.95, differences.map(text => ({ severity: "minor", text }))));
+    const reviewed = await reviewWebsiteReference({ ...f.input, responseLanguage: "uk", prompt: "Update the logo" }, f.run, { inspect: async () => f.qa, chat }) as { message: string };
+    expect(chat.mock.calls[0]?.[0].messages[0]?.content).toContain("Ukrainian (uk)");
+    expect(reviewed.message).toBe([
+      "**Попередній перегляд (Preview) працює. Візуальну перевірку за референсом пройдено.**",
+      "**Дрібні відмінності**\n- " + differences.join("\n- "),
+      "> Бізнес-функції потребують окремих сценарних перевірок.",
+    ].join("\n\n"));
+  });
+
+  it("translates a foreign finding for display while preserving the visual verdict and repair evidence", async () => {
+    const f = await fixture();
+    const finding = "The type is slightly lighter than the logo in the reference.";
+    const ukrainian = "Штрихи логотипа трохи тонші, ніж на зображенні-зразку.";
+    const chat = vi.fn().mockResolvedValueOnce(graded(0.95, [{ severity: "minor", text: finding }]))
+      .mockResolvedValueOnce({ content: JSON.stringify([ukrainian]) });
+    const reviewed = await reviewWebsiteReference({ ...f.input, responseLanguage: "uk" }, f.run, { inspect: async () => f.qa, chat }) as { message: string; visualAcceptance: unknown };
+    expect(chat).toHaveBeenCalledTimes(2);
+    expect(reviewed.visualAcceptance).toMatchObject({ status: "passed", minorDifferences: [finding] });
+    expect(reviewed.message).toContain(`- ${ukrainian}`);
+    expect(reviewed.message).not.toContain(finding);
+
+    chat.mockReset().mockResolvedValueOnce(graded(0.6, [finding])).mockResolvedValueOnce({ content: JSON.stringify([finding]) });
+    const unavailable = await reviewWebsiteReference({ ...f.input, responseLanguage: "uk" }, f.run, { inspect: async () => f.qa, chat }) as typeof reviewed;
+    expect(unavailable.visualAcceptance).toMatchObject({ status: "failed", differences: [finding] });
+    expect(unavailable.message).toContain("Частину висновків не вдалося відобразити мовою чату.");
+    expect(unavailable.message).not.toContain(finding);
+  });
 
   it("passes with minor differences only, reports them, and starts no repair", async () => {
     const f = await fixture(), run = vi.fn(async () => f.run);

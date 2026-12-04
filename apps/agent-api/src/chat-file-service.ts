@@ -122,10 +122,10 @@ export class ChatFileService {
     return file;
   }
 
-  async open(context: AuthContext, fileId: string) {
+  async open(context: AuthContext, fileId: string, source?: { chatId: string; messageId: string }) {
     await this.protection?.consume(context,"download");
     const file = await this.authorize(context,fileId);
-    if (!file) return null;
+    if (!file || (source && (file.chatId !== source.chatId || file.messageId !== source.messageId))) return null;
     const stream = await this.storage.get(file.bucket,file.objectKey);
     await this.repository.audit(context,file.id,"download","succeeded");
     return { file, stream };

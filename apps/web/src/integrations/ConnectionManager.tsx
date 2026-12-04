@@ -1,4 +1,8 @@
-import { FormEvent, useEffect, useState } from "react";
+import { FormEvent, useEffect, useMemo, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { queryKeys } from "../query/keys";
+import { useQueryUser } from "../query/user-context";
+import { useVisibleInterval } from "../query/use-visible-interval";
 import { useTranslation } from "../i18n";
 import { ConnectionAdvancedSections } from "./sections/ConnectionAdvancedSections";
 import { ConnectionAccessSection } from "./sections/ConnectionAccessSection";
@@ -49,7 +53,6 @@ export function ConnectionManager({
   const [pairingLink, setPairingLink] = useState<string | undefined>(initialPairingLink);
   const [inviteUrl, setInviteUrl] = useState("");
   const [draft, setDraft] = useState<Connection | null>(() => initialConnection ? { ...initialConnection, settings: initialConnection.settings ? { ...initialConnection.settings, access: { ...defaults().access, ...initialConnection.settings.access }, discord: { ...defaults().discord, ...initialConnection.settings.discord }, slack: { ...defaults().slack, ...initialConnection.settings.slack } } : defaults() } : null);
-  const [agents, setAgents] = useState<Agent[]>([]);
   const [groupsText, setGroupsText] = useState(() => (initialConnection?.settings?.groups?.allowedChatIds || []).join("\n"));
   const [usersText, setUsersText] = useState(() => (initialConnection?.settings?.access?.allowedUserIds || []).join("\n"));
   const [qr, setQr] = useState("");
@@ -77,20 +80,20 @@ export function ConnectionManager({
     }).catch((error) => setMessage(error.message));
   }, [connectionId]);
 
-  useEffect(() => {
-    if (data?.connection.status !== "pending") return;
-    const timer = window.setInterval(() => void load().catch((error) => setMessage(error.message)), 5000);
-    return () => window.clearInterval(timer);
-  }, [connectionId, data?.connection.status]);
+  // A pending connection (pairing, QR) is re-read every 5 s while the tab is shown; the result feeds the edited form,
+  // so it stays outside the query cache (docs/TANSTACK_QUERY.md).
+  useVisibleInterval(() => void load().catch((error) => setMessage(error.message)), 5000, data?.connection.status === "pending");
 
   const agentCompanyId = draft?.companyId || data?.sessions[0]?.activeCompanyId || draft?.activeCompanyId;
-  useEffect(() => {
-    if (!agentCompanyId) {
-      setAgents([]);
-      return;
-    }
-    void api<{ agents: Agent[] }>(`/companies/${agentCompanyId}/agents`).then((result) => setAgents(result.agents.filter((agent) => agent.isActive))).catch(() => setAgents([]));
-  }, [agentCompanyId]);
+  // The company's active agents, cached per company (TanStack Query).
+  const queryUser = useQueryUser();
+  const agentsQuery = useQuery({
+    queryKey: queryKeys.companyAgents(queryUser, agentCompanyId ?? ""),
+    queryFn: ({ signal }) => api<{ agents: Agent[] }>(`/companies/${agentCompanyId}/agents`, { signal }),
+    enabled: Boolean(agentCompanyId),
+    staleTime: 60_000,
+  });
+  const agents = useMemo(() => agentCompanyId && agentsQuery.data ? agentsQuery.data.agents.filter((agent) => agent.isActive) : [], [agentCompanyId, agentsQuery.data]);
 
   const run = async (label: string, action: () => Promise<void>) => {
     setBusy(label);

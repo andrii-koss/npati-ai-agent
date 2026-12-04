@@ -1,0 +1,75 @@
+import type { CreatorsSchema } from "../../schema/creators";
+import { cabinetPt, settingsCardPt } from "./creators-cabinet";
+
+export const creatorsPt: CreatorsSchema = {
+  settingsCard: settingsCardPt,
+  cabinet: cabinetPt,
+  common: { kicker: "Creator Program", back: "Voltar", loading: "Carregando", retry: "Tentar novamente", unavailable: "O Creator Program não está disponível nesta instalação.", loadFailed: "Não foi possível carregar o seu status no Creator Program." },
+  apply: {
+    title: "Candidatura ao Creator Program",
+    intro: "Conte-nos sobre o seu canal. Uma pessoa analisa cada candidatura; nada é concedido automaticamente.",
+    signInTitle: "Entre para se candidatar",
+    signInText: "A candidatura fica ligada à sua conta Npati. Depois de entrar, você volta para este formulário.",
+    signIn: "Entrar com a Npati",
+    formTitle: "A sua candidatura",
+    required: "Obrigatório",
+    fields: {
+      displayName: "Nome do criador ou do canal", displayNameHint: "O nome pelo qual o seu público o conhece.",
+      email: "Email", emailHint: "Da sua conta Npati. Escrevemos para este endereço sobre a candidatura.",
+      platform: "Plataforma principal", platformYoutube: "YouTube",
+      channelUrl: "URL do canal", channelUrlHint: "Por exemplo, https://www.youtube.com/@yourchannel",
+      language: "Idioma do conteúdo", topic: "Tema", topicHint: "Por exemplo: pequenos negócios, programação, produtividade.",
+      about: "O que pretende criar?", aboutHint: "Algumas frases sobre os vídeos com o Npati Agent que planeia (de 20 a 1000 caracteres).",
+    },
+    youtube: {
+      title: "Ligar o canal do YouTube",
+      text: "Ligar o canal comprova que você o gere. A Npati lê apenas dados públicos do canal e não guarda nenhum token do Google.",
+      connectAfter: "Ligar o meu canal do YouTube com o Google logo após enviar",
+      notConfigured: "A ligação ao YouTube ainda não está disponível. Uma pessoa vai verificar o seu canal.",
+      googleNotice: "O Google pede que confirme o acesso apenas de leitura. Enquanto o Google não concluir a verificação da app Npati, pode mostrar um aviso; pode parar a qualquer momento.",
+    },
+    consent: {
+      terms: "Aceito os termos do Creator Program, incluindo divulgar no meu conteúdo os benefícios que recebo.",
+      termsLink: "Ler os termos",
+      privacy: "Li o aviso de privacidade sobre a forma como os dados da candidatura são usados.",
+      privacyLink: "Aviso de privacidade",
+    },
+    submit: "Enviar candidatura", submitting: "Enviando", openingGoogle: "Abrindo o Google para confirmar o seu canal",
+    invalid: {
+      displayName: "Indique o nome do criador ou do canal.", contentLanguage: "Escolha o idioma do seu conteúdo.", contentTopic: "Indique o tema do seu conteúdo.",
+      channelUrl: "Indique o endereço do seu canal ou perfil na plataforma escolhida.",
+      about: "Descreva o conteúdo planeado em 20 a 1000 caracteres.", acceptTerms: "Aceite os termos do Creator Program para se candidatar.",
+      acceptPrivacy: "Confirme que leu o aviso de privacidade.",
+    },
+    errors: {
+      generic: "Não foi possível enviar a candidatura. Tente novamente.", network: "Sem ligação à Npati. Verifique a sua ligação e tente novamente.",
+      EMAIL_NOT_VERIFIED: "Confirme primeiro o seu email em npati.com e depois envie a candidatura novamente.",
+      TERMS_OUTDATED: "Os termos mudaram enquanto preenchia o formulário. Recarregue a página para os ver.",
+      APPLICATION_EXISTS: "Já tem uma candidatura em análise.", ALREADY_APPROVED: "Já foi aprovado como criador.",
+      REAPPLY_COOLDOWN: "Pode candidatar-se novamente depois de {{date}}.", CREATOR_ACCESS_REVOKED: "O acesso de criador foi revogado para esta conta.",
+      CREATOR_PROGRAM_DISABLED: "O Creator Program não está a aceitar candidaturas neste momento.", ACCOUNT_NOT_ACTIVE: "Esta conta não pode candidatar-se.",
+      INVALID_CHANNEL: "Verifique o endereço do canal.", RATE_LIMITED: "Demasiadas tentativas. Aguarde um pouco e tente novamente.",
+    },
+    existing: {
+      title: "A sua candidatura", pending: "A sua candidatura está em análise. Enviamos um email quando uma pessoa a tiver visto.",
+      approved: "Foi aprovado como criador.", cooldown: "Pode candidatar-se novamente depois de {{date}}.",
+      revoked: "O acesso de criador foi revogado para esta conta.", disabled: "O Creator Program não está a aceitar candidaturas neste momento.", open: "Abrir definições de criador",
+    },
+  },
+  status: {
+    title: "Creator Program", intro: "O estado da sua candidatura e o canal ligado.", application: "Candidatura", submittedOn: "Enviada em {{date}}",
+    states: { pending: "Em análise", approved: "Aprovada", rejected: "Não aprovada", withdrawn: "Retirada" },
+    pendingText: "Uma pessoa analisa a sua candidatura. Nada muda no seu plano até ser aprovada.",
+    rejectedReason: "Motivo: {{reason}}", none: "Ainda não se candidatou.", apply: "Candidatar-se ao Creator Program",
+    applied: "Candidatura enviada. O estado é: em análise.", youtubeTitle: "Canal do YouTube", youtubeConnected: "Ligado",
+    youtubeNone: "Ainda não há nenhum canal ligado.", youtubeConnect: "Ligar o canal do YouTube",
+    youtubeNotConfigured: "A ligação ao YouTube ainda não está disponível. Uma pessoa vai verificar o seu canal.",
+    youtubeReturned: "O seu canal do YouTube está ligado.", youtubeFailed: "O canal do YouTube não foi ligado.",
+    youtubeReasons: {
+      access_denied: "Cancelou a confirmação no Google.", invalid_state: "O link de confirmação expirou. Comece de novo.",
+      channel_taken: "Este canal está ligado a outra conta.", too_many_channels: "Já ligou o número máximo de canais.",
+      no_channel: "Esta conta Google não tem canal do YouTube.", not_configured: "A ligação ao YouTube ainda não está disponível.",
+      not_allowed: "Esta conta não pode ligar um canal neste momento.", google_error: "O Google não confirmou o acesso. Tente novamente.",
+    },
+  },
+};

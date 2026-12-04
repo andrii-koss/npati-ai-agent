@@ -205,6 +205,17 @@ describe("security-gate: C5b outbound exfiltration decisions", () => {
     expect(looksLikePrivateCode(PRIVATE_CODE)).toBe(true);
     expect(looksLikePrivateCode("Please send the invoice to the customer.")).toBe(false);
     expect(looksLikePrivateCode("diff --git a/app.ts b/app.ts")).toBe(true);
+    expect(looksLikePrivateCode("-  const total = price;\n+  const total = price * quantity;")).toBe(true);
+    expect(looksLikePrivateCode("+import { a } from \"./a\";\n+import { b } from \"./b\";")).toBe(true);
+  });
+
+  it("lets a Markdown list and phone numbers through (a research report was held back in Telegram as code)", () => {
+    const report = "**Hostkoss - це хостингова компанія.**\n\n**Хто це**\n\n"
+      + "- Пропонує веб-хостинг і реєстрацію доменів ([О нас](https://hostkoss.com/about.html)).\n"
+      + "- Сторінка у Facebook: «Хостинг hostkoss», Zastavna, Україна.\n\nДжерела:\n- [Каталог](https://catalog.org.ua/)\n- [Facebook](https://www.facebook.com/hostkoss/)";
+    expect(looksLikePrivateCode(report)).toBe(false);
+    expect(assertOutboundAllowed({ channel: "messaging", parts: [{ kind: "text", value: report }] }).decision).toBe("allow");
+    expect(looksLikePrivateCode("Контакти:\n+380 67 123 45 67\n+380 50 765 43 21")).toBe(false);
   });
 });
 

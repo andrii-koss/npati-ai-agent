@@ -75,7 +75,7 @@ export const workspace = {
     },
     "empty": {
       "noGoalsTitle": "尚未配置目标",
-      "noGoalsDesc": "定义具体业务成果、指标目标或战略里程碑，让 NPATI 智能体在自主执行和聊天建议中优先考虑。",
+      "noGoalsDesc": "定义具体业务成果、指标目标或战略里程碑，让 Npati 智能体在自主执行和聊天建议中优先考虑。",
       "createFirstGoal": "+ 创建首个目标",
       "noMatchingTitle": "没有匹配的目标",
       "noMatchingDesc": "尝试调整搜索词或筛选条件，以找到所需内容。",
@@ -272,9 +272,9 @@ export const workspace = {
     },
     "services": {
       "omniroute": {
-        "name": "NPATI AI 路由",
-        "desc": "A2A 协调、组合路由、融合、流水线和嵌入引擎（v3.8.52）。",
-        "details": "v3.8.52 核心",
+        "name": "Npati AI 路由",
+        "desc": "A2A 协调、组合路由、融合、流水线和嵌入引擎（v3.8.54）。",
+        "details": "v3.8.54 核心",
         "versionPrefix": "版本"
       },
       "postgres": {
@@ -298,12 +298,12 @@ export const workspace = {
         "details": "无头工作进程池"
       },
       "coreBackend": {
-        "name": "NPATI 核心后端",
+        "name": "Npati 核心后端",
         "desc": "身份验证、用户账户和计费的唯一可信数据源。",
         "details": "API 网关已启用"
       },
       "cloudHub": {
-        "name": "NPATI 云中心",
+        "name": "Npati 云中心",
         "desc": "可选的云目录同步和共享模型注册表。",
         "details": "本地部署可选"
       }
@@ -313,7 +313,7 @@ export const workspace = {
     "eyebrow": "业务上下文与知识",
     "backToSettings": "返回设置",
     "title": "业务记忆",
-    "heroCopy": "维护 NPATI Agent 在所有聊天和任务中使用的持久事实、已验证受众档案、品牌语气规则和战略决策。",
+    "heroCopy": "维护 Npati Agent 在所有聊天和任务中使用的持久事实、已验证受众档案、品牌语气规则和战略决策。",
     "addFactBtn": "+ 添加记忆事实",
     "addFactTitle": "添加新的业务事实或决策",
     "searchPlaceholder": "按关键词、标题、事实内容或来源搜索记忆…",
@@ -349,7 +349,7 @@ export const workspace = {
     },
     "empty": {
       "title": "尚无持久记忆条目",
-      "description": "添加关于业务、目标受众、品牌语调或已商定决策的核心事实。NPATI Agent 将在聊天推理中自动回忆这些信息，避免编造。",
+      "description": "添加关于业务、目标受众、品牌语调或已商定决策的核心事实。Npati Agent 将在聊天推理中自动回忆这些信息，避免编造。",
       "addFirstBtn": "+ 添加首条事实"
     },
     "emptyFiltered": {
@@ -392,7 +392,7 @@ export const workspace = {
       "titleLabel": "标题 *",
       "titlePlaceholder": "例如：主要目标客户：欧洲 B2B 创始人",
       "contentLabel": "事实内容 / 指南 *",
-      "contentPlaceholder": "详细说明 NPATI Agent 必须遵守的已验证事实、数字、边界或规则…",
+      "contentPlaceholder": "详细说明 Npati Agent 必须遵守的已验证事实、数字、边界或规则…",
       "confidenceSection": "置信度等级",
       "confidenceLabel": "验证级别",
       "confidenceOptions": {
@@ -429,7 +429,7 @@ export const workspace = {
     "eyebrow": "设置 · 技能",
     "backToSettings": "返回设置",
     "title": "智能体技能",
-    "heroCopy": "浏览 NPATI Agent 为您的请求自动选择的内置业务能力。",
+    "heroCopy": "浏览 Npati Agent 为您的请求自动选择的内置业务能力。",
     "badgeBuiltin": "内置目录",
     "stats": {
       "availableSkills": "项可用技能",
@@ -465,7 +465,7 @@ export const workspace = {
       },
       "webResearch": {
         "name": "网络研究",
-        "desc": "通过受保护的 NPATI Web Research 边界搜索和读取公开网络来源。"
+        "desc": "通过受保护的 Npati Web Research 边界搜索和读取公开网络来源。"
       },
       "businessStartup": {
         "name": "业务创业",

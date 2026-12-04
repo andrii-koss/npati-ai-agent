@@ -1,10 +1,12 @@
 import React, { FormEvent } from "react";
 import type { MemoryFormData, MemoryItem, MemoryType } from "./memory-types";
+import { RecordCompanyField, type RecordCompanyFieldProps } from "./record-company-field";
 
 export interface MemoryDrawerProps {
   drawerOpen: boolean;
   setDrawerOpen: (open: boolean) => void;
   editingItem: MemoryItem | null;
+  creation: RecordCompanyFieldProps;
   form: MemoryFormData;
   setForm: React.Dispatch<React.SetStateAction<MemoryFormData>>;
   formError: string | null;
@@ -17,6 +19,7 @@ export function MemoryDrawer({
   drawerOpen,
   setDrawerOpen,
   editingItem,
+  creation,
   form,
   setForm,
   formError,
@@ -58,6 +61,7 @@ export function MemoryDrawer({
 
         <form onSubmit={(e) => void saveMemoryForm(e)}>
           {formError && <div className="workspace-notice error">{formError}</div>}
+          {!editingItem && <RecordCompanyField {...creation} label={t("nav.company")} placeholder={t("automations.selectCompanyAria")} disabled={saving} />}
 
           <section>
             <h3>{t("memoryPage.drawer.categorySection")}</h3>
@@ -136,7 +140,7 @@ export function MemoryDrawer({
             <button
               type="submit"
               className="button-primary automations-action-primary"
-              disabled={saving}
+              disabled={saving || (!editingItem && !creation.value)}
             >
               {saving
                 ? t("memoryPage.drawer.saving")

@@ -9,7 +9,7 @@ export const activity = {
       "title": "模型配置：保守备用模式。",
       "emptyHint": "此上下文未启用任何 code.model_profile.<id> 标志，因此所有运行均使用保守配置（每次调用一个工具，自动检测工具调用支持），即使模型与 {{count}} 个注册配置之一匹配。请启用此部署允许的配置标志，以开始逐步启用。"
     },
-    "heroCopy": "探索并审查 NPATI Agent 的 306 项标准能力。在实际运行环境中验证 Effective Capability Resolver 的边界、工具可见性和风险策略。",
+    "heroCopy": "探索并审查 Npati Agent 的 306 项标准能力。在实际运行环境中验证 Effective Capability Resolver 的边界、工具可见性和风险策略。",
     "stats": {
       "totalLabel": "项能力总数",
       "totalDesc": "已验证的标准 ID 1..306",
@@ -94,7 +94,7 @@ export const activity = {
       "kicker": "已验证的产品集成",
       "title": "已实现的消息渠道",
       "manage": "管理集成",
-      "sharedRuntime": "共享 NPATI Agent 运行环境",
+      "sharedRuntime": "共享 Npati Agent 运行环境",
       "loading": "正在加载集成状态…",
       "notice": "连接 Agent API 后可查看集成状态。"
     }

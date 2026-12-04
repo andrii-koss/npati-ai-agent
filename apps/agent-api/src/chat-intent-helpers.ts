@@ -100,8 +100,8 @@ export function quickOnboardingReply(message: string) {
   const normalized = message.toLocaleLowerCase().replace(/[’']/g, "'").replace(/\s+/g, " ").trim();
   if (/(поясн(?:и|іть).*npati|як працює.*npati|how does.*npati.*work|explain how.*npati)/iu.test(normalized)) {
     return /[іїєґ]/iu.test(normalized)
-      ? "NPATI Agent: це AI-асистент для роботи з бізнесом. Він відповідає на запитання, допомагає досліджувати ринок, формувати цілі й планувати наступні дії, використовуючи контекст вибраної Business Idea."
-      : "NPATI Agent is an AI assistant for business work. It answers questions, helps research markets, define goals, and plan next actions using the selected Business Idea as context.";
+      ? "Npati Agent: це AI-асистент для роботи з бізнесом. Він відповідає на запитання, допомагає досліджувати ринок, формувати цілі й планувати наступні дії, використовуючи контекст вибраної Business Idea."
+      : "Npati Agent is an AI assistant for business work. It answers questions, helps research markets, define goals, and plan next actions using the selected Business Idea as context.";
   }
   if (/(дослід.*попит|попит.*ринк|research market demand)/iu.test(normalized)) {
     return /[іїєґ]/iu.test(normalized)

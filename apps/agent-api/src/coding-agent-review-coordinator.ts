@@ -64,7 +64,7 @@ export class CodingAgentReviewCoordinator {
 
   private selfReviewNotice: string | null = null;
   private deliverWithFindings(fixChangedUnverified = false): { action: "complete" } {
-    if (!this.host.input.signal?.aborted) this.selfReviewNotice = selfReviewUnresolvedNotice(this.selfReviewVerdict ?? undefined, this.host.input.prompt, fixChangedUnverified);
+    if (!this.host.input.signal?.aborted) this.selfReviewNotice = selfReviewUnresolvedNotice(this.selfReviewVerdict ?? undefined, this.host.input.prompt, fixChangedUnverified, this.host.input.responseLanguage);
     return { action: "complete" };
   }
   private withSelfReviewNotice(message: string): string { return this.selfReviewNotice ? `${message}\n\n${this.selfReviewNotice}` : message; }
@@ -383,6 +383,7 @@ export class CodingAgentReviewCoordinator {
     if (this.selfReviewPasses > 0 && this.selfReviewState) return this.selfReviewState.report();
     this.selfReviewPasses += 1;
     this.selfReviewState = createSelfReview({
+      responseLanguage: this.host.input.responseLanguage,
       input: { originalGoal: this.host.input.prompt, changedFiles: this.runChanges(), finalDiff: this.boundedDiff(this.host.selfReviewDiffChars), verification: this.verificationForReview(), testIntegrity: this.testIntegrityForReview() },
       ...(skip ? { skipReason: skip } : {}),
       ...(this.host.ports.selfReview?.maxFixIterations !== undefined
@@ -497,7 +498,7 @@ export class CodingAgentReviewCoordinator {
     if (!verdict) return { action: "complete" };
 
     if (verdict.status === "unavailable") {
-      this.selfReviewNotice = this.host.input.signal?.aborted ? null : selfReviewDeliveryNotice(verdict, this.host.input.prompt);
+      this.selfReviewNotice = this.host.input.signal?.aborted ? null : selfReviewDeliveryNotice(verdict, this.host.input.prompt, this.host.input.responseLanguage);
       return this.selfReviewNotice ? { action: "complete" } : { action: "stop", reason: "self_review_unavailable", message: selfReviewStopMessage(verdict) };
     }
 

@@ -5,10 +5,11 @@ import { getStoredAuthToken } from "./AuthContext";
 import { useTranslation } from "./i18n";
 import type { DatabaseCardData, ProjectCardData } from "@npati/shared";
 import { FormEvent, ReactNode, SyntheticEvent, useEffect, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router";
 import { createPortal } from "react-dom";
 import { type ChatAttachmentInput } from "./ChatAttachments";
 import { persistedModeLabel } from "./code-workspace/actions";
+import { ChatMessageContent } from "./ChatMessageContent";
 import { Business, Goal, MemoryItem, Company, api, blankBusiness, Notice } from "./business-workspace-shared";
 
 export function BusinessForm({ initial, mode, onCancel, onSaved }: { initial?: Business; mode: string; onCancel?: () => void; onSaved(): Promise<void> }) {
@@ -467,7 +468,7 @@ export function AssistantMessageToolbar({
     if (navigator.share) {
       try {
         await navigator.share({
-          title: "NPATI Agent",
+          title: "Npati Agent",
           text: content,
         });
         return;
@@ -565,6 +566,10 @@ export function FloatingNotice({
   }, [message, onClose]);
 
   if (!message) return null;
+  const billingLink = message.match(/^(.*?)\[([^\]\n]+)\]\(\/settings\/billing\)(.*)$/s);
+  const creditNotice = /^\*\*[^*]+\*\*$/.test(billingLink?.[2] ?? "");
+  const noticeText = billingLink
+    ? <>{billingLink[1]}<Link to="/settings/billing">{billingLink[2]}</Link>{billingLink[3]}</> : message;
 
   return (
     <div className={`chat-floating-notice ${tone}`} role="alert">
@@ -589,7 +594,9 @@ export function FloatingNotice({
         )}
       </div>
       <div className="chat-floating-notice-content">
-        <span className="chat-floating-notice-text">{message}</span>
+        {creditNotice
+          ? <div className="chat-floating-notice-text chat-floating-credit-notice"><ChatMessageContent content={message} /></div>
+          : <span className="chat-floating-notice-text">{noticeText}</span>}
         {action && <div className="chat-floating-notice-action">{action}</div>}
       </div>
       {onClose && (

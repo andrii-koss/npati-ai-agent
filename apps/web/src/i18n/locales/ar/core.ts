@@ -78,6 +78,12 @@ export const core = {
   },
   "common": {
     "save": "حفظ",
+    "pageError": {
+      "title": "تعذّر عرض هذه الصفحة",
+      "description": "حدث خطأ أثناء عرض هذه الصفحة. بقية Npati تعمل بشكل طبيعي.",
+      "retry": "إعادة المحاولة",
+      "reload": "إعادة تحميل الصفحة"
+    },
     "cancel": "إلغاء",
     "delete": "حذف",
     "edit": "تعديل",
@@ -170,7 +176,7 @@ export const core = {
   },
   "chat": {
     "emptyTitle": "على ماذا نعمل؟",
-    "emptySubtitle": "اسأل NPATI Agent عن أي شيء، أو تبادل الأفكار معه.",
+    "emptySubtitle": "اسأل Npati Agent عن أي شيء، أو تبادل الأفكار معه.",
     "placeholder": "اسأل Npati…",
     "businessEmptySubtitle": "سأستخدم سياق {{name}} ولن أختلق الحقائق الناقصة.",
     "businessPlaceholder": "اسأل عن نشاطك التجاري أو أهدافك أو جمهورك أو خطوتك التالية…",
@@ -215,8 +221,8 @@ export const core = {
   },
   "settings": {
     "title": "الإعدادات",
-    "eyebrow": "مساحة عمل NPATI",
-    "description": "إدارة الخدمات والتفضيلات التي يستخدمها NPATI Agent محليًا.",
+    "eyebrow": "مساحة عمل Npati",
+    "description": "إدارة الخدمات والتفضيلات التي يستخدمها Npati Agent محليًا.",
     "cards": {
       "aiProviders": {
         "title": "مزوّدو الذكاء الاصطناعي",
@@ -264,7 +270,7 @@ export const core = {
       },
       "skills": {
         "title": "المهارات",
-        "desc": "استعرض الإمكانات التي يستطيع NPATI Agent استخدامها."
+        "desc": "استعرض الإمكانات التي يستطيع Npati Agent استخدامها."
       }
     }
   },
@@ -275,9 +281,9 @@ export const core = {
     "signIn": "تسجيل الدخول",
     "createAccount": "إنشاء حساب",
     "chatEmptyTitle": "على ماذا نعمل؟",
-    "chatEmptySubtitle": "اسأل NPATI Agent عن أي شيء، أو تبادل الأفكار معه.",
-    "footerPrefix": "Source-available NPATI Agent · من تطوير",
-    "footerLink": "NPATI",
+    "chatEmptySubtitle": "اسأل Npati Agent عن أي شيء، أو تبادل الأفكار معه.",
+    "footerPrefix": "Source-available Npati Agent · من تطوير",
+    "footerLink": "Npati",
     "actions": {
       buildWebsite: { title: "إنشاء موقع ويب", desc: "أنشئ مواقع وصفحات هبوط مع الشفرة البرمجية والمعاينة عبر Live Preview." },
       buildApplication: { title: "تطوير تطبيق", desc: "طوّر تطبيقات ويب وأنظمة CRM وأدوات أعمال انطلاقًا من وصفك." },

@@ -50,7 +50,7 @@ export const ChatMessageRow = memo(function ChatMessageRow({ message, card, show
       className={`${message.role}${message.role === "user" && messageHasImage(message) ? " image-message" : ""}`}
       data-message-id={message.id}
       data-chat-reply-id={message.role === "assistant" && assistantText.trim() ? message.id : undefined}
-      aria-label={message.role === "user" ? "Your message" : "NPATI Agent message"}
+      aria-label={message.role === "user" ? "Your message" : "Npati Agent message"}
     >
       {message.role === "user" ? (
         <UserPromptMessage content={message.content} onEdit={actions.edit}>

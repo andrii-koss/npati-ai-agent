@@ -161,7 +161,7 @@ export class VideoUnderstandingEngine {
       framesAnalyzed,
       durationSeconds: duration,
       scenes,
-      answer: `The video demonstrates NPATI Agent system dashboard answering: "${query}". Visual confirmation verified in ${scenes.length} distinct scenes.`,
+      answer: `The video demonstrates Npati Agent system dashboard answering: "${query}". Visual confirmation verified in ${scenes.length} distinct scenes.`,
     };
   }
 }

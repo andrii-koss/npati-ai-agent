@@ -49,7 +49,8 @@ import { runPostgresMigrationsEarly } from "./postgres-store-migrations-early";
 import { runPostgresMigrationsLatePart1, runPostgresMigration083, runPostgresMigration085, runPostgresMigrationsPost086 } from "./postgres-store-migrations-late";
 import { PostgresCodeInboxStore } from "./code-session-inbox-postgres";
 import { PostgresCodeProcessStore } from "./code-process-store-postgres";
-import { Pool } from "pg";
+import { Pool, type PoolClient } from "pg";
+import { checkPlanResourceCount, withPlanResourceCreation, type PlanResource, type ReadPlanResourceLimit } from "./postgres-plan-resource-limits";
 import type { AuthContext, ConversationResearchInput, Business, BusinessInput, BusinessOnboardingSession, BusinessToCompanyInput, Company, CompanyAgent, CompanyAgentEdge, CompanyAgentInput, CompanyAgentRun, CompanyAgentRunEvent, CompanyAgentRunStep, CompanyAgentToolAudit, CompanyInput, Project, ProjectCheckpoint, CreateCheckpointInput, ProjectDeployment, CreateDeploymentInput, ProjectQaReport, CreateProjectQaReportInput, ProjectInput, ProjectStatus, Conversation, ConversationMessage, Goal, GoalInput, MemoryInput, MemoryItem, OnboardingScenario, WorkspaceOverview, WorkspaceStore, CodeSession, CodeSessionInput, CodeSessionMode, CodeSessionStatus, ProjectCodeSettings, ProjectCodeTrust, ProjectCodeTrustInput, ProjectMountedFolder, ProjectMountedFolderInput, DataClassification, RetentionClass, AuditEntry, AuditEntryInput, AuditAnchor, AuditChainState, AuditChainVerification, FeatureFlag, FeatureFlagInput, FeatureFlagHistoryEntry, CodeToolManifest, SandboxImage, SandboxImageInput, SandboxImageVariant, CodeApprovalRule, CodeApprovalRuleInput, CodeApprovalRuleScope,
   CompanyMember, CompanyInvite, CompanyInviteInput, AcceptCompanyInviteInput, UpdateCompanyMemberRoleInput, RemoveCompanyMemberInput, CompanyRole,
   ProviderDataPolicyRecord, UpsertProviderDataPolicyStoreInput, ProviderDataPolicyVersionRecord, ProjectDataPolicyRecord,
@@ -229,9 +230,26 @@ export class PostgresWorkspaceStore implements WorkspaceStore {
   private async assertCompany(context: AuthContext, companyId: string) { return support.assertCompany(this.pool, context, companyId); }
   async listCompanies(context: AuthContext, requestedLimit = 20, cursor?: string) { return company.listCompanies(this.pool, context, requestedLimit, cursor); }
   async getCompany(context: AuthContext, companyId: string) { return company.getCompany(this.pool, context, companyId); }
-  async createCompany(context: AuthContext, input: CompanyInput, idempotencyKey: string) { return company.createCompany(this.pool, context, input, idempotencyKey); }
+  setPlanResourceLimits(read: ReadPlanResourceLimit) { this.readPlanResourceLimit = read; }
+  private readPlanResourceLimit?: ReadPlanResourceLimit;
+  async planResourceLimit(context: AuthContext, resource: PlanResource) { return await this.readPlanResourceLimit?.(context, resource) ?? null; }
+  async assertNewProjectPlanSlot(context: AuthContext) {
+    await checkPlanResourceCount(this.pool, context, "projects", await this.planResourceLimit(context, "projects"));
+  }
+
+  private async createCompanyWithPlan<T>(context: AuthContext, idempotencyKey: string, create: (client: Pick<Pool, "query">) => Promise<T>) {
+    const limit = await this.planResourceLimit(context, "companies");
+    return withPlanResourceCreation(this.pool, context, "companies", limit, {
+      create,
+      existing: async client => Boolean((await client.query("SELECT 1 FROM companies WHERE workspace_id=$1 AND user_id=$2 AND create_request_key=$3", [context.workspaceId, context.userId, idempotencyKey])).rowCount),
+    });
+  }
+  async createCompany(context: AuthContext, input: CompanyInput, idempotencyKey: string) {
+    return this.createCompanyWithPlan(context, idempotencyKey, client => company.createCompany(client, context, input, idempotencyKey));
+  }
   async convertBusinessToCompany(context: AuthContext, businessId: string, input: BusinessToCompanyInput, idempotencyKey: string): Promise<{ company: Company; created: boolean }> {
-    return company.convertBusinessToCompany(this.pool, context, businessId, input, idempotencyKey);
+    const addDefaultAgent = await this.planResourceLimit(context, "agents") !== 0;
+    return this.createCompanyWithPlan(context, idempotencyKey, client => company.convertBusinessToCompany(client, context, businessId, input, idempotencyKey, addDefaultAgent));
   }
 
   async updateCompany(context: AuthContext, companyId: string, input: Partial<CompanyInput>, expectedRevision: number) { return company.updateCompany(this.pool, context, companyId, input, expectedRevision); }
@@ -239,7 +257,17 @@ export class PostgresWorkspaceStore implements WorkspaceStore {
   async setCompanyMainAgent(context: AuthContext, companyId: string, agentId: string | null, expectedRevision: number) { return company.setCompanyMainAgent(this.pool, context, companyId, agentId, expectedRevision); }
   async listCompanyAgents(context: AuthContext, companyId: string) { return company.listCompanyAgents(this.pool, context, companyId); }
   async listCompanyAgentsPage(context: AuthContext, companyId: string, requestedLimit = 50, cursor?: string) { return company.listCompanyAgentsPage(this.pool, context, companyId, requestedLimit, cursor); }
-  async createProject(context: AuthContext, companyId: string, input: ProjectInput, idempotencyKey: string) { return project.createProject(this.pool, context, companyId, input, idempotencyKey); }
+  async createProject(context: AuthContext, companyId: string, input: ProjectInput, idempotencyKey: string) {
+    const limit = await this.planResourceLimit(context, "projects");
+    return withPlanResourceCreation(this.pool, context, "projects", limit, {
+      companyId,
+      create: client => project.createProject(client, context, companyId, input, idempotencyKey),
+      existing: async client => {
+        await support.assertCompany(client, context, companyId);
+        return Boolean((await client.query("SELECT 1 FROM projects WHERE workspace_id=$1 AND company_id=$2 AND created_by=$3 AND create_request_key=$4", [context.workspaceId, companyId, context.userId, idempotencyKey])).rowCount);
+      },
+    });
+  }
   async listProjects(context: AuthContext, companyId: string, includeArchived = false) { return project.listProjects(this.pool, context, companyId, includeArchived); }
   async listProjectCatalog(context: AuthContext, input: import("./project-catalog").ProjectCatalogInput) {
     return (await import("./postgres-project-catalog")).listProjectCatalog(this.pool, context, input);
@@ -259,7 +287,7 @@ export class PostgresWorkspaceStore implements WorkspaceStore {
   async transitionProjectToPurging(context: AuthContext, companyId: string, projectId: string) { return project.transitionProjectToPurging(this.pool, context, companyId, projectId); }
   async recordProjectLifecycleRecord(record: { workspaceId: string; companyId: string; projectId: string; operation: "soft_delete" | "restore" | "hard_purge"; status: "pending" | "in_progress" | "completed" | "failed"; details?: Record<string, unknown>; lastError?: string }) { return project.recordProjectLifecycleRecord(this.pool, record); }
   async listExpiredSoftDeletedProjects(limit?: number) { return project.listExpiredSoftDeletedProjects(this.pool, limit); }
-  async createCodeSession(context: AuthContext, companyId: string, projectId: string, input: CodeSessionInput): Promise<CodeSession> { return project.createCodeSession(this.pool, context, companyId, projectId, input); }
+  async createCodeSession(context: AuthContext, companyId: string, projectId: string, input: CodeSessionInput, reservedSessionId?: string): Promise<CodeSession> { return project.createCodeSession(this.pool, context, companyId, projectId, input, reservedSessionId); }
   async getCodeSession(context: AuthContext, companyId: string, sessionId: string): Promise<CodeSession> { return project.getCodeSession(this.pool, context, companyId, sessionId); }
   async listCodeSessions(context: AuthContext, companyId: string, projectId?: string, options: { includeArchived?: boolean; limit?: number } = {}): Promise<CodeSession[]> { return project.listCodeSessions(this.pool, context, companyId, projectId, options); }
   async updateCodeSession(context: AuthContext, companyId: string, sessionId: string, patch: { status?: CodeSessionStatus; summary?: string; runId?: string | null; modelProfile?: string; dataClassification?: DataClassification; retentionClass?: RetentionClass; toolManifestVersion?: number | null; mode?: CodeSessionMode; expectedRevision?: number }): Promise<CodeSession> { return project.updateCodeSession(this.pool, context, companyId, sessionId, patch); }
@@ -286,7 +314,17 @@ export class PostgresWorkspaceStore implements WorkspaceStore {
   }
 
   async getCompanyAgent(context: AuthContext, companyId: string, agentId: string) { return company.getCompanyAgent(this.pool, context, companyId, agentId); }
-  async createCompanyAgent(context: AuthContext, companyId: string, input: CompanyAgentInput, idempotencyKey: string) { return company.createCompanyAgent(this.pool, context, companyId, input, idempotencyKey); }
+  async createCompanyAgent(context: AuthContext, companyId: string, input: CompanyAgentInput, idempotencyKey: string) {
+    const limit = await this.planResourceLimit(context, "agents");
+    return withPlanResourceCreation(this.pool, context, "agents", limit, {
+      companyId,
+      create: client => company.createCompanyAgent(client, context, companyId, input, idempotencyKey),
+      existing: async client => {
+        await support.assertCompany(client, context, companyId);
+        return Boolean((await client.query("SELECT 1 FROM company_agents WHERE workspace_id=$1 AND company_id=$2 AND create_request_key=$3", [context.workspaceId, companyId, idempotencyKey])).rowCount);
+      },
+    });
+  }
   async updateCompanyAgent(context: AuthContext, companyId: string, agentId: string, input: Partial<CompanyAgentInput>, expectedRevision: number) { return company.updateCompanyAgent(this.pool, context, companyId, agentId, input, expectedRevision); }
   async deleteCompanyAgent(context: AuthContext, companyId: string, agentId: string, expectedRevision: number) { return company.deleteCompanyAgent(this.pool, context, companyId, agentId, expectedRevision); }
   async listCompanyAgentEdges(context: AuthContext, companyId: string, agentIds?: string[]) { return company.listCompanyAgentEdges(this.pool, context, companyId, agentIds); }
@@ -325,6 +363,33 @@ export class PostgresWorkspaceStore implements WorkspaceStore {
   async listMemoryPage(context: AuthContext, query: MemoryPageQuery) { return listMemoryPage(this.pool, context, query); }
   async listUserMemories(context: AuthContext, query = "", limit = 100) { return collab.listUserMemories(this.pool, context, query, limit); }
   async createMemory(context: AuthContext, businessId: string, input: MemoryInput) { return collab.createMemory(this.pool, context, businessId, input); }
+  async createCompanyGoal(context: AuthContext, companyId: string, input: GoalInput) {
+    return this.saveCompanyRecord(context, companyId, (client, businessId) => company.createGoal(client, context, businessId, input));
+  }
+  async createCompanyMemory(context: AuthContext, companyId: string, input: MemoryInput) {
+    return this.saveCompanyRecord(context, companyId, (client, businessId) => company.createMemory(client, context, businessId, input));
+  }
+  private async saveCompanyRecord<T>(context: AuthContext, companyId: string, save: (client: PoolClient, businessId: string) => Promise<T>): Promise<T> {
+    const client = await this.pool.connect();
+    try {
+      await client.query("BEGIN");
+      const target = await support.assertCompany(client, context, companyId, true);
+      let businessId = target.businessId;
+      if (!businessId) {
+        const business = await project.insertBusiness(client, context, { name: target.name });
+        businessId = business.id;
+        await company.updateCompany(client, context, companyId, { businessId }, target.revision);
+      }
+      const result = await save(client, businessId);
+      await client.query("COMMIT");
+      return result;
+    } catch (error) {
+      await client.query("ROLLBACK");
+      throw error;
+    } finally {
+      client.release();
+    }
+  }
   async linkMemory(context: AuthContext, businessId: string, memoryId: string) { return collab.linkMemory(this.pool, context, businessId, memoryId); }
   async updateMemory(context: AuthContext, businessId: string, memoryId: string, input: Partial<MemoryInput>) { return collab.updateMemory(this.pool, context, businessId, memoryId, input); }
   async deleteMemory(context: AuthContext, businessId: string, memoryId: string) { return collab.deleteMemory(this.pool, context, businessId, memoryId); }

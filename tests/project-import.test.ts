@@ -13,7 +13,6 @@ import { extractProjectZip, ProjectImportError } from "../apps/agent-api/src/pro
 import { SandboxProviderError, type SandboxProvider } from "../apps/agent-api/src/sandbox-provider";
 import { ProjectSandboxService } from "../apps/agent-api/src/project-sandbox-service";
 import { ProjectTerminalEventsRepository } from "../apps/agent-api/src/project-terminal-events";
-import type { ProjectSandboxService } from "../apps/agent-api/src/project-sandbox-service";
 import type { ProjectPreviewService } from "../apps/agent-api/src/project-preview-service";
 
 const ctx: AuthContext = {

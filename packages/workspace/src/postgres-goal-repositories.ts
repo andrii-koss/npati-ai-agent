@@ -6,7 +6,7 @@ import { WorkspaceAccessError } from "./types";
 import type { AuthContext, Goal, GoalInput } from "./types";
 import { GOALS_PAGE_SIZE, goalPageCursor, type GoalCounts, type GoalPage, type GoalPageQuery } from "./goals-page";
 
-export async function listGoals(pool: Pool, context: AuthContext, businessId: string) {
+export async function listGoals(pool: Pick<Pool, "query">, context: AuthContext, businessId: string) {
     await getBusiness(pool, context, businessId);
     const goals = (await pool.query<Goal>(`SELECT ${goalColumns} FROM goals WHERE workspace_id=$1 AND business_id=$2 ORDER BY priority, updated_at DESC`, [context.workspaceId, businessId])).rows;
     return withAssignedAgents(pool, context, goals);
@@ -59,7 +59,7 @@ export async function listGoalPage(pool: Pool, context: AuthContext, query: Goal
     nextCursor: goals.length > limit ? goalPageCursor(items.at(-1)!) : null };
 }
 
-async function withAssignedAgents(pool: Pool, context: AuthContext, goals: Goal[]) {
+async function withAssignedAgents(pool: Pick<Pool, "query">, context: AuthContext, goals: Goal[]) {
     const ids = [...new Set(goals.map((goal) => goal.assignedAgentId).filter((id): id is string => Boolean(id)))];
     if (!ids.length) return goals;
     const agents = new Map((await pool.query<{ id: string; name: string; role: string; companyName: string }>(
@@ -72,13 +72,13 @@ async function withAssignedAgents(pool: Pool, context: AuthContext, goals: Goal[
   }
 
 /** An assigned goal agent must belong to a company owned by the same user in this workspace. */
-async function assertGoalAgent(pool: Pool, context: AuthContext, agentId: string | null | undefined) {
+async function assertGoalAgent(pool: Pick<Pool, "query">, context: AuthContext, agentId: string | null | undefined) {
     if (!agentId) return;
     const owned = await pool.query("SELECT 1 FROM company_agents a JOIN companies c ON c.id=a.company_id WHERE a.id=$1 AND a.workspace_id=$2 AND c.workspace_id=$2 AND c.user_id=$3", [agentId, context.workspaceId, context.userId]);
     if (!owned.rowCount) throw new WorkspaceAccessError("Assigned agent is not available");
   }
 
-export async function createGoal(pool: Pool, context: AuthContext, businessId: string, input: GoalInput) {
+export async function createGoal(pool: Pick<Pool, "query">, context: AuthContext, businessId: string, input: GoalInput) {
     await getBusiness(pool, context, businessId);
     await assertGoalAgent(pool, context, input.assignedAgentId);
     const values = [randomUUID(), context.workspaceId, businessId, context.userId, input.title.trim(), input.description ?? null, input.status ?? "active", input.targetValue ?? null, input.targetUnit ?? null, input.currentValue ?? null, input.targetDate ?? null, input.priority ?? 3, input.assignedAgentId ?? null];

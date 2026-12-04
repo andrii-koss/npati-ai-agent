@@ -43,7 +43,7 @@ export async function listGoals(host: InMemoryGoalState, context: AuthContext, b
       .map((goal) => goal.assignedAgentId ? { ...goal, assignedAgent: host.agentDisplay?.(goal.assignedAgentId) ?? null } : goal);
   }
 
-export async function createGoal(host: InMemoryGoalState, context: AuthContext, businessId: string, input: GoalInput) {
+export function createGoal(host: InMemoryGoalState, context: AuthContext, businessId: string, input: GoalInput) {
     host.assertBusiness(context, businessId);
     if (input.assignedAgentId) host.assertOwnedAgent(context, input.assignedAgentId);
     const timestamp = now();
@@ -76,7 +76,7 @@ export async function listMemory(host: InMemoryGoalState, context: AuthContext, 
       .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)).slice(0, limit);
   }
 
-export async function createMemory(host: InMemoryGoalState, context: AuthContext, businessId: string, input: MemoryInput) {
+export function createMemory(host: InMemoryGoalState, context: AuthContext, businessId: string, input: MemoryInput) {
     host.assertBusiness(context, businessId); assertNoSecrets(input);
     const timestamp = now();
     const item: MemoryItem = { id: randomUUID(), workspaceId: context.workspaceId, businessId, userId: context.userId, source: input.source ?? "user", ...input, createdAt: timestamp, updatedAt: timestamp };

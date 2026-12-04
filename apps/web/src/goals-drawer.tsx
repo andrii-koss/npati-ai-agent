@@ -1,10 +1,12 @@
 import React, { FormEvent } from "react";
 import type { Goal, GoalFormData } from "./goals-types";
+import { RecordCompanyField, type RecordCompanyFieldProps } from "./record-company-field";
 
 export interface GoalsDrawerProps {
   drawerOpen: boolean;
   setDrawerOpen: (open: boolean) => void;
   editingGoal: Goal | null;
+  creation: RecordCompanyFieldProps;
   form: GoalFormData;
   setForm: React.Dispatch<React.SetStateAction<GoalFormData>>;
   saveGoal: (e: FormEvent) => void;
@@ -16,6 +18,7 @@ export function GoalsDrawer({
   drawerOpen,
   setDrawerOpen,
   editingGoal,
+  creation,
   form,
   setForm,
   saveGoal,
@@ -55,6 +58,7 @@ export function GoalsDrawer({
         </header>
 
         <form onSubmit={saveGoal}>
+          {!editingGoal && <RecordCompanyField {...creation} label={t("nav.company")} placeholder={t("automations.selectCompanyAria")} disabled={saving} />}
           <section>
             <h3>{t("goalsPage.drawer.objectiveSection")}</h3>
             <label>
@@ -168,7 +172,7 @@ export function GoalsDrawer({
             <button
               type="submit"
               className="button-primary automations-action-primary goals-action-primary"
-              disabled={saving}
+              disabled={saving || (!editingGoal && !creation.value)}
             >
               {saving ? t("goalsPage.drawer.saving") : editingGoal ? t("goalsPage.drawer.saveChanges") : t("goalsPage.drawer.createGoal")}
             </button>

@@ -42,4 +42,16 @@ export interface MarketplaceOpeningData {
   library: { addedModels: Model[]; routing: Routing };
   catalog: MarketplaceData | null;
   catalogError?: string;
+  /** Account usage and model status, read with the library; a part is null when the server could not read it in time. */
+  insights?: { usage: AccountUsage | null; modelHealth: ProviderModelHealth[] | null };
 }
+
+/** GET /api/ai/usage: what the account's own AI key has used. Cost covers priced requests only. */
+export interface AccountUsageWindow { requests?: number; totalTokens: number; cachedTokens: number; costUsd: number; unpricedRequests: number; resetAt?: string }
+export type AccountUsage =
+  | { available: true; generatedAt: string; today: AccountUsageWindow; week: AccountUsageWindow; month: AccountUsageWindow }
+  | { available: false; reason: "no_key" | "shared_installation" };
+
+/** GET /api/ai/model-health: live state of the account's connected providers and their models. */
+export type ModelHealthState = "healthy" | "degraded" | "rate_limited" | "model_locked" | "auth_failed" | "provider_down" | "connection_blocked" | "unknown";
+export interface ProviderModelHealth { providerId: string; state: ModelHealthState; models: Array<{ model: string; state: ModelHealthState }> }

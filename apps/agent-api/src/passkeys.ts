@@ -144,7 +144,7 @@ export function isCookieSessionRequest(request: Pick<FastifyRequest, "headers">)
 }
 
 export class PasskeyService {
-  constructor(private readonly store: PasskeyStore, private readonly rpName = "NPATI Agent") {}
+  constructor(private readonly store: PasskeyStore, private readonly rpName = "Npati Agent") {}
 
   list(ctx: AuthContext) { return this.store.list(ctx); }
   remove(ctx: AuthContext, id: string) { return this.store.remove(ctx, id); }

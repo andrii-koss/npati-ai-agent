@@ -78,6 +78,12 @@ export const core = {
   },
   "common": {
     "save": "Opslaan",
+    "pageError": {
+      "title": "Deze pagina kon niet worden weergegeven",
+      "description": "Er ging iets mis bij het weergeven van deze pagina. De rest van Npati blijft werken.",
+      "retry": "Opnieuw proberen",
+      "reload": "Pagina vernieuwen"
+    },
     "cancel": "Annuleren",
     "delete": "Verwijderen",
     "edit": "Bewerken",
@@ -170,7 +176,7 @@ export const core = {
   },
   "chat": {
     "emptyTitle": "Waar zullen we aan werken?",
-    "emptySubtitle": "Vraag NPATI Agent iets of verken samen ideeën.",
+    "emptySubtitle": "Vraag Npati Agent iets of verken samen ideeën.",
     "placeholder": "Vraag het aan Npati…",
     "businessEmptySubtitle": "Ik gebruik de context van {{name}} en verzin geen ontbrekende feiten.",
     "businessPlaceholder": "Vraag naar uw onderneming, doelen, doelgroep of volgende stap…",
@@ -216,7 +222,7 @@ export const core = {
   "settings": {
     "title": "Instellingen",
     "eyebrow": "NPATI-werkruimte",
-    "description": "Beheer de diensten en voorkeuren die NPATI Agent lokaal gebruikt.",
+    "description": "Beheer de diensten en voorkeuren die Npati Agent lokaal gebruikt.",
     "cards": {
       "aiProviders": {
         "title": "AI-aanbieders",
@@ -264,7 +270,7 @@ export const core = {
       },
       "skills": {
         "title": "Vaardigheden",
-        "desc": "Bekijk de functies die NPATI Agent kan gebruiken."
+        "desc": "Bekijk de functies die Npati Agent kan gebruiken."
       }
     }
   },
@@ -275,9 +281,9 @@ export const core = {
     "signIn": "Aanmelden",
     "createAccount": "Account aanmaken",
     "chatEmptyTitle": "Waar zullen we aan werken?",
-    "chatEmptySubtitle": "Vraag NPATI Agent iets of verken samen ideeën.",
-    "footerPrefix": "Source-available NPATI Agent · Gemaakt door",
-    "footerLink": "NPATI",
+    "chatEmptySubtitle": "Vraag Npati Agent iets of verken samen ideeën.",
+    "footerPrefix": "Source-available Npati Agent · Gemaakt door",
+    "footerLink": "Npati",
     "actions": {
       buildWebsite: { title: "Een website maken", desc: "Maak websites en landingspagina’s met code en Live Preview." },
       buildApplication: { title: "Een applicatie bouwen", desc: "Maak webapps, CRM-systemen en zakelijke tools op basis van een beschrijving." },

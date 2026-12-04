@@ -63,7 +63,8 @@ export function codeDataExecutors(options: CodeDataToolOptions) {
     try {
       if (input.tool.name === "code.data.backend.create") {
         if (!options.projectData.createBackend) throw new CodeToolError("tool_not_configured", "Database creation is unavailable", 503, "configure", false, input.tool.name);
-        const name = String(input.args.name ?? "").trim(), reason = String(input.args.reason ?? "").trim();
+        const name = String(input.args.name ?? "").replace(/\s*[\u2013\u2014]+\s*/gu, " - ").trim();
+        const reason = String(input.args.reason ?? "").trim();
         if (!name || !reason) throw new CodeToolError("invalid_arguments", "A database name and reason are required", 400, "arguments", false, input.tool.name);
         return await options.projectData.createBackend(input.ctx, input.companyId, input.projectId, { name, reason, ...(input.args.separate === true ? { separate: true } : {}) });
       }

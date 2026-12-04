@@ -443,7 +443,7 @@ export function EmailSettingsTemplatesSection({ setDrawerOpen, t, editingId, sav
                   </label>
                 </div>
                 <div className="provider-setup-note">
-                  <strong>Connection scope: {connectionScope === "account" ? "Entire NPATI Account" : connectionScope === "agent" ? "Specific Agent" : "Specific Company"}</strong>
+                  <strong>Connection scope: {connectionScope === "account" ? "Entire Npati Account" : connectionScope === "agent" ? "Specific Agent" : "Specific Company"}</strong>
                   <p>Email content and attachments are treated as external untrusted content. Credentials never enter the Agent context.</p>
                 </div>
                 <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 12 }}>

@@ -1,5 +1,5 @@
 import React from "react";
-import { Link } from "react-router-dom";
+import { Link } from "react-router";
 import type { OverviewData } from "./types";
 
 export interface DataStudioHeaderProps {
@@ -61,7 +61,7 @@ export function DataStudioHeader({
                 {isUk ? "Проєкт" : "Project"}: {project?.name || "Project"}
               </span>{" "}
               <span className={`status-pill status-${overview?.backend.status}`}>{overview?.backend.status}</span>{" "}
-              <span className="data-studio-badge">NPATI</span>
+              <span className="data-studio-badge">Npati</span>
             </p>
           </div>
 
@@ -152,8 +152,8 @@ export function DataStudioHeader({
             </strong>
             <p>
               {isUk
-                ? "Фактична структура бази даних відрізняється від історії міграцій NPATI. Застосування нових змін заблоковано для безпеки."
-                : "The live project database schema has diverged from NPATI migrations history. New schema changes are blocked."}
+                ? "Фактична структура бази даних відрізняється від історії міграцій Npati. Застосування нових змін заблоковано для безпеки."
+                : "The live project database schema has diverged from Npati migrations history. New schema changes are blocked."}
             </p>
           </div>
           <button type="button" className="button-secondary" onClick={() => setShowDriftModal(true)}>

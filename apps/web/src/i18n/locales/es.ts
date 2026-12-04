@@ -1,6 +1,10 @@
 import type { TranslationSchema } from "../types";
+import { billingEs } from "./billing-es";
+import { creatorsEs } from "./creators-es";
 
 export const es: TranslationSchema = {
+  billing: billingEs,
+  creators: creatorsEs,
   executionTrace: {
 "usage": "Tokens del modelo",
 "inputTokens": "Entrada",
@@ -78,6 +82,12 @@ export const es: TranslationSchema = {
   },
   common: {
     save: "Guardar",
+    pageError: {
+      title: "No se pudo mostrar esta página",
+      description: "Algo falló al mostrar esta página. El resto de Npati sigue funcionando.",
+      retry: "Reintentar",
+      reload: "Recargar la página",
+    },
     cancel: "Cancelar",
     delete: "Eliminar",
     edit: "Editar",
@@ -177,7 +187,7 @@ export const es: TranslationSchema = {
   },
   chat: {
     emptyTitle: "¿En qué desea trabajar hoy?",
-    emptySubtitle: "Pregunte cualquier cosa a NPATI Agent o explore nuevas ideas.",
+    emptySubtitle: "Pregunte cualquier cosa a Npati Agent o explore nuevas ideas.",
     placeholder: "Pregunta a Npati…",
     businessEmptySubtitle: "Usaré el contexto de {{name}} y no inventaré datos faltantes.",
     businessPlaceholder: "Pregunte sobre su negocio, metas, audiencia o siguiente paso…",
@@ -222,9 +232,9 @@ export const es: TranslationSchema = {
   },
   settings: {
     title: "Configuración",
-    eyebrow: "Espacio de trabajo NPATI",
+    eyebrow: "Espacio de trabajo Npati",
     description:
-      "Administre los servicios y preferencias locales de NPATI Agent.",
+      "Administre los servicios y preferencias locales de Npati Agent.",
     cards: {
       aiProviders: {
         title: "Proveedores IA",
@@ -272,7 +282,7 @@ export const es: TranslationSchema = {
       },
       skills: {
         title: "Habilidades",
-        desc: "Explore las habilidades y destrezas que NPATI Agent puede utilizar.",
+        desc: "Explore las habilidades y destrezas que Npati Agent puede utilizar.",
       },
     },
   },
@@ -285,9 +295,9 @@ export const es: TranslationSchema = {
     createAccount: "Crear cuenta",
     chatEmptyTitle: "¿En qué desea trabajar hoy?",
     chatEmptySubtitle:
-      "Pregunte cualquier cosa a NPATI Agent o explore nuevas ideas.",
-    footerPrefix: "Source-available NPATI Agent · Creado por",
-    footerLink: "NPATI",
+      "Pregunte cualquier cosa a Npati Agent o explore nuevas ideas.",
+    footerPrefix: "Source-available Npati Agent · Creado por",
+    footerLink: "Npati",
     actions: {
       buildWebsite: { title: "Crear un sitio web", desc: "Cree sitios y páginas de destino con su código y Live Preview." },
       buildApplication: { title: "Desarrollar una aplicación", desc: "Cree aplicaciones web, CRM y herramientas de negocio a partir de una descripción." },
@@ -301,19 +311,37 @@ export const es: TranslationSchema = {
     eyebrow: "Configuración · IA",
     title: "Proveedores IA",
     description:
-      "Conecte proveedores de IA y elija los modelos que NPATI Agent puede utilizar.",
+      "Conecte proveedores de IA y elija los modelos que Npati Agent puede utilizar.",
     stats: {
       providersAvailable: "proveedores disponibles",
       modelsAvailable: "modelos disponibles",
       providersConnected: "proveedores conectados",
       modelsAdded: "modelos añadidos",
     },
+    usage: {
+      requestsToday: "solicitudes hoy",
+      requestsWeek: "solicitudes esta semana",
+      tokensMonth: "tokens este mes",
+      costMonth: "coste este mes",
+      unpriced: "{{count}} solicitudes a modelos sin precio",
+    },
+    health: {
+      label: "Estado del modelo",
+      healthy: "Disponible",
+      degraded: "Con incidencias",
+      rateLimited: "Límite de solicitudes",
+      modelLocked: "En pausa",
+      authFailed: "Clave rechazada",
+      providerDown: "Proveedor caído",
+      connectionBlocked: "Conexión bloqueada",
+      unknown: "Estado desconocido",
+    },
     routing: {
       kicker: "Modo IA",
       manualTitle: "Modelo manual",
       autoTitle: "IA automática",
       manualDesc:
-        "NPATI usa solo el modelo seleccionado en Mis modelos.",
+        "Npati usa solo el modelo seleccionado en Mis modelos.",
       autoDesc: "Ruta Npati: {{route}}",
       automatic: "Automático",
       recommended: "Recomendado",
@@ -351,7 +379,7 @@ export const es: TranslationSchema = {
       addedCount: "{{count}} añadidos",
       emptyTitle: "Aún no se han añadido modelos.",
       emptyDesc:
-        "Conecte un proveedor, explore sus modelos y añada los que NPATI deba usar.",
+        "Conecte un proveedor, explore sus modelos y añada los que Npati deba usar.",
       defaultBadge: "PREDETERMINADO",
       setDefault: "Establecer como predeterminado",
       remove: "Eliminar",
@@ -369,7 +397,7 @@ export const es: TranslationSchema = {
       exploreProviders: "Explorar proveedores",
       engineUnavailable: "Motor de IA no disponible",
       engineErrorPrefix:
-        "NPATI Agent no puede cargar los proveedores en este momento.",
+        "Npati Agent no puede cargar los proveedores en este momento.",
       retry: "Reintentar",
       loadingProviders: "Cargando proveedores…",
     },
@@ -495,7 +523,7 @@ export const es: TranslationSchema = {
         "Pruebe 'Actualizar modelos' o verifique la conexión.",
       noModelsDescNotConnected:
         "Conecte este proveedor para descubrir modelos en tiempo real.",
-      addToNpati: "Añadir a NPATI",
+      addToNpati: "Añadir a Npati",
       added: "Añadido",
       connectFirst: "Conectar primero",
       connectionHealthy: "La conexión funciona correctamente",
@@ -530,7 +558,7 @@ export const es: TranslationSchema = {
       openProviderDoc: "Abrir documentación del proveedor ↗",
       optional: "opcional",
       notConfiguredRuntime:
-        "Este proveedor no se puede configurar desde el entorno de ejecución actual de NPATI.",
+        "Este proveedor no se puede configurar desde el entorno de ejecución actual de Npati.",
       readyToConnect: "Listo para conectar",
       credentialsRequired: "Se requieren credenciales",
       loginRequired: "Inicio de sesión requerido",
@@ -542,7 +570,7 @@ export const es: TranslationSchema = {
     oauthCallback: {
       completing: "Completando la conexión con el proveedor…",
       missingCode:
-        "Falta el flujo o el código de autorización en la devolución. Regrese a NPATI y pegue la URL de retorno.",
+        "Falta el flujo o el código de autorización en la devolución. Regrese a Npati y pegue la URL de retorno.",
       success: "Conectado con éxito",
       failed: "Error en la conexión OAuth",
       closeWindow:
@@ -554,15 +582,15 @@ export const es: TranslationSchema = {
     eyebrow: "Ajustes · Negocio",
     title: "Perfiles de negocio",
     description:
-      "Gestione los perfiles de negocio, mercados, audiencias y el contexto operativo que NPATI utiliza en chats y recomendaciones.",
+      "Gestione los perfiles de negocio, mercados, audiencias y el contexto operativo que Npati utiliza en chats y recomendaciones.",
     newBusinessTitle: "Nuevo negocio",
     newBusinessCopy:
       "Cree un perfil de negocio completo manualmente. Podrá actualizar cada campo más tarde.",
     editDraftCopy: "Edite los detalles guardados de esta idea de negocio.",
     editCopy:
-      "Mantenga los hechos comerciales en los que NPATI se basa precisos y completos.",
+      "Mantenga los hechos comerciales en los que Npati se basa precisos y completos.",
     loadingCopy:
-      "Gestione el contexto comercial que NPATI utiliza en chats y recomendaciones.",
+      "Gestione el contexto comercial que Npati utiliza en chats y recomendaciones.",
     notFoundError:
       "Este negocio no existe o no está disponible para su usuario.",
     backToSettings: "Volver a ajustes",
@@ -573,7 +601,7 @@ export const es: TranslationSchema = {
       businessProfiles: "perfiles de negocio",
       allActiveDesc: "Todos los perfiles activos y borradores",
       activeBusinesses: "negocios activos",
-      readyToUse: "Listos para usar con NPATI Agent",
+      readyToUse: "Listos para usar con Npati Agent",
       setupDrafts: "borradores de configuración",
       awaitingCompletion: "Perfiles pendientes de completar",
       currentContext: "contexto actual",
@@ -587,7 +615,7 @@ export const es: TranslationSchema = {
     empty: {
       title: "Sin perfiles de negocio aún",
       description:
-        "Cree el primer perfil de negocio para dar a NPATI el contexto necesario para recomendaciones relevantes.",
+        "Cree el primer perfil de negocio para dar a Npati el contexto necesario para recomendaciones relevantes.",
     },
     card: {
       setupDraft: "Borrador de configuración",
@@ -618,7 +646,7 @@ export const es: TranslationSchema = {
     form: {
       sectionTitle: "Perfil de negocio",
       sectionDesc:
-        "Proporcione a NPATI suficiente contexto para recomendaciones relevantes. Podrá refinarlo más adelante.",
+        "Proporcione a Npati suficiente contexto para recomendaciones relevantes. Podrá refinarlo más adelante.",
       businessName: "Nombre del negocio",
       businessNamePlaceholder: "Nombre del negocio",
       optionalForNow: "Opcional por ahora",
@@ -832,7 +860,7 @@ export const es: TranslationSchema = {
       kicker: "Ejecución",
       title: "Delegar una tarea",
       subtitle:
-        "El agente principal planifica vía A2A; la ejecución usa NPATI Auto, Pipeline o Fusion.",
+        "El agente principal planifica vía A2A; la ejecución usa Npati Auto, Pipeline o Fusion.",
       taskPlaceholder:
         "Dé a su empresa de IA una tarea (ej. Auditar ofertas de competidores, sintetizar ICP de comprador y generar planes de marketing)...",
       executionMode: "Modo de ejecución:",
@@ -874,7 +902,7 @@ export const es: TranslationSchema = {
       kicker: "Contexto",
       title: "Conocimiento de la empresa",
       subtitle:
-        "Documentos MinIO privados, representaciones vectoriales y reclasificación de NPATI.",
+        "Documentos MinIO privados, representaciones vectoriales y reclasificación de Npati.",
       documentsTitle: "Documentos de conocimiento",
       uploadDoc: "Subir documento",
       uploading: "Subiendo...",
@@ -936,12 +964,12 @@ export const es: TranslationSchema = {
       description: "Descripción",
       ai: "IA",
       model: "Modelo",
-      autoNpati: "Auto  -  NPATI",
+      autoNpati: "Auto  -  Npati",
       fallbackModel: "Modelo de respaldo",
       loadingModels: "Cargando modelos conectados...",
       couldNotLoadModels: "No se pudieron cargar los modelos conectados:",
       noModelsHint:
-        "Sin modelos en Mis modelos. Auto usa enrutamiento NPATI; agregue modelos en Proveedores de IA.",
+        "Sin modelos en Mis modelos. Auto usa enrutamiento Npati; agregue modelos en Proveedores de IA.",
       instructions: "Instrucciones",
       systemInstruction: "Instrucción del sistema",
       promptGuidelines: "Directrices para instrucciones",
@@ -1036,7 +1064,7 @@ export const es: TranslationSchema = {
     eyebrow: "Gobernanza y seguridad",
     title: "Inspector de capacidades",
     backAria: "Volver a configuración",
-    heroCopy: "Explore y audite las 306 capacidades canónicas de NPATI Agent. Verifique límites del Capability Resolver, visibilidad de herramientas y políticas de riesgo en tiempo de ejecución real.",
+    heroCopy: "Explore y audite las 306 capacidades canónicas de Npati Agent. Verifique límites del Capability Resolver, visibilidad de herramientas y políticas de riesgo en tiempo de ejecución real.",
     stats: {
       totalLabel: "capacidades totales",
       totalDesc: "1..306 IDs canónicos verificados",
@@ -1121,7 +1149,7 @@ export const es: TranslationSchema = {
       kicker: "Integraciones de producto verificadas",
       title: "Canales de mensajería implementados",
       manage: "Administrar integraciones",
-      sharedRuntime: "Entorno de ejecución compartido de NPATI Agent",
+      sharedRuntime: "Entorno de ejecución compartido de Npati Agent",
       loading: "Cargando estado de las integraciones...",
       notice: "El estado de la integración está disponible cuando la API del agente está conectada.",
     },
@@ -2063,7 +2091,7 @@ export const es: TranslationSchema = {
     },
     empty: {
       noGoalsTitle: "Aún no se han configurado objetivos",
-      noGoalsDesc: "Defina resultados comerciales concretos, metas métricas o hitos estratégicos que los agentes de NPATI prioricen en ejecuciones autónomas y recomendaciones de chat.",
+      noGoalsDesc: "Defina resultados comerciales concretos, metas métricas o hitos estratégicos que los agentes de Npati prioricen en ejecuciones autónomas y recomendaciones de chat.",
       createFirstGoal: "+ Crear primer objetivo",
       noMatchingTitle: "No se encontraron objetivos coincidentes",
       noMatchingDesc: "Intente ajustar sus términos de búsqueda o filtros para encontrar lo que busca.",
@@ -2260,9 +2288,9 @@ export const es: TranslationSchema = {
     },
     services: {
       omniroute: {
-        name: "Enrutamiento NPATI AI",
-        desc: "Orquestación A2A, enrutamiento combinado, fusión, canalizaciones y motor de incrustaciones vectoriales (v3.8.52).",
-        details: "v3.8.52 Núcleo",
+        name: "Enrutamiento Npati AI",
+        desc: "Orquestación A2A, enrutamiento combinado, fusión, canalizaciones y motor de incrustaciones vectoriales (v3.8.54).",
+        details: "v3.8.54 Núcleo",
         versionPrefix: "Versión",
       },
       postgres: {
@@ -2286,12 +2314,12 @@ export const es: TranslationSchema = {
         details: "Grupo de trabajadores headless",
       },
       coreBackend: {
-        name: "NPATI Core Backend",
+        name: "Npati Core Backend",
         desc: "Fuente única de verdad para autenticación, cuentas de usuario y facturación.",
         details: "Pasarela API activa",
       },
       cloudHub: {
-        name: "NPATI Cloud Hub",
+        name: "Npati Cloud Hub",
         desc: "Sincronización opcional del catálogo en la nube y registro compartido de modelos.",
         details: "Opcional para implementación local",
       },
@@ -2301,7 +2329,7 @@ export const es: TranslationSchema = {
     eyebrow: "Contexto y conocimiento empresarial",
     backToSettings: "Volver a configuración",
     title: "Memoria del negocio",
-    heroCopy: "Gestione hechos duraderos, perfiles de audiencia verificados, pautas de tono de marca y decisiones estratégicas que NPATI Agent aprovecha en todas las conversaciones y tareas.",
+    heroCopy: "Gestione hechos duraderos, perfiles de audiencia verificados, pautas de tono de marca y decisiones estratégicas que Npati Agent aprovecha en todas las conversaciones y tareas.",
     addFactBtn: "+ Añadir dato a memoria",
     addFactTitle: "Añadir un nuevo dato o decisión empresarial",
     searchPlaceholder: "Buscar en memoria por palabra clave, título, contenido o fuente...",
@@ -2337,7 +2365,7 @@ export const es: TranslationSchema = {
     },
     empty: {
       title: "Aún no hay elementos de memoria duradera",
-      description: "Añada datos fundamentales sobre su negocio, público objetivo, tono de marca o decisiones acordadas. NPATI Agent los recordará automáticamente durante el razonamiento sin alucinar.",
+      description: "Añada datos fundamentales sobre su negocio, público objetivo, tono de marca o decisiones acordadas. Npati Agent los recordará automáticamente durante el razonamiento sin alucinar.",
       addFirstBtn: "+ Añadir primer dato",
     },
     emptyFiltered: {
@@ -2380,7 +2408,7 @@ export const es: TranslationSchema = {
       titleLabel: "Título *",
       titlePlaceholder: "ej. Cliente objetivo principal: Fundadores B2B en Europa",
       contentLabel: "Contenido del dato / Directrices *",
-      contentPlaceholder: "Detalle los datos verificados, números, límites o reglas que NPATI Agent debe cumplir...",
+      contentPlaceholder: "Detalle los datos verificados, números, límites o reglas que Npati Agent debe cumplir...",
       confidenceSection: "Nivel de confianza",
       confidenceLabel: "Nivel de verificación",
       confidenceOptions: {
@@ -2417,7 +2445,7 @@ export const es: TranslationSchema = {
     eyebrow: "Configuración · Habilidades",
     backToSettings: "Volver a configuración",
     title: "Habilidades del agente",
-    heroCopy: "Explore las capacidades empresariales integradas que NPATI Agent selecciona automáticamente según sus solicitudes.",
+    heroCopy: "Explore las capacidades empresariales integradas que Npati Agent selecciona automáticamente según sus solicitudes.",
     badgeBuiltin: "Catálogo integrado",
     stats: {
       availableSkills: "habilidades disponibles",
@@ -2453,7 +2481,7 @@ export const es: TranslationSchema = {
       },
       webResearch: {
         name: "Investigación web",
-        desc: "Busca y lee fuentes web públicas a través del límite protegido de NPATI Web Research.",
+        desc: "Busca y lee fuentes web públicas a través del límite protegido de Npati Web Research.",
       },
       businessStartup: {
         name: "Creación de negocios",
@@ -2473,7 +2501,7 @@ export const es: TranslationSchema = {
     eyebrow: "Integraciones",
     backAria: "Volver",
     title: "Integraciones de mensajería",
-    description: "Conecte canales externos al NPATI Chat y al entorno de ejecución empresarial existentes.",
+    description: "Conecte canales externos al Npati Chat y al entorno de ejecución empresarial existentes.",
     stats: {
       channelsAvailable: "Canales disponibles",
       readyToConnect: "Listos para conectar",
@@ -2522,7 +2550,7 @@ export const es: TranslationSchema = {
       recommended: "RECOMENDADO",
     },
     scopes: {
-      account: "Toda la cuenta de NPATI",
+      account: "Toda la cuenta de Npati",
       company: "Empresa específica",
       agent: "Agente específico",
     },
@@ -2642,9 +2670,9 @@ export const es: TranslationSchema = {
           enableDiscordServers: "Habilitar servidores y canales grupales",
           requireMentionDiscordDesc: "Los comandos de barra diagonal permanecen disponibles sin mención.",
           selfChatTitle: "Modo auto-chat",
-          selfChatDesc: "Procesar mensajes que escribe en WhatsApp en el chat «Mensaje a ti mismo». Su identidad vinculada omite la lista permitida de DM habitual; las respuestas de NPATI están protegidas contra bucles infinitos.",
+          selfChatDesc: "Procesar mensajes que escribe en WhatsApp en el chat «Mensaje a ti mismo». Su identidad vinculada omite la lista permitida de DM habitual; las respuestas de Npati están protegidas contra bucles infinitos.",
           whatsappScanBadge: "ESCANEAR QR",
-          linkWhatsAppTitle: "Vincular WhatsApp a NPATI",
+          linkWhatsAppTitle: "Vincular WhatsApp a Npati",
           step1: "Abra WhatsApp en su teléfono.",
           step2: "Vaya a Ajustes > Dispositivos vinculados > Vincular un dispositivo.",
           step3: "Escanee el código QR que aparece abajo.",
@@ -2687,7 +2715,7 @@ export const es: TranslationSchema = {
         context: {
           heading: "Contexto",
           defaultScope: "Ámbito predeterminado de la conexión",
-          scopeAccount: "Toda la cuenta de NPATI",
+          scopeAccount: "Toda la cuenta de Npati",
           scopeCompany: "Empresa específica",
           scopeAgent: "Agente específico",
           companyBinding: "Vinculación de empresa",
@@ -2702,19 +2730,19 @@ export const es: TranslationSchema = {
         },
         groups: {
           discordHeading: "Servidores y canales",
-          discordHelp: "La autorización se evalúa antes de descargar archivos adjuntos de Discord o iniciar el motor NPATI. Las vinculaciones de canales anulan el contexto predeterminado y solo pueden restringir permisos.",
+          discordHelp: "La autorización se evalúa antes de descargar archivos adjuntos de Discord o iniciar el motor Npati. Las vinculaciones de canales anulan el contexto predeterminado y solo pueden restringir permisos.",
           allowedRoles: "Roles permitidos",
           noDiscordServers: "No se encontraron servidores de Discord",
           noDiscordServersHint: "Utilice «Añadir bot a servidor de Discord», luego reconecte o espere a la sincronización de Gateway.",
           saveServersChannels: "Guardar servidores y canales",
           slackHeading: "Espacios de trabajo y canales",
-          slackHelp: "La autorización de Slack se verifica antes de descargar archivos o iniciar el motor NPATI. Las vinculaciones de canales permiten acotar usuarios, contexto y permisos.",
+          slackHelp: "La autorización de Slack se verifica antes de descargar archivos o iniciar el motor Npati. Las vinculaciones de canales permiten acotar usuarios, contexto y permisos.",
           noSlackChannels: "No se encontraron canales de Slack",
           noSlackChannelsHint: "Invite la aplicación a los canales y vuelva a conectar.",
           saveWorkspacesChannels: "Guardar espacios y canales",
           telegramHeading: "Grupos",
           enableTelegramGroups: "Habilitar grupos de Telegram",
-          telegramGroupsDesc: "Solo el usuario de Telegram vinculado puede invocar a NPATI.",
+          telegramGroupsDesc: "Solo el usuario de Telegram vinculado puede invocar a Npati.",
           mentionRequired: "Mención requerida",
           mentionRequiredDesc: "Los mensajes normales de grupo se ignoran si no se menciona al bot; los comandos de barra diagonal permanecen disponibles.",
           allowedChatIds: "IDs de grupo/chat permitidos",
@@ -2729,7 +2757,7 @@ export const es: TranslationSchema = {
           optionalAgentId: "ID de agente opcional",
           requireMentionCheckbox: "Requerir mención",
           allowedMemberIdsOptional: "IDs de miembros permitidos (opcional)",
-          allowedPermissionsOptional: "Permisos/herramientas de NPATI permitidos (separados por comas)",
+          allowedPermissionsOptional: "Permisos/herramientas de Npati permitidos (separados por comas)",
           threadLabel: "Hilo",
           channelLabel: "Canal",
           chatLabel: "Chat",
@@ -2747,7 +2775,7 @@ export const es: TranslationSchema = {
         },
         commands: {
           heading: "Comandos",
-          helpText: "Estos comandos se registran como {{type}} y se despachan a través del entorno de ejecución NPATI existente.",
+          helpText: "Estos comandos se registran como {{type}} y se despachan a través del entorno de ejecución Npati existente.",
           discordType: "comandos de barra diagonal de Discord",
           slackType: "comandos de barra diagonal de Slack (con alternativa !comando en hilos)",
           telegramType: "comandos nativos de bot de Telegram",
@@ -2758,7 +2786,7 @@ export const es: TranslationSchema = {
           documents: "Archivos y documentos",
           documentsDesc: "PDF, DOCX, TXT, Excel, archivos comprimidos y otros formatos compatibles.",
           audio: "Voz y audio",
-          audioDesc: "Utiliza el pipeline de conversión de voz a texto existente de NPATI.",
+          audioDesc: "Utiliza el pipeline de conversión de voz a texto existente de Npati.",
           outbound: "Archivos e imágenes salientes",
           saveMedia: "Guardar configuración multimedia",
         },
@@ -2785,7 +2813,7 @@ export const es: TranslationSchema = {
         createSlackApp: "Crear aplicación de Slack",
         discordHint: "Cree una aplicación y un bot de Discord, active Message Content Intent e ingrese las credenciales. El token del bot se cifra en reposo.",
         whatsAppHint: "Conecte una sesión persistente de dispositivo vinculado mediante un QR en vivo o use la API oficial de WhatsApp Business Cloud. Las credenciales se cifran y guardan por separado.",
-        telegramHint: "Cree un bot con BotFather y pegue el token abajo. El token se cifra y nunca se transmite a través de NPATI Chat.",
+        telegramHint: "Cree un bot con BotFather y pegue el token abajo. El token se cifra y nunca se transmite a través de Npati Chat.",
         connectionScope: "Ámbito de la conexión",
         company: "Empresa",
         agent: "Agente",

@@ -8,6 +8,24 @@ export interface AiMarketplaceSchema {
       providersConnected: string;
       modelsAdded: string;
     };
+    usage: {
+      requestsToday: string;
+      requestsWeek: string;
+      tokensMonth: string;
+      costMonth: string;
+      unpriced: string;
+    };
+    health: {
+      label: string;
+      healthy: string;
+      degraded: string;
+      rateLimited: string;
+      modelLocked: string;
+      authFailed: string;
+      providerDown: string;
+      connectionBlocked: string;
+      unknown: string;
+    };
     routing: {
       kicker: string;
       manualTitle: string;

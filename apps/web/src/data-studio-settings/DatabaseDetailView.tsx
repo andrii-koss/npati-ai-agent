@@ -1,5 +1,5 @@
 import React from "react";
-import { Link } from "react-router-dom";
+import { Link } from "react-router";
 import { Database, CircleCheck, CircleAlert, Hash } from "lucide-react";
 import type {
   BackendEnvironment,
@@ -161,7 +161,7 @@ export function DatabaseDetailView({
                 {isUk ? "Компанія" : "Company"}: {detail.companyName}
               </span>{" "}
               <span className={`status-pill ${statusPillClass(detail.status)}`}>{detail.status}</span>{" "}
-              <span className="data-studio-badge">{detail.provider === "external_postgres" ? (isUk ? "зовнішня" : "external") : "NPATI"}</span>{" "}
+              <span className="data-studio-badge">{detail.provider === "external_postgres" ? (isUk ? "зовнішня" : "external") : "Npati"}</span>{" "}
               {detailEnvironments.map((env) => (
                 <span key={env.environment} className={`status-pill ${syncPillClass(env.syncStatus)}`}>{env.environment}: {env.syncStatus}</span>
               ))}

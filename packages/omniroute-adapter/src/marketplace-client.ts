@@ -7,7 +7,9 @@ import {
   normalizeModels,
 } from "./normalization";
 import { PROVIDER_ICON_OVERRIDES } from "./provider-icon-overrides";
+import { normalizeAccountUsage, normalizeModelHealth } from "./account-insights";
 import type {
+  AccountUsage,
   AIModelSummary,
   AIProviderSummary,
   MarketplaceQuery,
@@ -17,6 +19,7 @@ import type {
   OmniRouteConfig,
   ProviderConnectInput,
   ProviderConnectionSummary,
+  ProviderModelHealth,
 } from "./types";
 
 type Json = Record<string, any>;
@@ -224,9 +227,9 @@ export class OmniRouteMarketplace {
     };
   }
 
-  async marketplace(query: MarketplaceQuery = {}, addedModelIds: string[] = []): Promise<MarketplaceResponse> {
-    const { providers, manifest, health } = await this.getProviders(query.refresh === true);
-    const allModels = manifest.reduce((sum, provider) => sum + (provider.models?.length ?? 0), 0);
+  async marketplace(query: MarketplaceQuery = {}, addedModelIds: string[] = [], viewProvider?: (provider: AIProviderSummary) => AIProviderSummary | null): Promise<MarketplaceResponse> {
+    const { providers: registry, manifest, health } = await this.getProviders(query.refresh === true);
+    const providers = viewProvider ? registry.map(viewProvider).filter((provider) => provider !== null) : registry;
     const scopedProviders = query.scope === "code"
       ? providers.filter((p) => isCodingAgentProvider(p))
       : query.scope === "ai"
@@ -237,6 +240,9 @@ export class OmniRouteMarketplace {
           provider.connectable && provider.connectionMode !== "web_session"
         ))
       : scopedProviders;
+    const allModels = viewProvider
+      ? visibleProviders.reduce((sum, provider) => sum + provider.modelCount, 0)
+      : manifest.reduce((sum, provider) => sum + (provider.models?.length ?? 0), 0);
     const counts = {
       connected: visibleProviders.filter((provider) => provider.connected).length,
       recommended: visibleProviders.filter((provider) => provider.recommended).length,
@@ -252,7 +258,7 @@ export class OmniRouteMarketplace {
       source: {
         version: String(health.version ?? PINNED_PROVIDER_CATALOG.sourceVersion),
         commit: PINNED_PROVIDER_CATALOG.sourceCommit,
-        registryProviders: Number(health.providerSummary?.catalogCount ?? providers.length),
+        registryProviders: Number(health.providerSummary?.catalogCount ?? registry.length),
         routableProviders: manifest.length,
       },
       overview: { providers: visibleProviders.length, models: allModels, connectedProviders: counts.connected, addedModels: addedModelIds.length },
@@ -382,8 +388,9 @@ export class OmniRouteMarketplace {
     });
   }
 
-  async models(providerId: string, addedModelIds: string[] = [], refresh = false): Promise<AIModelSummary[]> {
-    const [provider, manifest] = await Promise.all([this.provider(providerId, refresh), this.getManifest(refresh)]);
+  async models(providerId: string, addedModelIds: string[] = [], refresh = false, viewProvider?: (provider: AIProviderSummary) => AIProviderSummary): Promise<AIModelSummary[]> {
+    const [registered, manifest] = await Promise.all([this.provider(providerId, refresh), this.getManifest(refresh)]);
+    const provider = viewProvider ? viewProvider(registered) : registered;
     let rawModels = manifest.find((item) => item.id === providerId)?.models ?? [];
     const connection = provider.connections[0];
     if (connection) {
@@ -495,6 +502,34 @@ export class OmniRouteMarketplace {
     return result;
   }
 
+  /**
+   * Points a keyless search provider (SearXNG) at an instance on the deployment's own network. Since OmniRoute 3.8.54 a
+   * caller's `provider_options.baseUrl` must be a public address (GHSA-3f8g-pfh9-j687), so a private one such as
+   * `http://searxng:8080` is honoured only from the provider's stored connection. Creates that connection once and
+   * corrects its address when it differs; it holds no credential.
+   */
+  async ensureSearchProviderBaseUrl(providerId: string, baseUrl: string): Promise<"created" | "updated" | "unchanged"> {
+    const target = baseUrl.trim().replace(/\/+$/, "");
+    const payload = await this.request<{ connections?: Json[] }>("/api/providers", {}, { management: true });
+    const existing = (payload.connections ?? []).find((connection) => connection.provider === providerId);
+    if (existing) {
+      const data = (existing.providerSpecificData && typeof existing.providerSpecificData === "object" ? existing.providerSpecificData : {}) as Json;
+      if (typeof data.baseUrl === "string" && data.baseUrl.trim().replace(/\/+$/, "") === target && existing.isActive !== false) return "unchanged";
+      await this.request(`/api/providers/${encodeURIComponent(String(existing.id))}`, {
+        method: "PUT",
+        body: JSON.stringify({ isActive: true, providerSpecificData: { ...data, baseUrl: target } }),
+      }, { management: true, timeoutMs: 30_000 });
+      this.invalidate();
+      return "updated";
+    }
+    await this.request("/api/providers", {
+      method: "POST",
+      body: JSON.stringify({ provider: providerId, name: "NPATI web search", providerSpecificData: { baseUrl: target }, testStatus: "active" }),
+    }, { management: true, timeoutMs: 30_000 });
+    this.invalidate();
+    return "created";
+  }
+
   // ---- Per-account OmniRoute API keys (hosted installations) ----
   // OmniRoute treats an empty `allowedConnections` as "every connection", so an account without connections gets a
   // placeholder id that matches none: its key can then reach nothing.
@@ -521,6 +556,23 @@ export class OmniRouteMarketplace {
       method: "PATCH",
       body: JSON.stringify({ allowedConnections: OmniRouteMarketplace.allowlist(connectionIds) }),
     }, { management: true });
+  }
+
+  /** Usage of one account key: today, this week and this month (OmniRoute's per-key self-service status). */
+  async keyUsage(keyId: string): Promise<AccountUsage> {
+    const payload = await this.request<Json>(`/api/keys/${encodeURIComponent(keyId)}/self-service`, {}, { management: true, timeoutMs: 15_000 });
+    return normalizeAccountUsage(payload.status as Json | undefined);
+  }
+
+  /** On an installation whose providers are shared there is no per-account key, so nothing per account to report. */
+  async accountUsage(): Promise<AccountUsage> {
+    return { available: false, reason: "shared_installation" };
+  }
+
+  /** Live state of connected providers and their models; `connectionIds` limits it to those connections. */
+  async modelHealth(connectionIds?: string[]): Promise<ProviderModelHealth[]> {
+    const payload = await this.request<Json>("/api/monitoring/model-health", {}, { management: true, timeoutMs: 15_000 });
+    return normalizeModelHealth(payload, connectionIds);
   }
 
   async deleteApiKey(keyId: string) {

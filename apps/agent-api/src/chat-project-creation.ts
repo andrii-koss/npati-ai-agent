@@ -3,6 +3,7 @@ import type { ChatDevelopmentService } from "./chat-development-service";
 import type { ChatProjectIntentResolver } from "./chat-project-intent";
 import type { DevelopmentProcess } from "@npati/shared";
 import { getChatMessagesWithProjectCards } from "./project-chat-cards";
+import type { ChatAttachmentInput } from "./chat-attachments";
 
 /** A creation that reaches the server was not started by the client, so it always runs as a development process: its
  * steps, files and Preview card stay in the chat (V6 step 14: an API-sent creation went straight to the Coding Agent). */
@@ -16,6 +17,7 @@ export function isChatProjectCreationBatch(intent: Awaited<ReturnType<ChatProjec
 export async function runChatProjectCreation(input: {
   service: Pick<ChatDevelopmentService, "start" | "list" | "stop"> & Partial<Pick<ChatDevelopmentService, "listForChat" | "waitForCompletion">>;
   ctx: AuthContext; companyId: string; message: string; conversationId?: string; requestId: string;
+  attachments?: ChatAttachmentInput[]; rememberAttachments?: boolean;
   signal: AbortSignal; progress(processes: unknown[]): Promise<void>;
   /** The targets this server's own intent resolver planned for the turn; they are not planned a second time. */
   serverTargets?: import("@npati/shared").DevelopmentTarget[];
@@ -50,7 +52,7 @@ export async function runChatProjectCreation(input: {
   } finally { signal.removeEventListener("abort", abort); }
 }
 
-/** A single created site returns its saved agent reply, just like an ordinary Code chat. */
+/** Return the saved agent reply for a single target or a batch refused by the monthly limit. */
 export async function chatProjectCreationReply(
   store: WorkspaceStore,
   ctx: AuthContext, run: Awaited<ReturnType<typeof runChatProjectCreation>>, companyId: string,
@@ -58,7 +60,8 @@ export async function chatProjectCreationReply(
   const process = run.processes[0] as (DevelopmentProcess & {
     businessId?: string; resultMessageId?: string; cardMessageId?: string;
   }) | undefined;
-  if (!process || run.processes.length !== 1) return {
+  const quotaRefused = run.processes.every(p => !p.projectId && p.progress?.some(step => step.errorCode === "CODE_RUN_PLAN_LIMIT"));
+  if (!process || (run.processes.length !== 1 && !quotaRefused)) return {
     routed: "chat_development", run, conversationId: run.conversationId,
     message: run.processes.map(p => `${p.name}: ${p.status} [${p.projectId ?? "pending"}]`).join("\n"),
     activeContext: { contextType: "company", companyId, projectId: null, businessId: null },

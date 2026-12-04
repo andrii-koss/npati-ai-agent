@@ -75,7 +75,7 @@ export const workspace = {
     },
     "empty": {
       "noGoalsTitle": "설정된 목표가 아직 없습니다",
-      "noGoalsDesc": "NPATI 에이전트가 자율 실행과 채팅 추천에서 우선하도록 구체적인 비즈니스 성과, 지표 목표 또는 전략적 이정표를 정의하세요.",
+      "noGoalsDesc": "Npati 에이전트가 자율 실행과 채팅 추천에서 우선하도록 구체적인 비즈니스 성과, 지표 목표 또는 전략적 이정표를 정의하세요.",
       "createFirstGoal": "+ 첫 목표 만들기",
       "noMatchingTitle": "일치하는 목표 없음",
       "noMatchingDesc": "검색어나 필터 선택을 조정하여 원하는 항목을 찾아보세요.",
@@ -272,9 +272,9 @@ export const workspace = {
     },
     "services": {
       "omniroute": {
-        "name": "NPATI AI 라우팅",
-        "desc": "A2A 조율, 조합 라우팅, 융합, 파이프라인 및 임베딩 엔진(v3.8.52).",
-        "details": "v3.8.52 코어",
+        "name": "Npati AI 라우팅",
+        "desc": "A2A 조율, 조합 라우팅, 융합, 파이프라인 및 임베딩 엔진(v3.8.54).",
+        "details": "v3.8.54 코어",
         "versionPrefix": "버전"
       },
       "postgres": {
@@ -298,12 +298,12 @@ export const workspace = {
         "details": "헤드리스 작업자 풀"
       },
       "coreBackend": {
-        "name": "NPATI 핵심 백엔드",
+        "name": "Npati 핵심 백엔드",
         "desc": "인증, 사용자 계정 및 청구를 위한 단일 기준 데이터 저장소.",
         "details": "API 게이트웨이 활성"
       },
       "cloudHub": {
-        "name": "NPATI 클라우드 허브",
+        "name": "Npati 클라우드 허브",
         "desc": "선택적인 클라우드 카탈로그 동기화 및 공유 모델 레지스트리.",
         "details": "로컬 배포 시 선택 사항"
       }
@@ -313,7 +313,7 @@ export const workspace = {
     "eyebrow": "비즈니스 맥락 및 지식",
     "backToSettings": "설정으로 돌아가기",
     "title": "비즈니스 메모리",
-    "heroCopy": "NPATI Agent가 모든 채팅과 작업에서 활용하는 지속 정보, 검증된 고객 프로필, 브랜드 표현 규칙 및 전략적 결정을 관리하세요.",
+    "heroCopy": "Npati Agent가 모든 채팅과 작업에서 활용하는 지속 정보, 검증된 고객 프로필, 브랜드 표현 규칙 및 전략적 결정을 관리하세요.",
     "addFactBtn": "+ 메모리 정보 추가",
     "addFactTitle": "새 비즈니스 정보 또는 결정 추가",
     "searchPlaceholder": "키워드, 제목, 정보 내용 또는 출처로 메모리 검색...",
@@ -349,7 +349,7 @@ export const workspace = {
     },
     "empty": {
       "title": "영구 메모리 항목이 아직 없습니다",
-      "description": "비즈니스 핵심 정보, 대상 고객층, 브랜드 어조 또는 합의된 결정을 추가하세요. NPATI Agent는 채팅 추론 시 이를 자동으로 참고하며 없는 사실을 만들어 내지 않습니다.",
+      "description": "비즈니스 핵심 정보, 대상 고객층, 브랜드 어조 또는 합의된 결정을 추가하세요. Npati Agent는 채팅 추론 시 이를 자동으로 참고하며 없는 사실을 만들어 내지 않습니다.",
       "addFirstBtn": "+ 첫 정보 추가"
     },
     "emptyFiltered": {
@@ -392,7 +392,7 @@ export const workspace = {
       "titleLabel": "제목 *",
       "titlePlaceholder": "예: 주요 대상 고객: 유럽의 B2B 창업자",
       "contentLabel": "정보 내용 / 지침 *",
-      "contentPlaceholder": "NPATI Agent가 준수해야 할 검증된 사실, 수치, 경계 또는 규칙을 자세히 설명하세요...",
+      "contentPlaceholder": "Npati Agent가 준수해야 할 검증된 사실, 수치, 경계 또는 규칙을 자세히 설명하세요...",
       "confidenceSection": "신뢰도 수준",
       "confidenceLabel": "검증 수준",
       "confidenceOptions": {
@@ -429,7 +429,7 @@ export const workspace = {
     "eyebrow": "설정 · 스킬",
     "backToSettings": "설정으로 돌아가기",
     "title": "에이전트 스킬",
-    "heroCopy": "NPATI Agent가 요청에 따라 자동으로 선택하는 기본 비즈니스 기능을 살펴보세요.",
+    "heroCopy": "Npati Agent가 요청에 따라 자동으로 선택하는 기본 비즈니스 기능을 살펴보세요.",
     "badgeBuiltin": "기본 카탈로그",
     "stats": {
       "availableSkills": "사용 가능한 스킬",
@@ -465,7 +465,7 @@ export const workspace = {
       },
       "webResearch": {
         "name": "웹 조사",
-        "desc": "보호된 NPATI Web Research 경계 내에서 공개 웹 출처를 검색하고 읽습니다."
+        "desc": "보호된 Npati Web Research 경계 내에서 공개 웹 출처를 검색하고 읽습니다."
       },
       "businessStartup": {
         "name": "사업 시작",

@@ -53,11 +53,17 @@ import type {
   SkillsPageSchema,
   IntegrationsPageSchema,
   CodeMetricsSchema,
+  CreatorsSchema,
+  BillingSchema,
 } from "./schema";
 
 export * from "./schema";
 
 export interface TranslationSchema {
+  /** Plans & credits (all sixteen languages). */
+  billing: BillingSchema;
+  /** Creator Program pages (all sixteen languages). */
+  creators: CreatorsSchema;
   executionTrace: Record<string, string>;
   projectSection: ProjectSectionSchema;
   common: CommonSchema;

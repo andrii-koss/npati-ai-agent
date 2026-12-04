@@ -4,7 +4,32 @@ import { InMemoryWorkspaceStore, type WorkspaceStore, type AuthContext } from "@
 import { chatPreflightReads } from "../apps/agent-api/src/chat-preflight-reads";
 import { registerChatOpenRoutes } from "../apps/agent-api/src/chat-open-routes";
 import { saveChatProjectCard } from "../apps/agent-api/src/project-chat-cards";
+import { DEVELOPMENT_PROCESS_SETTINGS_KEY } from "@npati/shared";
 const owner: AuthContext = { workspaceId: "ws", userId: "owner", permissions: ["workspace:read"] };
+
+it.each(["Блог готовий.", "**Блог готовий.**"])("formats a saved site-build summary starting with %s and retains the stored message", async (headline) => {
+  const store = new InMemoryWorkspaceStore(); await store.initialize();
+  const conversation = await store.createNeutralConversation(owner, "Блог");
+  const ask = await store.appendNeutralMessage(owner, conversation.id, "user", "Створи блог на Astro.");
+  const content = `${headline} Статті зберігаються у \`src/data/posts.ts\`. Збірка очікує перевірки.`;
+  const reply = await store.appendNeutralMessage(owner, conversation.id, "assistant", content);
+  const unrelated = await store.appendNeutralMessage(owner, conversation.id, "assistant", content);
+  await store.setUserSetting(owner, DEVELOPMENT_PROCESS_SETTINGS_KEY, [{ conversationId: conversation.id, cardMessageId: ask.id, resultMessageId: reply.id, status: "completed", responseLanguage: "uk" }], 0);
+  const app = Fastify();
+  registerChatOpenRoutes(app, { auth: { authenticate: async () => owner }, store, listProcesses: async () => [] });
+  try {
+    for (const url of [`/chat/open?conversationId=${conversation.id}`, `/conversations/${conversation.id}/messages`]) {
+      const response = await app.inject({ method: "GET", url });
+      expect(response.statusCode).toBe(200);
+      const data = response.json();
+      expect(data.conversation?.messages ?? data.messages).toEqual(expect.arrayContaining([
+        expect.objectContaining({ id: reply.id, content: "**Блог готовий.**\n\n- Статті зберігаються у `src/data/posts.ts`.\n- Збірка очікує перевірки." }),
+        expect.objectContaining({ id: unrelated.id, content }),
+      ]));
+    }
+    expect((await store.getNeutralConversation(owner, conversation.id)).messages.find(item => item.id === reply.id)?.content).toBe(content);
+  } finally { await app.close(); }
+});
 
 it("shares routing reads within one request while retaining store method binding and user isolation", async () => {
   const original = { label: "store", getNeutralConversation: vi.fn(async function(this: { label: string }, ctx: AuthContext, id: string) {

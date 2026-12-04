@@ -953,7 +953,7 @@ export const CAPABILITY_CATALOG: CapabilityDefinition[] = [
     "type": "runtime",
     "domain": "system",
     "name": "Gateway",
-    "description": "NPATI Agent API є власним tenant-aware gateway для Chat, Business, Company, Models, Files та runtime routes поверх OmniRoute.",
+    "description": "Npati Agent API є власним tenant-aware gateway для Chat, Business, Company, Models, Files та runtime routes поверх OmniRoute.",
     "useWhen": [
       "Internal system execution requires Gateway"
     ],

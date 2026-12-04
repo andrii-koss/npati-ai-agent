@@ -4,18 +4,36 @@ export const business = {
   "aiMarketplace": {
     "eyebrow": "الإعدادات · الذكاء الاصطناعي",
     "title": "مزوّد الذكاء الاصطناعي",
-    "description": "اربط مزوّدي الذكاء الاصطناعي واختر النماذج التي يستطيع NPATI Agent استخدامها.",
+    "description": "اربط مزوّدي الذكاء الاصطناعي واختر النماذج التي يستطيع Npati Agent استخدامها.",
     "stats": {
       "providersAvailable": "مزوّدون متاحون",
       "modelsAvailable": "نماذج متاحة",
       "providersConnected": "مزوّدون متصلون",
       "modelsAdded": "نماذج مضافة"
     },
+    "usage": {
+      "requestsToday": "طلبات اليوم",
+      "requestsWeek": "طلبات هذا الأسبوع",
+      "tokensMonth": "رموز هذا الشهر",
+      "costMonth": "تكلفة هذا الشهر",
+      "unpriced": "{{count}} طلبات إلى نماذج بلا سعر"
+    },
+    "health": {
+      "label": "حالة النموذج",
+      "healthy": "متاح",
+      "degraded": "أداء متراجع",
+      "rateLimited": "تم بلوغ حد الطلبات",
+      "modelLocked": "متوقف مؤقتًا",
+      "authFailed": "تم رفض المفتاح",
+      "providerDown": "المزوّد غير متاح",
+      "connectionBlocked": "الاتصال محظور",
+      "unknown": "الحالة غير معروفة"
+    },
     "routing": {
       "kicker": "وضع الذكاء الاصطناعي",
       "manualTitle": "نموذج يدوي",
       "autoTitle": "ذكاء اصطناعي تلقائي",
-      "manualDesc": "يستخدم NPATI النموذج المحدد في «نماذجي» فقط.",
+      "manualDesc": "يستخدم Npati النموذج المحدد في «نماذجي» فقط.",
       "autoDesc": "مسار Npati: {{route}}",
       "automatic": "تلقائي",
       "recommended": "موصى به",
@@ -48,7 +66,7 @@ export const business = {
       "heading": "نماذجي",
       "addedCount": "تمت إضافة {{count}}",
       "emptyTitle": "لم تُضف نماذج بعد.",
-      "emptyDesc": "اربط مزوّدًا واستعرض نماذجه وأضف ما ينبغي أن يستخدمه NPATI.",
+      "emptyDesc": "اربط مزوّدًا واستعرض نماذجه وأضف ما ينبغي أن يستخدمه Npati.",
       "defaultBadge": "افتراضي",
       "setDefault": "تعيين كافتراضي",
       "remove": "إزالة"
@@ -65,7 +83,7 @@ export const business = {
       "noFoundDesc": "جرّب بحثًا أو مرشحًا مختلفًا.",
       "exploreProviders": "استكشاف المزوّدين",
       "engineUnavailable": "محرك الذكاء الاصطناعي غير متاح",
-      "engineErrorPrefix": "يتعذّر على NPATI Agent تحميل المزوّدين الآن.",
+      "engineErrorPrefix": "يتعذّر على Npati Agent تحميل المزوّدين الآن.",
       "retry": "إعادة المحاولة",
       "loadingProviders": "جارٍ تحميل المزوّدين…"
     },
@@ -193,7 +211,7 @@ export const business = {
       "noModelsTitle": "لم تُرجع الخدمة أي نماذج.",
       "noModelsDescConnected": "جرّب تحديث النماذج أو تحقّق من اتصال المزوّد.",
       "noModelsDescNotConnected": "اربط هذا المزوّد لاكتشاف النماذج المتاحة مباشرة.",
-      "addToNpati": "إضافة إلى NPATI",
+      "addToNpati": "إضافة إلى Npati",
       "added": "تمت الإضافة",
       "connectFirst": "اربط أولًا",
       "connectionHealthy": "الاتصال سليم",
@@ -225,7 +243,7 @@ export const business = {
       "openProviderSignIn": "فتح تسجيل الدخول لدى المزوّد ↗",
       "openProviderDoc": "فتح وثائق المزوّد ↗",
       "optional": "اختياري",
-      "notConfiguredRuntime": "لا يمكن تهيئة هذا المزوّد من بيئة تشغيل NPATI الحالية.",
+      "notConfiguredRuntime": "لا يمكن تهيئة هذا المزوّد من بيئة تشغيل Npati الحالية.",
       "readyToConnect": "جاهز للاتصال",
       "credentialsRequired": "بيانات الاعتماد مطلوبة",
       "loginRequired": "تسجيل الدخول مطلوب",
@@ -236,7 +254,7 @@ export const business = {
     },
     "oauthCallback": {
       "completing": "جارٍ إكمال اتصال المزوّد…",
-      "missingCode": "يفتقد الاستدعاء الراجع معرّف التدفق أو رمز التفويض. عُد إلى NPATI والصق عنوان URL للاستدعاء الراجع.",
+      "missingCode": "يفتقد الاستدعاء الراجع معرّف التدفق أو رمز التفويض. عُد إلى Npati والصق عنوان URL للاستدعاء الراجع.",
       "success": "تم الاتصال بنجاح",
       "failed": "فشل اتصال OAuth",
       "closeWindow": "يمكنك إغلاق هذه النافذة والعودة إلى سوق مزوّدي الذكاء الاصطناعي.",
@@ -246,12 +264,12 @@ export const business = {
   "businessSettings": {
     "eyebrow": "الإعدادات · النشاط التجاري",
     "title": "ملفات الأنشطة التجارية",
-    "description": "أدِر ملفات الأنشطة التجارية والأسواق والجماهير والسياق التشغيلي الذي يستخدمه NPATI في الدردشات والتوصيات.",
+    "description": "أدِر ملفات الأنشطة التجارية والأسواق والجماهير والسياق التشغيلي الذي يستخدمه Npati في الدردشات والتوصيات.",
     "newBusinessTitle": "نشاط تجاري جديد",
     "newBusinessCopy": "أنشئ ملف نشاط تجاري كاملًا يدويًا. يمكنك تحديث جميع الحقول لاحقًا.",
     "editDraftCopy": "عدّل التفاصيل المحفوظة لفكرة النشاط التجاري هذه.",
-    "editCopy": "حافظ على دقة واكتمال حقائق النشاط التجاري التي يعتمد عليها NPATI.",
-    "loadingCopy": "أدِر سياق النشاط التجاري الذي يستخدمه NPATI في الدردشات والتوصيات.",
+    "editCopy": "حافظ على دقة واكتمال حقائق النشاط التجاري التي يعتمد عليها Npati.",
+    "loadingCopy": "أدِر سياق النشاط التجاري الذي يستخدمه Npati في الدردشات والتوصيات.",
     "notFoundError": "هذا النشاط التجاري غير موجود أو غير متاح لحسابك.",
     "backToSettings": "العودة إلى الإعدادات",
     "backToProfiles": "العودة إلى ملفات الأنشطة التجارية",
@@ -261,7 +279,7 @@ export const business = {
       "businessProfiles": "ملفات الأنشطة التجارية",
       "allActiveDesc": "جميع الملفات النشطة والمسودات",
       "activeBusinesses": "أنشطة تجارية نشطة",
-      "readyToUse": "جاهز للاستخدام مع NPATI Agent",
+      "readyToUse": "جاهز للاستخدام مع Npati Agent",
       "setupDrafts": "مسودات الإعداد",
       "awaitingCompletion": "ملفات تنتظر الاستكمال",
       "currentContext": "السياق الحالي",
@@ -274,7 +292,7 @@ export const business = {
     },
     "empty": {
       "title": "لا توجد ملفات أنشطة تجارية بعد",
-      "description": "أنشئ أول ملف نشاط تجاري لتزويد NPATI بالسياق اللازم لتوصيات مناسبة."
+      "description": "أنشئ أول ملف نشاط تجاري لتزويد Npati بالسياق اللازم لتوصيات مناسبة."
     },
     "card": {
       "setupDraft": "مسودة الإعداد",
@@ -301,7 +319,7 @@ export const business = {
     },
     "form": {
       "sectionTitle": "ملف النشاط التجاري",
-      "sectionDesc": "امنح NPATI سياقًا كافيًا لتقديم توصيات مناسبة. يمكنك تحسينه لاحقًا.",
+      "sectionDesc": "امنح Npati سياقًا كافيًا لتقديم توصيات مناسبة. يمكنك تحسينه لاحقًا.",
       "businessName": "اسم النشاط التجاري",
       "businessNamePlaceholder": "اسم النشاط التجاري",
       "optionalForNow": "اختياري حاليًا",
@@ -503,7 +521,7 @@ export const business = {
     "runtime": {
       "kicker": "بيئة التشغيل",
       "title": "تفويض مهمة",
-      "subtitle": "يخطط الوكيل الرئيسي عبر A2A؛ ويستخدم التنفيذ NPATI Auto أو Pipeline أو Fusion.",
+      "subtitle": "يخطط الوكيل الرئيسي عبر A2A؛ ويستخدم التنفيذ Npati Auto أو Pipeline أو Fusion.",
       "taskPlaceholder": "أعطِ شركتك بالذكاء الاصطناعي مهمة (مثل مراجعة عروض المنافسين، وتحديد ملف العميل المثالي، وإعداد خطط التسويق)...",
       "executionMode": "وضع التنفيذ:",
       "autoMode": "تلقائي بواسطة الوكيل الرئيسي",
@@ -539,7 +557,7 @@ export const business = {
     "knowledge": {
       "kicker": "السياق",
       "title": "معرفة الشركة",
-      "subtitle": "مستندات MinIO الخاصة وتضمينات NPATI وإعادة الترتيب.",
+      "subtitle": "مستندات MinIO الخاصة وتضمينات Npati وإعادة الترتيب.",
       "documentsTitle": "مستندات المعرفة",
       "uploadDoc": "رفع مستند",
       "uploading": "جارٍ الرفع...",
@@ -597,11 +615,11 @@ export const business = {
       "description": "الوصف",
       "ai": "ذكاء اصطناعي",
       "model": "النموذج",
-      "autoNpati": "تلقائي - NPATI",
+      "autoNpati": "تلقائي - Npati",
       "fallbackModel": "نموذج بديل",
       "loadingModels": "جارٍ تحميل النماذج المتصلة...",
       "couldNotLoadModels": "تعذّر تحميل النماذج المتصلة:",
-      "noModelsHint": "لا توجد نماذج في «نماذجي». يستخدم الوضع التلقائي توجيه NPATI؛ أضف نماذج في «مزوّدي الذكاء الاصطناعي».",
+      "noModelsHint": "لا توجد نماذج في «نماذجي». يستخدم الوضع التلقائي توجيه Npati؛ أضف نماذج في «مزوّدي الذكاء الاصطناعي».",
       "instructions": "التعليمات",
       "systemInstruction": "تعليمات النظام",
       "promptGuidelines": "إرشادات الطلبات",

@@ -1,0 +1,75 @@
+import type { CreatorsSchema } from "../schema/creators";
+import { cabinetDe, settingsCardDe } from "./creators-cabinet-de";
+
+export const creatorsDe: CreatorsSchema = {
+  settingsCard: settingsCardDe,
+  cabinet: cabinetDe,
+  common: { kicker: "Creator Program", back: "Zurück", loading: "Wird geladen", retry: "Erneut versuchen", unavailable: "Das Creator Program ist in dieser Installation nicht verfügbar.", loadFailed: "Dein Status im Creator Program konnte nicht geladen werden." },
+  apply: {
+    title: "Bewerbung für das Creator Program",
+    intro: "Erzähl uns von deinem Kanal. Jede Bewerbung prüft ein Mensch; nichts wird automatisch vergeben.",
+    signInTitle: "Melde dich an, um dich zu bewerben",
+    signInText: "Bewerbungen gehören zu deinem Npati-Konto. Nach der Anmeldung kehrst du zu diesem Formular zurück.",
+    signIn: "Mit Npati anmelden",
+    formTitle: "Deine Bewerbung",
+    required: "Pflichtfeld",
+    fields: {
+      displayName: "Name als Creator oder Kanalname", displayNameHint: "Der Name, unter dem dich dein Publikum kennt.",
+      email: "E-Mail", emailHint: "Aus deinem Npati-Konto. Wir schreiben dir an diese Adresse zu deiner Bewerbung.",
+      platform: "Hauptplattform", platformYoutube: "YouTube",
+      channelUrl: "Kanal-URL", channelUrlHint: "Zum Beispiel https://www.youtube.com/@yourchannel",
+      language: "Sprache der Inhalte", topic: "Thema", topicHint: "Zum Beispiel: Kleinunternehmen, Programmierung, Produktivität.",
+      about: "Was planst du zu erstellen?", aboutHint: "Ein paar Sätze zu den geplanten Videos mit Npati Agent (20 bis 1000 Zeichen).",
+    },
+    youtube: {
+      title: "YouTube-Kanal verbinden",
+      text: "Die Verbindung belegt, dass du den Kanal verwaltest. Npati liest nur öffentliche Kanaldaten und speichert kein Google-Token.",
+      connectAfter: "Meinen YouTube-Kanal direkt nach dem Senden über Google verbinden",
+      notConfigured: "Die YouTube-Verbindung ist noch nicht verfügbar. Dein Kanal wird von einem Menschen geprüft.",
+      googleNotice: "Google bittet dich, den reinen Lesezugriff zu bestätigen. Bis Google die Prüfung der Npati-App abgeschlossen hat, kann eine Warnung erscheinen; du kannst jederzeit abbrechen.",
+    },
+    consent: {
+      terms: "Ich akzeptiere die Bedingungen des Creator Program, einschließlich der Offenlegung erhaltener Vorteile in meinen Inhalten.",
+      termsLink: "Bedingungen lesen",
+      privacy: "Ich habe den Datenschutzhinweis zur Verwendung meiner Bewerbungsdaten gelesen.",
+      privacyLink: "Datenschutzhinweis",
+    },
+    submit: "Bewerbung senden", submitting: "Wird gesendet", openingGoogle: "Google wird geöffnet, um deinen Kanal zu bestätigen",
+    invalid: {
+      displayName: "Gib deinen Creator- oder Kanalnamen ein.", contentLanguage: "Wähle die Sprache deiner Inhalte.", contentTopic: "Gib das Thema deiner Inhalte ein.",
+      channelUrl: "Gib die Adresse deines Kanals oder Profils auf der gewählten Plattform ein.",
+      about: "Beschreibe deine geplanten Inhalte in 20 bis 1000 Zeichen.", acceptTerms: "Akzeptiere die Bedingungen des Creator Program, um dich zu bewerben.",
+      acceptPrivacy: "Bestätige, dass du den Datenschutzhinweis gelesen hast.",
+    },
+    errors: {
+      generic: "Die Bewerbung konnte nicht gesendet werden. Versuche es erneut.", network: "Keine Verbindung zu Npati. Prüfe deine Verbindung und versuche es erneut.",
+      EMAIL_NOT_VERIFIED: "Bestätige zuerst deine E-Mail-Adresse auf npati.com und sende die Bewerbung dann erneut.",
+      TERMS_OUTDATED: "Die Bedingungen haben sich geändert, während du das Formular ausgefüllt hast. Lade die Seite neu, um sie zu sehen.",
+      APPLICATION_EXISTS: "Du hast bereits eine Bewerbung in Prüfung.", ALREADY_APPROVED: "Du bist bereits als Creator bestätigt.",
+      REAPPLY_COOLDOWN: "Du kannst dich nach dem {{date}} erneut bewerben.", CREATOR_ACCESS_REVOKED: "Der Creator-Zugang wurde für dieses Konto entzogen.",
+      CREATOR_PROGRAM_DISABLED: "Das Creator Program nimmt derzeit keine Bewerbungen an.", ACCOUNT_NOT_ACTIVE: "Dieses Konto kann sich nicht bewerben.",
+      INVALID_CHANNEL: "Prüfe die Kanaladresse.", RATE_LIMITED: "Zu viele Versuche. Warte kurz und versuche es erneut.",
+    },
+    existing: {
+      title: "Deine Bewerbung", pending: "Deine Bewerbung wird geprüft. Wir schreiben dir, sobald ein Mensch sie angesehen hat.",
+      approved: "Du bist als Creator bestätigt.", cooldown: "Du kannst dich nach dem {{date}} erneut bewerben.",
+      revoked: "Der Creator-Zugang wurde für dieses Konto entzogen.", disabled: "Das Creator Program nimmt derzeit keine Bewerbungen an.", open: "Creator-Einstellungen öffnen",
+    },
+  },
+  status: {
+    title: "Creator Program", intro: "Der Status deiner Bewerbung und dein verbundener Kanal.", application: "Bewerbung", submittedOn: "Gesendet am {{date}}",
+    states: { pending: "In Prüfung", approved: "Bestätigt", rejected: "Nicht bestätigt", withdrawn: "Zurückgezogen" },
+    pendingText: "Ein Mensch prüft deine Bewerbung. Bis zur Bestätigung ändert sich an deinem Tarif nichts.",
+    rejectedReason: "Grund: {{reason}}", none: "Du hast dich noch nicht beworben.", apply: "Für das Creator Program bewerben",
+    applied: "Bewerbung gesendet. Status: in Prüfung.", youtubeTitle: "YouTube-Kanal", youtubeConnected: "Verbunden",
+    youtubeNone: "Noch kein Kanal verbunden.", youtubeConnect: "YouTube-Kanal verbinden",
+    youtubeNotConfigured: "Die YouTube-Verbindung ist noch nicht verfügbar. Dein Kanal wird von einem Menschen geprüft.",
+    youtubeReturned: "Dein YouTube-Kanal ist verbunden.", youtubeFailed: "Der YouTube-Kanal wurde nicht verbunden.",
+    youtubeReasons: {
+      access_denied: "Du hast die Bestätigung bei Google abgebrochen.", invalid_state: "Der Bestätigungslink ist abgelaufen. Beginne neu.",
+      channel_taken: "Dieser Kanal ist mit einem anderen Konto verbunden.", too_many_channels: "Du hast die maximale Anzahl an Kanälen verbunden.",
+      no_channel: "Dieses Google-Konto hat keinen YouTube-Kanal.", not_configured: "Die YouTube-Verbindung ist noch nicht verfügbar.",
+      not_allowed: "Dieses Konto kann derzeit keinen Kanal verbinden.", google_error: "Google hat den Zugriff nicht bestätigt. Versuche es erneut.",
+    },
+  },
+};

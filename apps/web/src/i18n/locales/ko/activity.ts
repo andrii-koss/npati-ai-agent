@@ -9,7 +9,7 @@ export const activity = {
       "title": "모델 프로필: 보수적인 대체 설정.",
       "emptyHint": "이 맥락에서는 code.model_profile.<id> 플래그가 활성화되어 있지 않으므로 모델이 레지스트리 프로필 {{count}}개 중 하나와 일치하더라도 모든 실행에 보수적인 프로필(한 번에 도구 호출 하나, 도구 호출 자동 감지)을 사용합니다. 배포를 시작하려면 이 환경에서 허용하는 프로필의 플래그를 활성화하세요."
     },
-    "heroCopy": "NPATI Agent의 표준 기능 306개를 살펴보고 감사하세요. 실제 실행 환경에서 Effective Capability Resolver 경계, 도구 공개 범위 및 위험 정책을 검증합니다.",
+    "heroCopy": "Npati Agent의 표준 기능 306개를 살펴보고 감사하세요. 실제 실행 환경에서 Effective Capability Resolver 경계, 도구 공개 범위 및 위험 정책을 검증합니다.",
     "stats": {
       "totalLabel": "전체 기능",
       "totalDesc": "검증된 표준 ID 1..306",
@@ -94,7 +94,7 @@ export const activity = {
       "kicker": "검증된 제품 통합",
       "title": "구현된 메시징 채널",
       "manage": "통합 관리",
-      "sharedRuntime": "공유 NPATI Agent 실행 환경",
+      "sharedRuntime": "공유 Npati Agent 실행 환경",
       "loading": "통합 상태 불러오는 중...",
       "notice": "Agent API가 연결되면 통합 상태를 확인할 수 있습니다."
     }

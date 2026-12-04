@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link } from "react-router";
 import { Archive, ArchiveRestore, FolderOpen, Trash2 } from "lucide-react";
 import type {
   BackendEnvironment,
@@ -474,7 +474,7 @@ export function DatabasesListView({
                     <td data-label={labels.company}>
                       <span className="data-studio-badge ds-catalog-company-name" title={backend.companyName}>{backend.companyName}</span>
                     </td>
-                    <td data-label={labels.provider}>{backend.provider === "external_postgres" ? (isUk ? "Зовнішня" : "External") : "NPATI Postgres"}</td>
+                    <td data-label={labels.provider}>{backend.provider === "external_postgres" ? (isUk ? "Зовнішня" : "External") : "Npati Postgres"}</td>
                     <td data-label={labels.status}>
                       <span className={`status-pill ${statusPillClass(backend.status)}`}>
                         {backend.status === "deleting" ? (isUk ? "Очікує видалення" : "Pending deletion") : backend.status}

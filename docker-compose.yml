@@ -25,6 +25,10 @@ services:
       NPATI_AI_PROVIDER_ISOLATION: ${NPATI_AI_PROVIDER_ISOLATION:-}
       NPATI_BACKEND_URL: ${NPATI_BACKEND_URL:-https://www.npati.com}
       NPATI_JWT_SECRET: ${NPATI_JWT_SECRET:-}
+      # Billing (plans, credits); empty leaves billing off (platform models stay unavailable, never unmetered)
+      AGENT_BILLING_INTERNAL_KEY: ${AGENT_BILLING_INTERNAL_KEY:-}
+      AGENT_BILLING_EVENTS_SECRET: ${AGENT_BILLING_EVENTS_SECRET:-}
+      PLATFORM_ADMIN_USER_IDS: ${PLATFORM_ADMIN_USER_IDS:-}
       NPATI_ENCRYPTION_KEY: ${NPATI_ENCRYPTION_KEY:?Set NPATI_ENCRYPTION_KEY in .env - run node scripts/generate-local-secrets.mjs}
       NPATI_REMOTE_ACCESS_TOKEN_SECRET: ${NPATI_REMOTE_ACCESS_TOKEN_SECRET:?Set NPATI_REMOTE_ACCESS_TOKEN_SECRET in .env - run node scripts/generate-local-secrets.mjs}
       OIDC_ISSUER: ${OIDC_ISSUER:-https://auth.npati.ai}
@@ -55,6 +59,11 @@ services:
       NPATI_PROJECT_API_SANDBOX_URL: ${NPATI_PROJECT_API_SANDBOX_URL:-}
       NPATI_PROJECT_API_SERVICE_BINDING: ${NPATI_PROJECT_API_SERVICE_BINDING:-}
       NPATI_PROJECT_RUNTIME_MODE: ${NPATI_PROJECT_RUNTIME_MODE:-shared}
+      # Hosted deployments refuse the shared runtime; only until isolated runners exist, true runs it anyway (logged at every start).
+      NPATI_HOSTED_ALLOW_SHARED_RUNTIME: ${NPATI_HOSTED_ALLOW_SHARED_RUNTIME:-}
+      # Several runner nodes behind the Sandbox Manager (JSON list; see .env.example). Empty keeps the single runner.
+      NPATI_SANDBOX_NODES: ${NPATI_SANDBOX_NODES:-}
+      NPATI_SANDBOX_MAX_PER_COMPANY: ${NPATI_SANDBOX_MAX_PER_COMPANY:-}
       NPATI_SANDBOX_RUNNER_MODE: ${NPATI_SANDBOX_RUNNER_MODE:-local}
       NPATI_SANDBOX_RUNNER_URL: ${NPATI_SANDBOX_RUNNER_URL:-http://sandbox-runner:7865}
       NPATI_SANDBOX_RUNNER_SECRET: ${NPATI_SANDBOX_RUNNER_SECRET:?Set NPATI_SANDBOX_RUNNER_SECRET in .env - run node scripts/generate-local-secrets.mjs}
@@ -188,11 +197,17 @@ services:
     restart: unless-stopped
     environment:
       NPATI_PROJECT_RUNTIME_MODE: shared
+      # This runtime refuses to start for a hosted deployment unless the override below is set.
+      NPATI_DEPLOYMENT_TYPE: ${NPATI_DEPLOYMENT_TYPE:-self_hosted}
+      NPATI_HOSTED_ALLOW_SHARED_RUNTIME: ${NPATI_HOSTED_ALLOW_SHARED_RUNTIME:-}
       # Optional dev Project API binding over the existing signed runner channel.
       NPATI_PROJECT_API_SANDBOX_URL: ${NPATI_PROJECT_API_SANDBOX_URL:-}
       NPATI_PROJECT_API_SERVICE_BINDING: ${NPATI_PROJECT_API_SERVICE_BINDING:-}
       NPATI_SANDBOX_RUNNER_MODE: local
       NPATI_SANDBOX_RUNNER_SECRET: ${NPATI_SANDBOX_RUNNER_SECRET:?Set NPATI_SANDBOX_RUNNER_SECRET in .env - run node scripts/generate-local-secrets.mjs}
+      NPATI_SANDBOX_RUNNER_SECRET_PREVIOUS: ${NPATI_SANDBOX_RUNNER_SECRET_PREVIOUS:-}
+      NPATI_SANDBOX_RUNNER_REQUIRE_SIGNATURE_V2: ${NPATI_SANDBOX_RUNNER_REQUIRE_SIGNATURE_V2:-}
+      NPATI_SANDBOX_RUNNER_BODY_LIMIT_BYTES: ${NPATI_SANDBOX_RUNNER_BODY_LIMIT_BYTES:-}
       ALLOWED_HOSTS: ${NPATI_SANDBOX_ALLOWED_HOSTS:-registry.npmjs.org,registry.yarnpkg.com,pypi.org,files.pythonhosted.org,github.com,codeload.github.com,api.github.com,objects.githubusercontent.com,repo.packagist.org,pub.dev,www.gstatic.com,fonts.gstatic.com,fonts.googleapis.com}
     devices:
       - /dev/net/tun:/dev/net/tun
@@ -301,7 +316,7 @@ services:
 
   omniroute:
     container_name: npati-agent-omniroute
-    image: docker.io/diegosouzapw/omniroute:3.8.52@sha256:b08a12e876baa8a5ccadd1ebbe346fe7267dba3b1c9f4fd6bb02070fae41ab6c
+    image: docker.io/diegosouzapw/omniroute:3.8.54@sha256:2c4c755a54f8ce5341bc1856580b71f47a0f16a9afab4a55f84d540810631f68
     restart: unless-stopped
     stop_grace_period: 40s
     environment:
@@ -318,7 +333,7 @@ services:
       # Never answer a request whose key ran out of credit with another provider's model (on a hosted installation that
       # would be another account's or the platform's key); the user gets the provider's error instead.
       OMNIROUTE_EMERGENCY_FALLBACK: ${OMNIROUTE_EMERGENCY_FALLBACK:-false}
-      # Every /v1 caller must present OMNIROUTE_API_KEY (the 3.8.52 image default, stated so a rollback keeps it).
+      # Every /v1 caller must present OMNIROUTE_API_KEY (the image default since 3.8.52, stated so a rollback keeps it).
       REQUIRE_API_KEY: "true"
       # Never resume a cut stream after a tool call was emitted, should mid-stream continuation ever be enabled.
       STREAM_RECOVERY_TOOLCALL_ORDER_FIX: "true"

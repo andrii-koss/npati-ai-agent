@@ -1,0 +1,75 @@
+import type { CreatorsSchema } from "../../schema/creators";
+import { cabinetRu, settingsCardRu } from "./creators-cabinet";
+
+export const creatorsRu: CreatorsSchema = {
+  settingsCard: settingsCardRu,
+  cabinet: cabinetRu,
+  common: { kicker: "Creator Program", back: "Назад", loading: "Загрузка", retry: "Повторить", unavailable: "Creator Program недоступна в этой установке.", loadFailed: "Не удалось загрузить ваш статус в Creator Program." },
+  apply: {
+    title: "Заявка в Creator Program",
+    intro: "Расскажите о своём канале. Каждую заявку просматривает человек; ничего не выдаётся автоматически.",
+    signInTitle: "Войдите, чтобы подать заявку",
+    signInText: "Заявка привязывается к вашему аккаунту Npati. После входа вы вернётесь к этой форме.",
+    signIn: "Войти через Npati",
+    formTitle: "Ваша заявка",
+    required: "Обязательно",
+    fields: {
+      displayName: "Имя автора или название канала", displayNameHint: "Имя, под которым вас знает аудитория.",
+      email: "Email", emailHint: "Из вашего аккаунта Npati. На этот адрес мы напишем о заявке.",
+      platform: "Основная платформа", platformYoutube: "YouTube",
+      channelUrl: "URL канала", channelUrlHint: "Например, https://www.youtube.com/@yourchannel",
+      language: "Язык контента", topic: "Тематика", topicHint: "Например: малый бизнес, программирование, продуктивность.",
+      about: "Что вы планируете снять?", aboutHint: "Несколько предложений о видео с Npati Agent, которые вы планируете (от 20 до 1000 символов).",
+    },
+    youtube: {
+      title: "Подключение YouTube-канала",
+      text: "Подключение подтверждает, что вы управляете каналом. Npati читает только публичные данные канала и не хранит токен Google.",
+      connectAfter: "Подключить мой YouTube-канал через Google сразу после отправки",
+      notConfigured: "Подключение YouTube пока недоступно. Ваш канал проверит человек.",
+      googleNotice: "Google попросит подтвердить доступ только для чтения. Пока Google не завершил проверку приложения Npati, он может показать предупреждение; остановиться можно в любой момент.",
+    },
+    consent: {
+      terms: "Я принимаю условия Creator Program, включая раскрытие полученных преимуществ в своём контенте.",
+      termsLink: "Прочитать условия",
+      privacy: "Уведомление о конфиденциальности относительно данных заявки мной прочитано.",
+      privacyLink: "Уведомление о конфиденциальности",
+    },
+    submit: "Отправить заявку", submitting: "Отправка", openingGoogle: "Открываем Google для подтверждения канала",
+    invalid: {
+      displayName: "Укажите имя автора или название канала.", contentLanguage: "Выберите язык контента.", contentTopic: "Укажите тематику контента.",
+      channelUrl: "Укажите адрес вашего канала или профиля на выбранной платформе.",
+      about: "Опишите планируемый контент: от 20 до 1000 символов.", acceptTerms: "Чтобы подать заявку, примите условия Creator Program.",
+      acceptPrivacy: "Подтвердите, что прочитали уведомление о конфиденциальности.",
+    },
+    errors: {
+      generic: "Не удалось отправить заявку. Попробуйте ещё раз.", network: "Нет соединения с Npati. Проверьте сеть и попробуйте ещё раз.",
+      EMAIL_NOT_VERIFIED: "Сначала подтвердите email на npati.com, затем отправьте заявку ещё раз.",
+      TERMS_OUTDATED: "Условия изменились, пока вы заполняли форму. Обновите страницу, чтобы их увидеть.",
+      APPLICATION_EXISTS: "У вас уже есть заявка на рассмотрении.", ALREADY_APPROVED: "Вы уже одобрены как автор.",
+      REAPPLY_COOLDOWN: "Подать заявку снова можно после {{date}}.", CREATOR_ACCESS_REVOKED: "Доступ автора для этого аккаунта отозван.",
+      CREATOR_PROGRAM_DISABLED: "Creator Program сейчас не принимает заявки.", ACCOUNT_NOT_ACTIVE: "Этот аккаунт не может подать заявку.",
+      INVALID_CHANNEL: "Проверьте адрес канала.", RATE_LIMITED: "Слишком много попыток. Подождите немного и попробуйте снова.",
+    },
+    existing: {
+      title: "Ваша заявка", pending: "Ваша заявка на рассмотрении. Мы напишем вам, когда её просмотрит человек.",
+      approved: "Вы одобрены как автор.", cooldown: "Подать заявку снова можно после {{date}}.",
+      revoked: "Доступ автора для этого аккаунта отозван.", disabled: "Creator Program сейчас не принимает заявки.", open: "Открыть настройки автора",
+    },
+  },
+  status: {
+    title: "Creator Program", intro: "Статус вашей заявки и подключённый канал.", application: "Заявка", submittedOn: "Отправлено {{date}}",
+    states: { pending: "На рассмотрении", approved: "Одобрено", rejected: "Не одобрено", withdrawn: "Отозвано" },
+    pendingText: "Заявку просматривает человек. До одобрения в вашем тарифе ничего не меняется.",
+    rejectedReason: "Причина: {{reason}}", none: "Вы ещё не подавали заявку.", apply: "Подать заявку в Creator Program",
+    applied: "Заявка отправлена. Её статус: на рассмотрении.", youtubeTitle: "YouTube-канал", youtubeConnected: "Подключён",
+    youtubeNone: "Канал ещё не подключён.", youtubeConnect: "Подключить YouTube-канал",
+    youtubeNotConfigured: "Подключение YouTube пока недоступно. Ваш канал проверит человек.",
+    youtubeReturned: "Ваш YouTube-канал подключён.", youtubeFailed: "YouTube-канал не подключён.",
+    youtubeReasons: {
+      access_denied: "Вы отменили подтверждение в Google.", invalid_state: "Ссылка подтверждения устарела. Начните заново.",
+      channel_taken: "Этот канал подключён к другому аккаунту.", too_many_channels: "Вы подключили максимальное количество каналов.",
+      no_channel: "У этого аккаунта Google нет YouTube-канала.", not_configured: "Подключение YouTube пока недоступно.",
+      not_allowed: "Этот аккаунт сейчас не может подключить канал.", google_error: "Google не подтвердил доступ. Попробуйте ещё раз.",
+    },
+  },
+};

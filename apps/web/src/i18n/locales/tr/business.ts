@@ -4,18 +4,36 @@ export const business = {
   "aiMarketplace": {
     "eyebrow": "Ayarlar · Yapay zekâ",
     "title": "Yapay zekâ sağlayıcısı",
-    "description": "Yapay zekâ sağlayıcılarını bağlayın ve NPATI Agent'ın kullanabileceği modelleri seçin.",
+    "description": "Yapay zekâ sağlayıcılarını bağlayın ve Npati Agent'ın kullanabileceği modelleri seçin.",
     "stats": {
       "providersAvailable": "kullanılabilir sağlayıcı",
       "modelsAvailable": "kullanılabilir model",
       "providersConnected": "bağlı sağlayıcı",
       "modelsAdded": "eklenen model"
     },
+    "usage": {
+      "requestsToday": "bugünkü istekler",
+      "requestsWeek": "bu haftaki istekler",
+      "tokensMonth": "bu ayki token",
+      "costMonth": "bu ayki maliyet",
+      "unpriced": "Fiyatı olmayan modellere {{count}} istek"
+    },
+    "health": {
+      "label": "Model durumu",
+      "healthy": "Kullanılabilir",
+      "degraded": "Sorunlu",
+      "rateLimited": "İstek sınırına ulaşıldı",
+      "modelLocked": "Duraklatıldı",
+      "authFailed": "Anahtar reddedildi",
+      "providerDown": "Sağlayıcı erişilemiyor",
+      "connectionBlocked": "Bağlantı engellendi",
+      "unknown": "Durum bilinmiyor"
+    },
     "routing": {
       "kicker": "Yapay zekâ modu",
       "manualTitle": "Elle model seçimi",
       "autoTitle": "Otomatik yapay zekâ",
-      "manualDesc": "NPATI yalnızca Modellerim bölümünde seçilen modeli kullanır.",
+      "manualDesc": "Npati yalnızca Modellerim bölümünde seçilen modeli kullanır.",
       "autoDesc": "Npati rotası: {{route}}",
       "automatic": "Otomatik",
       "recommended": "Önerilen",
@@ -48,7 +66,7 @@ export const business = {
       "heading": "Modellerim",
       "addedCount": "{{count}} eklendi",
       "emptyTitle": "Henüz model eklenmedi.",
-      "emptyDesc": "Bir sağlayıcı bağlayın, modellerini inceleyin ve NPATI'nin kullanmasını istediklerinizi ekleyin.",
+      "emptyDesc": "Bir sağlayıcı bağlayın, modellerini inceleyin ve Npati'nin kullanmasını istediklerinizi ekleyin.",
       "defaultBadge": "VARSAYILAN",
       "setDefault": "Varsayılan yap",
       "remove": "Kaldır"
@@ -65,7 +83,7 @@ export const business = {
       "noFoundDesc": "Farklı bir arama veya filtre deneyin.",
       "exploreProviders": "Sağlayıcıları keşfet",
       "engineUnavailable": "Yapay zekâ motoru kullanılamıyor",
-      "engineErrorPrefix": "NPATI Agent şu anda sağlayıcıları yükleyemiyor.",
+      "engineErrorPrefix": "Npati Agent şu anda sağlayıcıları yükleyemiyor.",
       "retry": "Yeniden dene",
       "loadingProviders": "Sağlayıcılar yükleniyor…"
     },
@@ -193,7 +211,7 @@ export const business = {
       "noModelsTitle": "Model döndürülmedi.",
       "noModelsDescConnected": "Modelleri yenilemeyi deneyin veya sağlayıcı bağlantısını kontrol edin.",
       "noModelsDescNotConnected": "Güncel modelleri keşfetmek için bu sağlayıcıyı bağlayın.",
-      "addToNpati": "NPATI'ye ekle",
+      "addToNpati": "Npati'ye ekle",
       "added": "Eklendi",
       "connectFirst": "Önce bağlanın",
       "connectionHealthy": "Bağlantı sağlıklı",
@@ -225,7 +243,7 @@ export const business = {
       "openProviderSignIn": "Sağlayıcı oturum açma sayfasını aç ↗",
       "openProviderDoc": "Sağlayıcı belgelerini aç ↗",
       "optional": "isteğe bağlı",
-      "notConfiguredRuntime": "Bu sağlayıcı geçerli NPATI çalışma ortamından yapılandırılamaz.",
+      "notConfiguredRuntime": "Bu sağlayıcı geçerli Npati çalışma ortamından yapılandırılamaz.",
       "readyToConnect": "Bağlanmaya hazır",
       "credentialsRequired": "Kimlik bilgileri gerekli",
       "loginRequired": "Oturum açmanız gerekli",
@@ -236,7 +254,7 @@ export const business = {
     },
     "oauthCallback": {
       "completing": "Sağlayıcı bağlantısı tamamlanıyor…",
-      "missingCode": "Geri çağırmada akış veya yetkilendirme kodu eksik. NPATI'ye dönüp geri çağırma URL'sini yapıştırın.",
+      "missingCode": "Geri çağırmada akış veya yetkilendirme kodu eksik. Npati'ye dönüp geri çağırma URL'sini yapıştırın.",
       "success": "Başarıyla bağlandı",
       "failed": "OAuth bağlantısı başarısız",
       "closeWindow": "Bu pencereyi kapatıp yapay zekâ sağlayıcı pazarına dönebilirsiniz.",
@@ -246,12 +264,12 @@ export const business = {
   "businessSettings": {
     "eyebrow": "Ayarlar · İşletme",
     "title": "İşletme profilleri",
-    "description": "NPATI'nin sohbetlerde ve önerilerde kullandığı işletme profillerini, pazarları, kitleleri ve çalışma bağlamını yönetin.",
+    "description": "Npati'nin sohbetlerde ve önerilerde kullandığı işletme profillerini, pazarları, kitleleri ve çalışma bağlamını yönetin.",
     "newBusinessTitle": "Yeni işletme",
     "newBusinessCopy": "Eksiksiz bir işletme profilini elle oluşturun. Tüm alanları daha sonra güncelleyebilirsiniz.",
     "editDraftCopy": "Bu iş fikrinin kayıtlı ayrıntılarını düzenleyin.",
-    "editCopy": "NPATI'nin dayandığı işletme bilgilerinin doğru ve eksiksiz olmasını sağlayın.",
-    "loadingCopy": "NPATI'nin sohbetlerde ve önerilerde kullandığı işletme bağlamını yönetin.",
+    "editCopy": "Npati'nin dayandığı işletme bilgilerinin doğru ve eksiksiz olmasını sağlayın.",
+    "loadingCopy": "Npati'nin sohbetlerde ve önerilerde kullandığı işletme bağlamını yönetin.",
     "notFoundError": "Bu işletme yok veya kullanıcınız tarafından erişilemiyor.",
     "backToSettings": "Ayarlara dön",
     "backToProfiles": "İşletme profillerine dön",
@@ -261,7 +279,7 @@ export const business = {
       "businessProfiles": "işletme profili",
       "allActiveDesc": "Tüm etkin profiller ve taslaklar",
       "activeBusinesses": "etkin işletme",
-      "readyToUse": "NPATI Agent ile kullanıma hazır",
+      "readyToUse": "Npati Agent ile kullanıma hazır",
       "setupDrafts": "kurulum taslağı",
       "awaitingCompletion": "Tamamlanmayı bekleyen profiller",
       "currentContext": "geçerli bağlam",
@@ -274,7 +292,7 @@ export const business = {
     },
     "empty": {
       "title": "Henüz işletme profili yok",
-      "description": "NPATI'ye ilgili öneriler için gereken bağlamı vermek üzere ilk işletme profilini oluşturun."
+      "description": "Npati'ye ilgili öneriler için gereken bağlamı vermek üzere ilk işletme profilini oluşturun."
     },
     "card": {
       "setupDraft": "Kurulum taslağı",
@@ -301,7 +319,7 @@ export const business = {
     },
     "form": {
       "sectionTitle": "İşletme profili",
-      "sectionDesc": "İlgili öneriler için NPATI'ye yeterli bağlam sağlayın. Bunu daha sonra geliştirebilirsiniz.",
+      "sectionDesc": "İlgili öneriler için Npati'ye yeterli bağlam sağlayın. Bunu daha sonra geliştirebilirsiniz.",
       "businessName": "İşletme adı",
       "businessNamePlaceholder": "İşletme adı",
       "optionalForNow": "Şimdilik isteğe bağlı",
@@ -503,7 +521,7 @@ export const business = {
     "runtime": {
       "kicker": "Çalışma ortamı",
       "title": "Görev devret",
-      "subtitle": "Ana ajan A2A üzerinden planlar; yürütme NPATI Auto, İşlem Hattı veya Birleştirme kullanır.",
+      "subtitle": "Ana ajan A2A üzerinden planlar; yürütme Npati Auto, İşlem Hattı veya Birleştirme kullanır.",
       "taskPlaceholder": "Yapay zekâ şirketinize bir görev verin (ör. rakip tekliflerini denetleyin, ideal müşteri profilini oluşturun ve pazarlama planları hazırlayın)...",
       "executionMode": "Yürütme modu:",
       "autoMode": "Ana ajan tarafından otomatik",
@@ -539,7 +557,7 @@ export const business = {
     "knowledge": {
       "kicker": "Bağlam",
       "title": "Şirket bilgisi",
-      "subtitle": "Özel MinIO belgeleri, NPATI gömmeleri ve yeniden sıralama.",
+      "subtitle": "Özel MinIO belgeleri, Npati gömmeleri ve yeniden sıralama.",
       "documentsTitle": "Bilgi belgeleri",
       "uploadDoc": "Belge yükle",
       "uploading": "Yükleniyor...",
@@ -597,11 +615,11 @@ export const business = {
       "description": "Açıklama",
       "ai": "Yapay zekâ",
       "model": "Model",
-      "autoNpati": "Otomatik  -  NPATI",
+      "autoNpati": "Otomatik  -  Npati",
       "fallbackModel": "Yedek model",
       "loadingModels": "Bağlı modeller yükleniyor...",
       "couldNotLoadModels": "Bağlı modeller yüklenemedi:",
-      "noModelsHint": "Modellerim bölümünde model yok. Otomatik mod NPATI yönlendirmesini kullanır; Yapay zekâ sağlayıcıları bölümünden model ekleyin.",
+      "noModelsHint": "Modellerim bölümünde model yok. Otomatik mod Npati yönlendirmesini kullanır; Yapay zekâ sağlayıcıları bölümünden model ekleyin.",
       "instructions": "Talimatlar",
       "systemInstruction": "Sistem talimatı",
       "promptGuidelines": "İstem yönergeleri",

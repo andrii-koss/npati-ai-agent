@@ -1,6 +1,6 @@
 import { CompanyScopeSelect } from "../CompanyScopeSelect";
 import { PageGuideLink } from "../PageGuideLink";
-import { Link } from "react-router-dom";
+import { Link } from "react-router";
 import type { Company, EmailAccount, EmailNotification } from "../email-inbox-shared";
 import { useTranslation } from "../i18n";
 

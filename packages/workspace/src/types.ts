@@ -277,6 +277,8 @@ export interface WorkspaceStore {
   listCompanies(context: AuthContext, limit?: number, cursor?: string): Promise<CompanyPage>;
   getCompany(context: AuthContext, companyId: string): Promise<Company>;
   createCompany(context: AuthContext, input: CompanyInput, idempotencyKey: string): Promise<Company>;
+  planResourceLimit?(context: AuthContext, resource: import("./postgres-plan-resource-limits").PlanResource): Promise<number | null>;
+  assertNewProjectPlanSlot?(context: AuthContext): Promise<void>;
   convertBusinessToCompany(context: AuthContext, businessId: string, input: BusinessToCompanyInput, idempotencyKey: string): Promise<{ company: Company; created: boolean }>;
   updateCompany(context: AuthContext, companyId: string, input: Partial<CompanyInput>, expectedRevision: number): Promise<Company>;
   deleteCompany(context: AuthContext, companyId: string): Promise<boolean>;
@@ -350,7 +352,7 @@ export interface WorkspaceStore {
   systemAuditChains(workspaceId: string): Promise<Array<{ companyId: string; state: AuditChainState; verification: AuditChainVerification; anchor?: AuditAnchor | null; anchorVerification?: AuditChainVerification }>>;
   systemRecordAuditAnchor(workspaceId: string, companyId: string, anchor: { day: string; sequence: number; entryCount: number; headHash: string; anchorPath?: string | null; signature?: string | null }): Promise<AuditAnchor>;
 
-  /** C1: code sessions. Scoped by workspace + company + project + owner. */  createCodeSession(context: AuthContext, companyId: string, projectId: string, input: CodeSessionInput): Promise<CodeSession>;
+  /** C1: code sessions. Scoped by workspace + company + project + owner. */  createCodeSession(context: AuthContext, companyId: string, projectId: string, input: CodeSessionInput, reservedSessionId?: string): Promise<CodeSession>;
   getCodeSession(context: AuthContext, companyId: string, sessionId: string): Promise<CodeSession>;
   listCodeSessions(context: AuthContext, companyId: string, projectId?: string, options?: { includeArchived?: boolean; limit?: number }): Promise<CodeSession[]>;
   updateCodeSession(context: AuthContext, companyId: string, sessionId: string, patch: { status?: CodeSessionStatus; summary?: string; runId?: string | null; modelProfile?: string; dataClassification?: DataClassification; retentionClass?: RetentionClass; toolManifestVersion?: number | null; mode?: CodeSessionMode; expectedRevision?: number }): Promise<CodeSession>;
@@ -415,6 +417,7 @@ export interface WorkspaceStore {
   listUserGoals(context: AuthContext): Promise<Goal[]>;
   listGoalPage(context: AuthContext, query: import("./goals-page").GoalPageQuery): Promise<import("./goals-page").GoalPage>;
   createGoal(context: AuthContext, businessId: string, input: GoalInput): Promise<Goal>;
+  createCompanyGoal(context: AuthContext, companyId: string, input: GoalInput): Promise<Goal>;
   linkGoal(context: AuthContext, businessId: string, goalId: string): Promise<Goal>;
   updateGoal(context: AuthContext, businessId: string, goalId: string, input: Partial<GoalInput>): Promise<Goal>;
   deleteGoal(context: AuthContext, businessId: string, goalId: string): Promise<boolean>;
@@ -422,6 +425,7 @@ export interface WorkspaceStore {
   listUserMemories(context: AuthContext, query?: string, limit?: number): Promise<MemoryItem[]>;
   listMemoryPage(context: AuthContext, query: import("./memory-page").MemoryPageQuery): Promise<import("./memory-page").MemoryPageData>;
   createMemory(context: AuthContext, businessId: string, input: MemoryInput): Promise<MemoryItem>;
+  createCompanyMemory(context: AuthContext, companyId: string, input: MemoryInput): Promise<MemoryItem>;
   linkMemory(context: AuthContext, businessId: string, memoryId: string): Promise<MemoryItem>;
   updateMemory(context: AuthContext, businessId: string, memoryId: string, input: Partial<MemoryInput>): Promise<MemoryItem>;
   deleteMemory(context: AuthContext, businessId: string, memoryId: string): Promise<boolean>;

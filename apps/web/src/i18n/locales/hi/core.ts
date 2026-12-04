@@ -78,6 +78,12 @@ export const core = {
   },
   "common": {
     "save": "सहेजें",
+    "pageError": {
+      "title": "यह पेज नहीं दिखाया जा सका",
+      "description": "इस पेज को दिखाते समय कुछ गड़बड़ हुई। Npati का बाकी हिस्सा काम कर रहा है।",
+      "retry": "फिर से कोशिश करें",
+      "reload": "पेज फिर से लोड करें"
+    },
     "cancel": "रद्द करें",
     "delete": "हटाएँ",
     "edit": "संपादित करें",
@@ -170,7 +176,7 @@ export const core = {
   },
   "chat": {
     "emptyTitle": "हम किस पर काम करें?",
-    "emptySubtitle": "NPATI Agent से कुछ भी पूछें या नए विचार सोचें।",
+    "emptySubtitle": "Npati Agent से कुछ भी पूछें या नए विचार सोचें।",
     "placeholder": "Npati से पूछें…",
     "businessEmptySubtitle": "मैं {{name}} का संदर्भ इस्तेमाल करूँगा और अनुपलब्ध तथ्य नहीं गढ़ूँगा।",
     "businessPlaceholder": "अपने व्यवसाय, लक्ष्यों, दर्शकों या अगले कदम के बारे में पूछें…",
@@ -215,8 +221,8 @@ export const core = {
   },
   "settings": {
     "title": "सेटिंग्स",
-    "eyebrow": "NPATI कार्यक्षेत्र",
-    "description": "NPATI Agent की स्थानीय सेवाएँ और प्राथमिकताएँ प्रबंधित करें।",
+    "eyebrow": "Npati कार्यक्षेत्र",
+    "description": "Npati Agent की स्थानीय सेवाएँ और प्राथमिकताएँ प्रबंधित करें।",
     "cards": {
       "aiProviders": {
         "title": "AI प्रदाता",
@@ -264,7 +270,7 @@ export const core = {
       },
       "skills": {
         "title": "कौशल",
-        "desc": "NPATI Agent की उपलब्ध क्षमताएँ देखें।"
+        "desc": "Npati Agent की उपलब्ध क्षमताएँ देखें।"
       }
     }
   },
@@ -275,9 +281,9 @@ export const core = {
     "signIn": "साइन इन करें",
     "createAccount": "खाता बनाएँ",
     "chatEmptyTitle": "हम किस पर काम करें?",
-    "chatEmptySubtitle": "NPATI Agent से कुछ भी पूछें या नए विचार सोचें।",
-    "footerPrefix": "Source-available NPATI Agent · निर्माता",
-    "footerLink": "NPATI",
+    "chatEmptySubtitle": "Npati Agent से कुछ भी पूछें या नए विचार सोचें।",
+    "footerPrefix": "Source-available Npati Agent · निर्माता",
+    "footerLink": "Npati",
     "actions": {
       buildWebsite: { title: "वेबसाइट बनाएँ", desc: "कोड और Live Preview के साथ वेबसाइट और लैंडिंग पेज बनाएँ।" },
       buildApplication: { title: "ऐप विकसित करें", desc: "अपने विवरण से वेब ऐप, CRM और व्यावसायिक टूल विकसित करें।" },

@@ -715,7 +715,8 @@ body:has(.project-chat-preview-layer) .workspace {
   grid-template-columns: minmax(0, 1fr);
 }
 
-body:has(.project-chat-preview-layer) .sidebar {
+body:has(.project-chat-preview-layer) .sidebar,
+body:has(.project-chat-preview-layer) .workspace-profile-footer {
   display: none;
 }
 

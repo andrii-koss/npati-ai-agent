@@ -2,17 +2,18 @@ import { ChatContextSwitcherContext, BusinessSwitcher, expandDeleteConfirmationR
 export { ChatContextSwitcherContext, BusinessSwitcher } from "./business-chat-context";
 import { useChatSpeech } from "./use-chat-speech";
 import { chatTimelinePresentation } from "./chat-timeline-presentation";
-import { getStoredAuthToken } from "./AuthContext";
+import { ChatLimitWarning } from "./billing/ChatLimitWarning";
 import { textIn } from "./i18n";
 import { useTranslation } from "./i18n";
 import { developmentIsActive, type AgentReply, type ProjectCardData } from "@npati/shared";
 import { defaultHybridRouter } from "@npati/shared/hybrid-router";
 import { FormEvent, Fragment, KeyboardEvent as ReactKeyboardEvent, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
+import { Link, useLocation, useNavigate, useSearchParams } from "react-router";
 import { stripInternalChatActions } from "./ChatMessageContent";
 import { readActiveCompanyId, writeActiveCompanyId } from "./active-company";
 import { type ChatAttachmentInput } from "./ChatAttachments";
-import { ChatThinking, useChatThinking, ResearchProgressPanel } from "./ResearchProgress";
+import { readSpeechAttachment } from "./chat-speech-attachment";
+import { ChatThinking, isWebResearchProgress, useChatThinking, ResearchProgressPanel } from "./ResearchProgress";
 import { cancelChatStream, streamChat } from "./chat-stream";
 import { InboxSubmission, inboxActive } from "./code-inbox-client";
 import { useCodeInbox } from "./use-code-inbox";
@@ -24,7 +25,7 @@ import { mergeConversationMessages } from "./chat-timeline";
 import { useChatFollowBottom } from "./use-chat-follow-bottom";
 import { ChatDevelopmentProgress } from "./ChatDevelopmentProgress";
 import { useChatDevelopment } from "./use-chat-development";
-import { BusinessChatComposer } from "./business-workspace-composer";
+import { BusinessChatComposer, type ChatComposerDraft } from "./business-workspace-composer";
 import { chatOpenData, type ChatProjectThumbnails } from "./chat-open";
 import { registerChatTurn } from "./chat-activity";
 import { ChatMessageRow, useChatRowActions } from "./chat-message-row";
@@ -42,7 +43,7 @@ export * from "./business-workspace-shared";
 
 // Earlier messages load before the top is reached, so the view never stops at the very top while they arrive.
 const EARLIER_MESSAGES_THRESHOLD_PX = 600;
-type ConversationPage = { messages: Message[]; earlier?: number; cursor?: string | null; company?: { id: string } | null; projectThumbnails?: ChatProjectThumbnails };
+type ConversationPage = { messages: Message[]; earlier?: number; cursor?: string | null; company?: { id: string; name: string } | null; projectThumbnails?: ChatProjectThumbnails };
 
 export function BusinessChatPage({ initialPrompt = "", initialConversationId, neutralChat = false, companyId }: { initialPrompt?: string; initialConversationId?: string; neutralChat?: boolean; companyId?: string }) {
   const { t, language } = useTranslation();
@@ -64,7 +65,9 @@ export function BusinessChatPage({ initialPrompt = "", initialConversationId, ne
   const earlierAnchorRef = useRef<{ id: string; offset: number } | null>(null);
   // The oldest loaded message id: the history cursor for the next earlier page.
   const earlierCursorRef = useRef<string | null>(null);
-  const [messages, setMessages] = useState<Message[]>([]); const [input, setInput] = useState(initialPrompt);
+  const [messages, setMessages] = useState<Message[]>([]);
+  const draftRef = useRef<ChatComposerDraft>(null);
+  const setInput = (value: string) => draftRef.current?.setInput(value);
   const [messageThumbnails, setMessageThumbnails] = useState<ChatProjectThumbnails>({});
   const [attachments, setAttachments] = useState<ChatAttachmentInput[]>([]);
   const [chatMode, setChatMode] = useState<"none" | "private" | "tts">("none");
@@ -148,8 +151,10 @@ export function BusinessChatPage({ initialPrompt = "", initialConversationId, ne
   const latestProjectId = latestCard && (latestCard.projectId ?? latestCard.id);
   const needsEntryProject = Boolean(entryProjectId && entryCompanyId && entryProjectId !== latestProjectId && entryProjectId !== development.project?.projectId);
   const openingTimeline = Boolean(initialConversationId && (loadingHistory || !development.processesReady));
+  const waitingForProjectTimeline = openingTimeline && !sending && Boolean(loadingHistory || latestCard || entryProjectId || development.project);
+  const openingProjectChat = development.openingProjectChat || Boolean(initialConversationId && loadingHistory);
   useEffect(() => {
-    if (openingTimeline || !needsEntryProject || !entryProjectId || !entryCompanyId) return;
+    if (openingTimeline || openingProjectChat || !needsEntryProject || !entryProjectId || !entryCompanyId) return;
     const controller = new AbortController();
     void api<{ id: string; name: string; status: string; framework?: string; previewUrl?: string; type: string }>(
       `/companies/${encodeURIComponent(entryCompanyId)}/projects/${encodeURIComponent(entryProjectId)}`, { signal: controller.signal }
@@ -157,7 +162,7 @@ export function BusinessChatPage({ initialPrompt = "", initialConversationId, ne
       if (!controller.signal.aborted) setEntryProjectCard({ id: project.id, projectId: project.id, companyId: entryCompanyId, name: project.name, status: project.status, framework: project.framework, previewUrl: project.previewUrl, kind: project.type === "code_project" ? "code_project" : "website_project" });
     }).catch(error => { if (!controller.signal.aborted) setNotice(error instanceof Error ? error.message : "Project unavailable"); });
     return () => controller.abort();
-  }, [entryProjectId, entryCompanyId, needsEntryProject, openingTimeline]);
+  }, [entryProjectId, entryCompanyId, needsEntryProject, openingTimeline, openingProjectChat]);
   // A project created in this chat becomes its selection: Preview and follow-ups no longer use the empty entry project.
   // A chat opened for one project ("Edit in chat" on its card) keeps that project: the chat's newest card, already there
   // when the page opened, is not a new project and must not replace it (V6 step 04: a game's edits went to the site).
@@ -173,7 +178,7 @@ export function BusinessChatPage({ initialPrompt = "", initialConversationId, ne
   // Open Previews of this chat survive a card moving to the newest reply; another chat starts with none.
   const openPreviews = useMemo(() => new Set<string>(), [selected]);
   const handleModeChange = (mode: "none" | "private" | "tts") => setChatMode(mode);
-  const { ttsVoice, isGeneratingSpeech, handleTtsVoiceChange, generateSpeechForInput } = useChatSpeech(input, setAttachments, setNotice);
+  const { ttsVoice, isGeneratingSpeech, handleTtsVoiceChange, generateSpeechForInput } = useChatSpeech(setAttachments, setNotice);
   const streamEndRef = useRef<HTMLDivElement>(null);
   const messageStreamRef = useRef<HTMLDivElement>(null);
   const activeTurnRef = useRef<HTMLElement>(null);
@@ -206,16 +211,17 @@ export function BusinessChatPage({ initialPrompt = "", initialConversationId, ne
     enqueueProgress,
     resetProgress,
   } = useChatResearchProgress(flushDeltasRef);
+  const progressLanguage = messageLanguage([...messages].reverse().find(message => message.role === "user")?.content, development.project?.responseLanguage ?? language);
   const streamControllerRef=useRef<{controller:AbortController;streamId:string;stopRequested?:boolean}|null>(null);
   const thinking = useChatThinking({
     busy: sending || development.submitting || development.isActive || inboxActive(codeInbox.snapshot),
-    streaming: streamingResponse, text: textIn(messageLanguage([...messages].reverse().find((message) => message.role === "user")?.content, development.project?.responseLanguage ?? language), "chat.thinking"), items: development.project?.progress, events: progressEvents,
+    streaming: streamingResponse, text: textIn(progressLanguage, "chat.thinking"), items: development.project?.progress, events: progressEvents,
     runIds: [...Object.keys(development.project?.runStatuses ?? {}), development.project?.runId, development.project?.initialRunId].filter((id): id is string => Boolean(id)),
   });
   const suggestions = useMemo(
     () => business
       ? ["What should I focus on this week?", "Review my current goals", "Help me improve my offer"]
-      : ["Help me brainstorm business ideas", "How do I research market demand?", "Explain how NPATI Agent works"],
+      : ["Help me brainstorm business ideas", "How do I research market demand?", "Explain how Npati Agent works"],
     [business?.id]
   );
   const prevBusinessIdRef = useRef(business?.id);
@@ -280,9 +286,9 @@ export function BusinessChatPage({ initialPrompt = "", initialConversationId, ne
           setEarlierMessages(page?.earlier ?? 0);
           // The chat selects the company it worked in, as the user expects on opening it (owner decision, V6 step 14).
           const chatCompany = page?.company;
-          if (chatCompany?.id && chatCompany.id !== readActiveCompanyId()) {
+          if (loadVersion === historyLoadVersionRef.current && chatCompany?.id && chatCompany.id !== companyId) {
             writeActiveCompanyId(chatCompany.id);
-            window.dispatchEvent(new CustomEvent("npati:company-changed", { detail: { action: "select", companyId: chatCompany.id } }));
+            window.dispatchEvent(new CustomEvent("npati:company-changed", { detail: { action: "select", companyId: chatCompany.id, companyName: chatCompany.name } }));
           }
           // A refresh after a turn keeps the earlier pages already shown and their cursor.
           if (!preserveActiveTurn || earlierCursorRef.current === null) earlierCursorRef.current = page?.cursor ?? (loaded[0]?.id ?? null);
@@ -378,14 +384,13 @@ export function BusinessChatPage({ initialPrompt = "", initialConversationId, ne
   useEffect(() => () => {
     streamControllerRef.current?.controller.abort();
   }, []);
-  async function submitInbox(mode: "queue" | "steer") {
+  async function submitInbox(mode: "queue" | "steer", text: string, version: number) {
     const session = codeInbox.session;
-    const text = input.trim();
     if (!session || !text || inboxMutationBusy.current) return;
     if (attachments.length || noMemory || ttsEnabled) { setNotice(t("codeInbox.textOnly")); return; }
     cancelOpeningPosition();
     followBottomRef.current = true;
-    const version = draftVersion.current, generation = codeInbox.generation.current;
+    const generation = codeInbox.generation.current;
     inboxMutationBusy.current = true; setInboxSubmitting(true);
     try {
       await inboxSubmission.current.send(session, text, mode, { version, generation,
@@ -407,8 +412,8 @@ export function BusinessChatPage({ initialPrompt = "", initialConversationId, ne
    * While a run waits for an answer, the next message is that answer. The waiting run does not continue by itself, so
    * the answer is recorded on the question and then sent as the next turn, whose history already holds the question.
    */
-  async function answerWaitingQuestion(): Promise<"answered" | "stopped" | false> {
-    const session = codeInbox.session, runId = codeInbox.snapshot?.runId ?? development.project?.runId, text = input.trim(), company = session?.companyId;
+  async function answerWaitingQuestion(text: string): Promise<"answered" | "stopped" | false> {
+    const session = codeInbox.session, runId = codeInbox.snapshot?.runId ?? development.project?.runId, company = session?.companyId;
     if (!session || !runId || !text || !company) return false;
     const path = `/companies/${encodeURIComponent(company)}/code`;
     const pending = await api<{ waiting: boolean; question: { id: string; revision: number } | null; runStatus?: string | null }>(`${path}/runs/${encodeURIComponent(runId)}/question`).catch(() => null);
@@ -417,20 +422,21 @@ export function BusinessChatPage({ initialPrompt = "", initialConversationId, ne
     await api(`${path}/sessions/${encodeURIComponent(session.sessionId)}/questions/${encodeURIComponent(pending.question.id)}/answer`, { method: "POST", body: JSON.stringify({ revision: pending.question.revision, freeAnswer: text }) });
     return "answered";
   }
-  async function submit(event: FormEvent) {
+  async function submit(event: FormEvent, input: string) {
     event.preventDefault();
-    if (development.openingProjectChat) return; // the draft stays; the chat it belongs to is still opening
-    if (!noMemory && !attachments.length && !sending && !chatSubmissionBusy.current && await development.submit(input.trim())) return;
+    if (openingProjectChat) return; // the draft stays; the chat it belongs to is still opening
+    const message = input.trim();
+    const submittedDraftVersion = draftVersion.current;
+    if (!noMemory && !attachments.length && !sending && !chatSubmissionBusy.current && await development.submit(message)) return;
     const boundProjectId = development.activeProject?.projectId ?? (selectedProject?.conversationId === selected ? selectedProject.projectId : undefined) ?? development.project?.projectId ?? codeInbox.session?.projectId;
-    const nextIntent = defaultHybridRouter.classifyProject({ message: input.trim(), activeProjectId: boundProjectId, activeCompanyId: companyId ?? readActiveCompanyId() });
+    const nextIntent = defaultHybridRouter.classifyProject({ message, activeProjectId: boundProjectId, activeCompanyId: companyId ?? readActiveCompanyId() });
     const createsProject = nextIntent.intent === "CREATE_WEBSITE" || nextIntent.intent === "CREATE_PROJECT";
     // The inbox queues work for its own session; a request for another project of this chat goes through routing.
     // An answer, or a message after a stopped run, starts the next turn instead of waiting in that run's queue.
-    const heldRunDone = codeInbox.active && await answerWaitingQuestion();
-    if (codeInbox.active && !heldRunDone && !createsProject && (!boundProjectId || codeInbox.session?.projectId === boundProjectId) && (codeInbox.snapshot ? true : await codeInbox.confirmActive())) { await submitInbox("queue"); return; }
-    const message = input.trim(); if ((!message && attachments.length === 0) || sending || chatSubmissionBusy.current) return;
+    const heldRunDone = codeInbox.active && await answerWaitingQuestion(message);
+    if (codeInbox.active && !heldRunDone && !createsProject && (!boundProjectId || codeInbox.session?.projectId === boundProjectId) && (codeInbox.snapshot ? true : await codeInbox.confirmActive())) { await submitInbox("queue", message, submittedDraftVersion); return; }
+    if ((!message && attachments.length === 0) || sending || chatSubmissionBusy.current) return;
     chatSubmissionBusy.current = true;
-    const submittedDraftVersion = draftVersion.current;
     const restoreDraft = (savedAttachments: ChatAttachmentInput[]) => {
       if (draftVersion.current === submittedDraftVersion && selectedChatRef.current === conversationAtSubmit) { setInput(message); setAttachments(savedAttachments); }
     };
@@ -443,40 +449,9 @@ export function BusinessChatPage({ initialPrompt = "", initialConversationId, ne
     let sentAttachments = [...attachments];
 
     if (ttsEnabled && message && !sentAttachments.some((item) => item.kind === "audio")) {
-      try {
-        const token = getStoredAuthToken();
-        const ttsResponse = await fetch("/api/audio/speech", {
-          method: "POST",
-          headers: {
-            "content-type": "application/json",
-            ...(token ? { authorization: `Bearer ${token}` } : {}),
-          },
-          body: JSON.stringify({ input: message, format: "mp3", voice: ttsVoice }),
-        });
-        if (ttsResponse.ok) {
-          const blob = await ttsResponse.blob();
-          const buffer = await blob.arrayBuffer();
-          let binary = "";
-          const bytes = new Uint8Array(buffer);
-          for (let i = 0; i < bytes.byteLength; i++) {
-            binary += String.fromCharCode(bytes[i]!);
-          }
-          const base64Data = btoa(binary);
-          const ttsAttachment: ChatAttachmentInput = {
-            name: `speech-${ttsVoice}.mp3`,
-            mimeType: "audio/mpeg",
-            kind: "audio",
-            dataBase64: base64Data,
-          };
-          sentAttachments.push(ttsAttachment);
-        } else {
-          const payload = await ttsResponse.json().catch(() => null) as { error?: { message?: string } | string } | null;
-          const errMsg = typeof payload?.error === "string" ? payload.error : payload?.error?.message ?? `TTS failed (${ttsResponse.status})`;
-          setNotice(`Text-to-speech notice: ${errMsg}`);
-        }
-      } catch (err) {
-        setNotice(err instanceof Error ? err.message : "Text-to-speech failed.");
-      }
+      const speech = await readSpeechAttachment(message, ttsVoice);
+      if (speech.attachment) sentAttachments.push(speech.attachment);
+      if (speech.notice) setNotice(speech.notice);
     }
 
     const optimisticContent = message;
@@ -551,6 +526,7 @@ export function BusinessChatPage({ initialPrompt = "", initialConversationId, ne
       } catch {}
     }
     let startedConversationId: string | undefined;
+    let streamedCompanyId: string | undefined;
     try {
       const result = await streamChat<AgentReply>({
         message: requestMessage,
@@ -567,6 +543,12 @@ export function BusinessChatPage({ initialPrompt = "", initialConversationId, ne
         onCodeSession: (session) => { if (streamControllerRef.current?.controller === controller && selectedChatRef.current === conversationAtSubmit) codeInbox.accept(session, conversationAtSubmit); },
         onCodeInbox: (sessionId) => { if (streamControllerRef.current?.controller === controller) codeInbox.refresh(sessionId); },
         onConversation: (id) => { startedConversationId = id; },
+        onCompanyCreated: ({ id, name }) => {
+          if (controller.signal.aborted || streamControllerRef.current?.controller !== controller || selectedChatRef.current !== conversationAtSubmit) return;
+          streamedCompanyId = id;
+          writeActiveCompanyId(id);
+          window.dispatchEvent(new CustomEvent("npati:company-changed", { detail: { action: "create", companyId: id, companyName: name } }));
+        },
         onDelta: appendDelta,
       });
       const finalMutationTarget = mutationTargets.at(-1);
@@ -577,11 +559,11 @@ export function BusinessChatPage({ initialPrompt = "", initialConversationId, ne
       if ((result as any)?.businessAction) {
         window.dispatchEvent(new CustomEvent("npati:business-changed", { detail: (result as any).businessAction }));
       }
-      if (result.companyAction) {
+      if (result.companyAction && !(result.companyAction.action === "create" && result.companyAction.companyId === streamedCompanyId)) {
         if (result.companyAction.action === "create" && !companyId && !readActiveCompanyId()) writeActiveCompanyId(result.companyAction.companyId);
         if (result.companyAction.action === "delete" && readActiveCompanyId() === result.companyAction.companyId) writeActiveCompanyId("");
         window.dispatchEvent(new CustomEvent("npati:company-changed", { detail: result.companyAction }));
-      } else {
+      } else if (!streamedCompanyId) {
         window.dispatchEvent(new CustomEvent("npati:company-changed", { detail: { action: "refresh" } }));
       }
       if ((result as any)?.goalAction) {
@@ -593,7 +575,7 @@ export function BusinessChatPage({ initialPrompt = "", initialConversationId, ne
         window.dispatchEvent(new CustomEvent("npati-code-project-updated", { detail: { projectId: result.activeContext.projectId } }));
         try {
           sessionStorage.setItem("npati_active_project", JSON.stringify({ companyId: result.activeContext.companyId, projectId: result.activeContext.projectId, conversationId: result.conversationId ?? selected }));
-          if (!readActiveCompanyId() && result.activeContext.companyId) writeActiveCompanyId(result.activeContext.companyId);
+          if (result.activeContext.companyId && result.activeContext.companyId !== streamedCompanyId && !readActiveCompanyId()) writeActiveCompanyId(result.activeContext.companyId);
         } catch {}
       }
       setMessages((currentMessages) => {
@@ -695,13 +677,27 @@ export function BusinessChatPage({ initialPrompt = "", initialConversationId, ne
       event.currentTarget.form?.requestSubmit();
     }
   }
-  const { displayMessages, timeline, agentWorking, previewBusyFor, deletedProcessOf, lastCardEntry, runTotal, previewAnchor, projectPreview, bottomCard } = chatTimelinePresentation({ messages, development, selected, sending, codeInbox, earlierMessages, entryProjectCard: needsEntryProject && entryProjectCard?.id === entryProjectId && entryProjectCard.companyId === entryCompanyId ? entryProjectCard : null, setSelectedProject });
+  const { displayMessages, timeline, agentWorking, previewBusyFor, deletedProcessOf, lastCardEntry, runTotal, previewAnchor, projectPreview, bottomCard, cardAt } = chatTimelinePresentation({ messages, development, selected, sending, codeInbox, earlierMessages, entryProjectCard: needsEntryProject && entryProjectCard?.id === entryProjectId && entryProjectCard.companyId === entryCompanyId ? entryProjectCard : null, setSelectedProject });
+  const lastMessageIndex = displayMessages.length - 1;
+  const researchAboveReply = displayMessages[lastMessageIndex]?.role === "assistant" && !development.hideMessage(displayMessages, lastMessageIndex);
+  const hasResearch = progressEvents.some(event => event.type === "spreadsheet_progress" || (development.project ? isWebResearchProgress(event) : !event.type.startsWith("final_generation")));
+  const researchProgress = hasResearch && (
+    <ResearchProgressPanel
+      events={progressEvents}
+      visibleCount={visibleProgressCount}
+      presentingEvent={presentingProgressEvent}
+      completed={!sending && progressComplete}
+      failed={!sending && progressFailed}
+      showProjectSteps={!development.project}
+      language={progressLanguage}
+    />
+  );
   const { noteUserInput, updateFollow } = useChatFollowBottom(messageStreamRef, followBottomRef, agentWorking || sending);
   rowStateRef.current = { displayMessages, activeTurn };
   return (
     <ChatPreviewOpenContext.Provider value={openPreviews}>
     <ChatProjectThumbnailsContext.Provider value={business ? null : projectThumbnails}>
-    <ChatPreviewPanelProvider busy={agentWorking} conversationId={selected}>
+    <ChatPreviewPanelProvider busy={agentWorking} conversationId={selected} restoringHistory={openingTimeline}>
     <ChatFileViewerProvider busy={agentWorking}>
       {notice && (
         <FloatingNotice
@@ -712,7 +708,7 @@ export function BusinessChatPage({ initialPrompt = "", initialConversationId, ne
         />
       )}
       <div className="onboarding-live-chat standard-live-chat">
-        <div className="message-stream" ref={messageStreamRef} onScroll={() => { if (!messageStreamRef.current) return; if (!openingPosition || userScrolledRef.current || sending) updateFollow(messageStreamRef.current); if (userScrolledRef.current && messageStreamRef.current.scrollTop < EARLIER_MESSAGES_THRESHOLD_PX) void loadEarlierMessages(); }}
+        <div className="message-stream" ref={messageStreamRef} aria-busy={waitingForProjectTimeline || undefined} onScroll={() => { if (!messageStreamRef.current) return; if (!openingPosition || userScrolledRef.current || sending) updateFollow(messageStreamRef.current); if (userScrolledRef.current && messageStreamRef.current.scrollTop < EARLIER_MESSAGES_THRESHOLD_PX) void loadEarlierMessages(); }}
           onPointerDown={event => { cancelOpeningPosition(); userScrolledRef.current = true; noteUserInput(event); }}
           onWheel={event => { cancelOpeningPosition(); userScrolledRef.current = true; noteUserInput(event); }} onTouchMove={event => { cancelOpeningPosition(); userScrolledRef.current = true; noteUserInput(event); }} onKeyDown={event => { cancelOpeningPosition(); userScrolledRef.current = true; noteUserInput(event); }}>
           {messages.length === 0 && !selected && !initialConversationId && !loadingHistory && (
@@ -728,39 +724,27 @@ export function BusinessChatPage({ initialPrompt = "", initialConversationId, ne
             }
             const { message, index } = entry;
             if (development.hideMessage(displayMessages, index)) return timelineIndex === previewAnchor && projectPreview ? <article className="assistant" key={message.id}>{projectPreview}</article> : null;
-            const resolvedCard = development.card(displayMessages, index);
+            const resolvedCard = cardAt(index);
             const deletedProcess = deletedProcessOf(resolvedCard);
+            const turnRequest = displayMessages.slice(0, index + 1).reverse().find(item => item.role === "user")?.content;
+            const deletedLanguage = deletedProcess && messageLanguage(turnRequest, deletedProcess.responseLanguage ?? language);
             // Every finished request keeps its Preview under its own reply; only the reply whose card already shows at the
             // run's closing anchor is skipped, so the card never appears twice.
             const messageCard = deletedProcess ? null : timelineIndex === previewAnchor && !agentWorking ? bottomCard : resolvedCard && !(projectPreview && previewAnchor >= 0 && timelineIndex === lastCardEntry) ? resolvedCard : null;
-            const isLatestAssistant = message.role === "assistant" && index === displayMessages.length - 1;
-            const hasResearch = !development.project && progressEvents.some((event) => !event.type.startsWith("final_generation"));
+            const isLatestAssistant = message.role === "assistant" && index === lastMessageIndex;
             return (
               <Fragment key={message.id}>
-                {isLatestAssistant && hasResearch && (
-                  <ResearchProgressPanel
-                    events={progressEvents}
-                    visibleCount={visibleProgressCount}
-                    presentingEvent={presentingProgressEvent}
-                    completed={!sending && progressComplete}
-                    failed={!sending && progressFailed}
-                  />
-                )}
+                {isLatestAssistant && researchProgress}
                 <ChatMessageRow message={message} card={messageCard} showToolbar={message.role === "assistant" && !sending} previewBusy={previewBusyFor(messageCard)}
-                  responseLanguage={messageLanguage(displayMessages.slice(0, index + 1).reverse().find((item) => item.role === "user")?.content, development.project?.responseLanguage ?? language)} totalTime={isLatestAssistant ? runTotal : undefined} actions={rowActions} />
-                {deletedProcess && <div className="chat-project-deleted-note" role="note">{deletedProcess.name} · {chatCardLabels(messageLanguage(displayMessages.slice(0, index + 1).reverse().find((item) => item.role === "user")?.content, deletedProcess.responseLanguage ?? language)).deleted}</div>}
+                  responseLanguage={messageLanguage(turnRequest, development.project?.responseLanguage ?? language)} totalTime={isLatestAssistant ? runTotal : undefined} actions={rowActions} />
+                {deletedProcess && deletedLanguage && <div className="chat-project-deleted-note" role="note">
+                  {deletedProcess.name} · {chatCardLabels(deletedLanguage).deleted}
+                  {deletedProcess.projectDeletedAt && <> · <time dateTime={deletedProcess.projectDeletedAt}>{new Date(deletedProcess.projectDeletedAt).toLocaleDateString(deletedLanguage, { dateStyle: "long" })}</time></>}
+                </div>}
               </Fragment>
             );
           })}
-          {!development.project && !messages.some((m, idx) => m.role === "assistant" && idx === messages.length - 1) && progressEvents.some((event) => !event.type.startsWith("final_generation")) && (
-            <ResearchProgressPanel
-              events={progressEvents}
-              visibleCount={visibleProgressCount}
-              presentingEvent={presentingProgressEvent}
-              completed={!sending && progressComplete}
-              failed={!sending && progressFailed}
-            />
-          )}
+          {!researchAboveReply && researchProgress}
           {/* A run started from the chat waits for its confirmation too, not only a development process run. */}
           {agentWorking && (development.project?.companyId ?? companyId) && <ChatRunApprovals language={messageLanguage([...messages].reverse().find(message => message.role === "user")?.content, development.project?.responseLanguage ?? language)} companyId={(development.project?.companyId ?? companyId)!} runId={development.project && developmentIsActive(development.project) ? development.project.runId ?? null : null} projectIds={[development.project?.projectId, development.activeProject?.projectId, selectedProject?.projectId, codeInbox.session?.projectId].filter((id): id is string => Boolean(id))} />}
           {thinking.visible && <ChatThinking key="turn-thinking" text={thinking.text} />}
@@ -772,9 +756,10 @@ export function BusinessChatPage({ initialPrompt = "", initialConversationId, ne
           <div ref={streamEndRef} aria-hidden="true" />
         </div>
         {replyMeta?.memoryCandidate && <div className="memory-candidate"><div><strong>Remember this?</strong><p>{replyMeta.memoryCandidate.title}: {replyMeta.memoryCandidate.content}</p></div><button onClick={() => void remember()}>Remember</button><button onClick={() => setReplyMeta({ ...replyMeta, memoryCandidate: undefined })}>Not now</button></div>}
+        <ChatLimitWarning busy={agentWorking} />
         <BusinessChatComposer
-          input={input}
-          setInput={setInput}
+          initialInput={initialPrompt}
+          draftRef={draftRef}
           attachments={attachments}
           setAttachments={setAttachments}
           draftVersion={draftVersion}
@@ -782,8 +767,8 @@ export function BusinessChatPage({ initialPrompt = "", initialConversationId, ne
           developmentActive={development.isActive}
           onStopDevelopment={development.stop}
           codeInbox={codeInbox}
-          inboxSubmitting={inboxSubmitting || development.openingProjectChat}
-          inputDisabled={development.openingProjectChat}
+          inboxSubmitting={inboxSubmitting || openingProjectChat}
+          inputDisabled={openingProjectChat}
           contextSwitcher={contextSwitcher}
           noMemory={noMemory}
           ttsEnabled={ttsEnabled}

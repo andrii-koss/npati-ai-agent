@@ -51,7 +51,7 @@ export async function listTransferChats(): Promise<SidebarConversation[]> {
 export function parseChatImport(value: unknown): TransferChat[] {
   const document = value as { format?: unknown; version?: unknown; conversations?: unknown } | null;
   if (document?.format !== "npati-chats" || document.version !== 1 || !Array.isArray(document.conversations)) {
-    throw new Error("Unsupported chat file. Choose an NPATI JSON export (version 1).");
+    throw new Error("Unsupported chat file. Choose an Npati JSON export (version 1).");
   }
   return document.conversations.map((row: unknown) => {
     const chat = row as TransferChat | null;

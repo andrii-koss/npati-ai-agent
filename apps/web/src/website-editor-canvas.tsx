@@ -157,7 +157,7 @@ export function WebsiteEditorCanvas({
                               suppressContentEditableWarning={true}
                               onBlur={(e) => handleUpdateBlockProp("brandName", e.currentTarget.textContent || "")}
                             >
-                              {p.brandName || doc?.name || "NPATI"}
+                              {p.brandName || doc?.name || "Npati"}
                             </span>
                           </div>
 
@@ -244,7 +244,7 @@ export function WebsiteEditorCanvas({
                                   letterSpacing: "-0.03em",
                                 }}
                               >
-                                {p.title || "Build stunning websites with NPATI"}
+                                {p.title || "Build stunning websites with Npati"}
                               </h1>
 
                               <p
@@ -506,7 +506,7 @@ export function WebsiteEditorCanvas({
                             onBlur={(e) => handleUpdateBlockProp("subtitle", e.currentTarget.textContent || "")}
                             style={{ fontSize: "16px", color: "#cbd5e1", maxWidth: "540px", margin: "0 auto 28px auto" }}
                           >
-                            {p.subtitle || "Start building today with NPATI. No design or coding skills required."}
+                            {p.subtitle || "Start building today with Npati. No design or coding skills required."}
                           </p>
                           <button
                             type="button"
@@ -521,7 +521,7 @@ export function WebsiteEditorCanvas({
                       {/* 7. FOOTER */}
                       {b.type === "footer" && (
                         <div style={{ maxWidth: "1140px", margin: "0 auto", width: "100%", borderTop: "1px solid #e2e8f0", paddingTop: "24px", display: "flex", justifyContent: "space-between", alignItems: "center", fontSize: "13.5px", color: "#475569" }}>
-                          <div>© {new Date().getFullYear()} {p.brandName || doc?.name || "NPATI"}. All rights reserved.</div>
+                          <div>© {new Date().getFullYear()} {p.brandName || doc?.name || "Npati"}. All rights reserved.</div>
                           <div style={{ display: "flex", gap: "24px", fontWeight: 500 }}>
                             <span style={{ cursor: "pointer", color: "#0f172a" }}>Privacy Policy</span>
                             <span style={{ cursor: "pointer", color: "#0f172a" }}>Terms of Service</span>

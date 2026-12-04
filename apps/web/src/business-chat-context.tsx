@@ -1,5 +1,5 @@
 import { ReactNode, createContext } from "react";
-import { Link } from "react-router-dom";
+import { Link } from "react-router";
 import { useWorkspace } from "./business-workspace-shared";
 import { Message } from "./business-workspace-cards";
 export const ChatContextSwitcherContext = createContext<ReactNode>(null);

@@ -21,7 +21,7 @@ export interface InMemoryCodeState {
   getProject: (context: AuthContext, companyId: string, projectId: string) => any
 }
 
-export async function createCodeSession(host: InMemoryCodeState, context: AuthContext, companyId: string, projectId: string, input: CodeSessionInput): Promise<CodeSession> {
+export async function createCodeSession(host: InMemoryCodeState, context: AuthContext, companyId: string, projectId: string, input: CodeSessionInput, reservedSessionId?: string): Promise<CodeSession> {
     const project = await host.getProject(context, companyId, projectId);
     if (input.agentId) {
       const agent = host.companyAgents.get(input.agentId);
@@ -38,7 +38,7 @@ export async function createCodeSession(host: InMemoryCodeState, context: AuthCo
       throw new WorkspaceAccessError("Session data classification cannot be lower than the project classification");
     }
     const id = input.childKey && input.parentSessionId
-      ? codeChildSessionId(context, companyId, projectId, input.parentSessionId, input.childKey) : randomUUID();
+      ? codeChildSessionId(context, companyId, projectId, input.parentSessionId, input.childKey) : reservedSessionId ?? randomUUID();
     if (host.codeSessions.has(id)) return getCodeSession(host, context, companyId, id);
     const timestamp = now();
     const session: CodeSession = {

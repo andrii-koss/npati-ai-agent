@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import React, { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { MemoryRouter } from "react-router-dom";
+import { MemoryRouter } from "react-router";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { I18nProvider } from "../i18n";
 import { Sidebar } from "./Sidebar";
@@ -37,6 +37,21 @@ beforeEach(() => {
   host = document.createElement("div"); document.body.appendChild(host); root = createRoot(host);
 });
 afterEach(async () => { await act(async () => root.unmount()); host.remove(); vi.resetAllMocks(); });
+
+it("only mounts the mobile account footer inside the open navigation", async () => {
+  const render = async (open: boolean) => act(async () => root.render(<I18nProvider><MemoryRouter>
+    <Sidebar narrow isOpen={open} footer={<a href="/settings/billing">Upgrade plan</a>} />
+  </MemoryRouter></I18nProvider>));
+  await render(false);
+  const sidebar = host.querySelector(".sidebar")!;
+  expect(sidebar.hasAttribute("inert")).toBe(true);
+  expect(host.querySelector('[href="/settings/billing"]')).toBeNull();
+  await render(true);
+  expect(sidebar.hasAttribute("inert")).toBe(false);
+  expect(sidebar.querySelector('[href="/settings/billing"]')?.textContent).toBe("Upgrade plan");
+  await render(false);
+  expect(host.querySelector('[href="/settings/billing"]')).toBeNull();
+});
 
 async function selectAll(path = "/chat") {
   await act(async () => root.render(<I18nProvider><MemoryRouter initialEntries={[path]}><Sidebar /></MemoryRouter></I18nProvider>));

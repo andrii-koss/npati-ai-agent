@@ -17,7 +17,7 @@ import { summarizeBusinessProfileChat } from "./business-profile-response";
 import { inferenceImagesForRequest } from "./chat-image-purpose";
 import { ChatAttachmentInput, prepareChatAttachments } from "./chat-attachments";
 import { conversationTitle, isCompositeBusinessCompanyCreation, isShortAffirmativeReply, normalizeNewBusinessDirective, requestsBusinessGoal, requestsBusinessMemory, requestsCompositeCompanyDeletionIntent, requestsNewBusinessIdea, resolveContextualCompanyFollowUp } from "./chat-intent-helpers";
-import { attachResearchSources } from "./chat-public-errors";
+import { attachResearchSources, isAutomaticChatRoute } from "./chat-public-errors";
 import { StructuredChatPlan, businessPlanComplete, companyPlanComplete, planStructuredChatRequest } from "./chat-task-plan";
 import { addColumnDirectiveFromMarkdown, forbidsNewWebResearch, explicitlyRequestsWebResearch, isSpreadsheetEditRequest, mapColumnDirectiveFromProposal, spreadsheetEditedMessage } from "./chat-text-directives";
 import { CHAT_TOOL_SELECTION_INSTRUCTION, CORE_CHAT_TOOLS, ChatToolExecutionResult, runChatToolLoop } from "./chat-tool-orchestrator";
@@ -50,6 +50,7 @@ import { ContextBuilder } from "@npati/agent";
 import { AIEngine, ChatContentPart, ChatRequest, ChatToolCall, ChatToolDefinition, isChatCapableModel } from "@npati/omniroute-adapter";
 import { defaultSkillRegistry } from "@npati/skills";
 import { ResearchOutcome, ResearchProgressListener, extractTargetUrlOrDomain } from "@npati/web-research";
+import type { ChatTurnProgressListener } from "./chat-spreadsheet-progress";
 import { mergeResearchOutcomes, researchEvidenceContext, researchEvidenceInput } from "./chat-research-evidence";
 import { resolveConfirmedVisionModel } from "./chat-inference-candidates";
 import { visionUnavailableMessage } from "./company-chat-i18n";
@@ -98,7 +99,7 @@ export interface ChatOrchestration {
   persistAutomaticCompanyMemory: (auth: AuthContext, companyId: string, runId: string, prompt: string, runStatus: string, noMemory: boolean) => Promise<unknown>;
   beforeDeleteCompany: (context: AuthContext, companyId: string) => Promise<void>;
   runBusinessMessage: (auth: AuthContext, businessId: string, message: string, conversationId: string | undefined, log: { warn(value: unknown, message?: string): void }, progress?: ResearchProgressListener, attachments?: ChatAttachmentInput[], memoryPolicy?: NoMemoryEvaluationResult, signal?: AbortSignal, coreRoute?: import("./chat-project-intent").CoreChatRoute) => Promise<Parameters<typeof applyChatTelemetryHeaders>[1] & { message: string; companyAction?: { companyId: string; action: string } }>;
-  runNeutralMessage: (auth: AuthContext, message: string, conversationId: string | undefined, attachments?: ChatAttachmentInput[], progress?: ResearchProgressListener, memoryPolicy?: NoMemoryEvaluationResult, onDelta?: (chunk: string) => void, signal?: AbortSignal, managementCompany?: { id: string; name: string }, projectContext?: Pick<import("@npati/workspace").Project, "id" | "name" | "description" | "framework"> & { capabilityIds?: string[] }, coreRoute?: import("./chat-project-intent").CoreChatRoute) => Promise<Parameters<typeof applyChatTelemetryHeaders>[1] & { message: string; companyAction?: { companyId: string; action: string } }>;
+  runNeutralMessage: (auth: AuthContext, message: string, conversationId: string | undefined, attachments?: ChatAttachmentInput[], progress?: ChatTurnProgressListener, memoryPolicy?: NoMemoryEvaluationResult, onDelta?: (chunk: string) => void, signal?: AbortSignal, managementCompany?: { id: string; name: string }, projectContext?: Pick<import("@npati/workspace").Project, "id" | "name" | "description" | "framework"> & { capabilityIds?: string[] }, coreRoute?: import("./chat-project-intent").CoreChatRoute) => Promise<Parameters<typeof applyChatTelemetryHeaders>[1] & { message: string; companyAction?: { companyId: string; action: string } }>;
 }
 
 export function createChatOrchestration(deps: ChatOrchestrationDeps): ChatOrchestration {
@@ -194,10 +195,9 @@ export function createChatOrchestration(deps: ChatOrchestrationDeps): ChatOrches
     }
     if (inferenceImages.length > 0) {
       const preferences = await aiPreferences.get(auth);
-      // Image bytes only go to a model the refreshed catalog of a connected provider confirms can see (A040).
-      const visionModel = deps.marketplace
-        ? await resolveConfirmedVisionModel([config.omnirouteVisionModel, preferences.routing.defaultModelId], preferences.addedModels, deps.marketplace)
-        : undefined;
+      const visionModel = await resolveConfirmedVisionModel(
+        [config.omnirouteVisionModel, preferences.routing.defaultModelId], preferences.addedModels, deps.marketplace,
+      );
       if (!visionModel) {
         const reply = visionUnavailableMessage(safePrompt);
         if (memoryPolicy.writeAllowed && conversation) await workspaceStore.appendMessage(auth, businessId, conversation.id, "assistant", reply);
@@ -398,7 +398,7 @@ export function createChatOrchestration(deps: ChatOrchestrationDeps): ChatOrches
     if (memoryPolicy.writeAllowed && conversation) await workspaceStore.appendMessage(auth, businessId, conversation.id, "assistant", result.message);
     if (memoryPolicy.writeAllowed && conversation) for (const record of researchRecords)
       await workspaceStore.appendConversationResearch?.(auth, conversation.id, researchEvidenceInput(record.tool, record.query, record.outcome, null));
-    return { ...result, businessAction: nativeBusinessAction ?? executedAction.businessAction, goalAction: goalCompletion.goalAction ?? executedAction.goalAction, emailAction: emailAction.emailAction, emailActions: emailAction.emailActions, companyAction: companyAction.companyAction, workspaceAction: workspaceAction.workspaceAction, companyRunId: workspaceAction.companyRunId, memoryCandidate: memoryPolicy.writeAllowed ? result.memoryCandidate : undefined, conversationId: conversation?.id, researchJobId: researchJob?.id, noMemory: memoryPolicy.noMemoryActive, contextCompaction: { applied: compaction.compacted, originalCount: compaction.originalCount, preservedCount: compaction.preservedMessages.length, failureReason: compaction.failureReason, automaticMemoryFlush } };
+    return { ...result, ...(isAutomaticChatRoute() ? { model: undefined, telemetry: undefined } : {}), businessAction: nativeBusinessAction ?? executedAction.businessAction, goalAction: goalCompletion.goalAction ?? executedAction.goalAction, emailAction: emailAction.emailAction, emailActions: emailAction.emailActions, companyAction: companyAction.companyAction, workspaceAction: workspaceAction.workspaceAction, companyRunId: workspaceAction.companyRunId, memoryCandidate: memoryPolicy.writeAllowed ? result.memoryCandidate : undefined, conversationId: conversation?.id, researchJobId: researchJob?.id, noMemory: memoryPolicy.noMemoryActive, contextCompaction: { applied: compaction.compacted, originalCount: compaction.originalCount, preservedCount: compaction.preservedMessages.length, failureReason: compaction.failureReason, automaticMemoryFlush } };
   }
 
   const { runNeutralMessage } = createChatTurn({

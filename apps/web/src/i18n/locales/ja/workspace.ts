@@ -75,7 +75,7 @@ export const workspace = {
     },
     "empty": {
       "noGoalsTitle": "目標はまだ設定されていません",
-      "noGoalsDesc": "NPATIエージェントが自律実行やチャットでの提案で優先できるよう、具体的な事業成果、数値目標、戦略的な節目を定義します。",
+      "noGoalsDesc": "Npatiエージェントが自律実行やチャットでの提案で優先できるよう、具体的な事業成果、数値目標、戦略的な節目を定義します。",
       "createFirstGoal": "+ 最初の目標を作成",
       "noMatchingTitle": "一致する目標がありません",
       "noMatchingDesc": "検索語やフィルターを変更してお探しの項目を見つけてください。",
@@ -272,9 +272,9 @@ export const workspace = {
     },
     "services": {
       "omniroute": {
-        "name": "NPATIのAIルーティング",
-        "desc": "A2A統括、組み合わせルーティング、融合、パイプライン、埋め込みエンジン（v3.8.52）。",
-        "details": "v3.8.52コア",
+        "name": "NpatiのAIルーティング",
+        "desc": "A2A統括、組み合わせルーティング、融合、パイプライン、埋め込みエンジン（v3.8.54）。",
+        "details": "v3.8.54コア",
         "versionPrefix": "バージョン"
       },
       "postgres": {
@@ -298,12 +298,12 @@ export const workspace = {
         "details": "ヘッドレスワーカープール"
       },
       "coreBackend": {
-        "name": "NPATIコアバックエンド",
+        "name": "Npatiコアバックエンド",
         "desc": "認証、ユーザーアカウント、請求の一元的な情報源。",
         "details": "APIゲートウェイが有効"
       },
       "cloudHub": {
-        "name": "NPATIクラウドハブ",
+        "name": "Npatiクラウドハブ",
         "desc": "任意のクラウドカタログ同期と共有モデルレジストリ。",
         "details": "ローカル展開では任意"
       }
@@ -313,7 +313,7 @@ export const workspace = {
     "eyebrow": "ビジネス情報とナレッジ",
     "backToSettings": "設定に戻る",
     "title": "ビジネスメモリ",
-    "heroCopy": "NPATI Agentがすべてのチャットやタスクで使う永続的な事実、検証済みの顧客像、ブランド表現のルール、戦略的な決定を整理します。",
+    "heroCopy": "Npati Agentがすべてのチャットやタスクで使う永続的な事実、検証済みの顧客像、ブランド表現のルール、戦略的な決定を整理します。",
     "addFactBtn": "+ メモリ情報を追加",
     "addFactTitle": "新しいビジネス情報や決定事項を追加",
     "searchPlaceholder": "キーワード、タイトル、内容、出典でメモリを検索...",
@@ -349,7 +349,7 @@ export const workspace = {
     },
     "empty": {
       "title": "永続メモリ項目はまだありません",
-      "description": "ビジネスの基本情報、対象顧客層、ブランドのトーン、合意した決定事項を追加してください。NPATI Agentはチャットで推論するときにこれらを自動で思い出し、事実を作りません。",
+      "description": "ビジネスの基本情報、対象顧客層、ブランドのトーン、合意した決定事項を追加してください。Npati Agentはチャットで推論するときにこれらを自動で思い出し、事実を作りません。",
       "addFirstBtn": "+ 最初の情報を追加"
     },
     "emptyFiltered": {
@@ -392,7 +392,7 @@ export const workspace = {
       "titleLabel": "タイトル *",
       "titlePlaceholder": "例：主要対象顧客：欧州のB2B創業者",
       "contentLabel": "事実の内容 / 指針 *",
-      "contentPlaceholder": "NPATI Agentが従うべき検証済みの事実、数値、制約、ルールを詳しく記述してください...",
+      "contentPlaceholder": "Npati Agentが従うべき検証済みの事実、数値、制約、ルールを詳しく記述してください...",
       "confidenceSection": "確信度",
       "confidenceLabel": "検証レベル",
       "confidenceOptions": {
@@ -429,7 +429,7 @@ export const workspace = {
     "eyebrow": "設定 · スキル",
     "backToSettings": "設定に戻る",
     "title": "エージェントのスキル",
-    "heroCopy": "NPATI Agentが依頼に応じて自動選択する組み込みのビジネス機能を閲覧します。",
+    "heroCopy": "Npati Agentが依頼に応じて自動選択する組み込みのビジネス機能を閲覧します。",
     "badgeBuiltin": "組み込みカタログ",
     "stats": {
       "availableSkills": "利用可能なスキル",
@@ -465,7 +465,7 @@ export const workspace = {
       },
       "webResearch": {
         "name": "ウェブ調査",
-        "desc": "保護されたNPATI Web Researchの範囲で公開ウェブ情報を検索・閲覧します。"
+        "desc": "保護されたNpati Web Researchの範囲で公開ウェブ情報を検索・閲覧します。"
       },
       "businessStartup": {
         "name": "ビジネス立ち上げ",

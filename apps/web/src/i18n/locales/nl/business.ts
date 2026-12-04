@@ -4,18 +4,36 @@ export const business = {
   "aiMarketplace": {
     "eyebrow": "Instellingen · AI",
     "title": "AI-aanbieder",
-    "description": "Verbind AI-providers en kies de modellen die NPATI Agent kan gebruiken.",
+    "description": "Verbind AI-providers en kies de modellen die Npati Agent kan gebruiken.",
     "stats": {
       "providersAvailable": "providers beschikbaar",
       "modelsAvailable": "modellen beschikbaar",
       "providersConnected": "providers verbonden",
       "modelsAdded": "modellen toegevoegd"
     },
+    "usage": {
+      "requestsToday": "verzoeken vandaag",
+      "requestsWeek": "verzoeken deze week",
+      "tokensMonth": "tokens deze maand",
+      "costMonth": "kosten deze maand",
+      "unpriced": "{{count}} verzoeken aan modellen zonder prijs"
+    },
+    "health": {
+      "label": "Modelstatus",
+      "healthy": "Beschikbaar",
+      "degraded": "Verstoord",
+      "rateLimited": "Verzoeklimiet bereikt",
+      "modelLocked": "Gepauzeerd",
+      "authFailed": "Sleutel geweigerd",
+      "providerDown": "Provider onbereikbaar",
+      "connectionBlocked": "Verbinding geblokkeerd",
+      "unknown": "Status onbekend"
+    },
     "routing": {
       "kicker": "AI-modus",
       "manualTitle": "Handmatig model",
       "autoTitle": "Automatische AI",
-      "manualDesc": "NPATI gebruikt alleen het model dat is geselecteerd in Mijn modellen.",
+      "manualDesc": "Npati gebruikt alleen het model dat is geselecteerd in Mijn modellen.",
       "autoDesc": "Npati-route: {{route}}",
       "automatic": "Automatisch",
       "recommended": "Aanbevolen",
@@ -48,7 +66,7 @@ export const business = {
       "heading": "Mijn modellen",
       "addedCount": "{{count}} toegevoegd",
       "emptyTitle": "Nog geen modellen toegevoegd.",
-      "emptyDesc": "Verbind een provider, bekijk de modellen en voeg de modellen toe die NPATI moet gebruiken.",
+      "emptyDesc": "Verbind een provider, bekijk de modellen en voeg de modellen toe die Npati moet gebruiken.",
       "defaultBadge": "STANDAARD",
       "setDefault": "Als standaard instellen",
       "remove": "Verwijderen"
@@ -65,7 +83,7 @@ export const business = {
       "noFoundDesc": "Probeer een andere zoekopdracht of filter.",
       "exploreProviders": "Providers verkennen",
       "engineUnavailable": "AI-engine niet beschikbaar",
-      "engineErrorPrefix": "NPATI Agent kan momenteel geen providers laden.",
+      "engineErrorPrefix": "Npati Agent kan momenteel geen providers laden.",
       "retry": "Opnieuw proberen",
       "loadingProviders": "Providers laden…"
     },
@@ -193,7 +211,7 @@ export const business = {
       "noModelsTitle": "Geen modellen teruggegeven.",
       "noModelsDescConnected": "Probeer de modellen te vernieuwen of controleer de providerverbinding.",
       "noModelsDescNotConnected": "Verbind deze provider om beschikbare modellen op te halen.",
-      "addToNpati": "Toevoegen aan NPATI",
+      "addToNpati": "Toevoegen aan Npati",
       "added": "Toegevoegd",
       "connectFirst": "Eerst verbinden",
       "connectionHealthy": "De verbinding is in orde",
@@ -236,7 +254,7 @@ export const business = {
     },
     "oauthCallback": {
       "completing": "Providerverbinding voltooien…",
-      "missingCode": "De callback mist een proces of autorisatiecode. Keer terug naar NPATI en plak de callback-URL.",
+      "missingCode": "De callback mist een proces of autorisatiecode. Keer terug naar Npati en plak de callback-URL.",
       "success": "Verbinding geslaagd",
       "failed": "OAuth-verbinding mislukt",
       "closeWindow": "Je kunt dit venster sluiten en terugkeren naar de AI-providermarktplaats.",
@@ -246,12 +264,12 @@ export const business = {
   "businessSettings": {
     "eyebrow": "Instellingen · Onderneming",
     "title": "Ondernemingsprofielen",
-    "description": "Beheer de ondernemingsprofielen, markten, doelgroepen en ondernemingscontext die NPATI gebruikt voor chats en aanbevelingen.",
+    "description": "Beheer de ondernemingsprofielen, markten, doelgroepen en ondernemingscontext die Npati gebruikt voor chats en aanbevelingen.",
     "newBusinessTitle": "Nieuwe onderneming",
     "newBusinessCopy": "Maak handmatig een volledig ondernemingsprofiel. Je kunt alle velden later bijwerken.",
     "editDraftCopy": "Bewerk de opgeslagen gegevens voor dit ondernemingsidee.",
-    "editCopy": "Houd de ondernemingsgegevens waarop NPATI vertrouwt nauwkeurig en volledig.",
-    "loadingCopy": "Beheer de ondernemingscontext die NPATI gebruikt voor chats en aanbevelingen.",
+    "editCopy": "Houd de ondernemingsgegevens waarop Npati vertrouwt nauwkeurig en volledig.",
+    "loadingCopy": "Beheer de ondernemingscontext die Npati gebruikt voor chats en aanbevelingen.",
     "notFoundError": "Deze onderneming bestaat niet of is niet beschikbaar voor je gebruiker.",
     "backToSettings": "Terug naar instellingen",
     "backToProfiles": "Terug naar ondernemingsprofielen",
@@ -261,7 +279,7 @@ export const business = {
       "businessProfiles": "ondernemingsprofielen",
       "allActiveDesc": "Alle actieve profielen en concepten",
       "activeBusinesses": "actieve ondernemingen",
-      "readyToUse": "Klaar voor gebruik met NPATI Agent",
+      "readyToUse": "Klaar voor gebruik met Npati Agent",
       "setupDrafts": "configuratieconcepten",
       "awaitingCompletion": "Profielen die nog moeten worden voltooid",
       "currentContext": "huidige context",
@@ -274,7 +292,7 @@ export const business = {
     },
     "empty": {
       "title": "Nog geen ondernemingsprofielen",
-      "description": "Maak het eerste ondernemingsprofiel om NPATI de context te geven voor relevante aanbevelingen."
+      "description": "Maak het eerste ondernemingsprofiel om Npati de context te geven voor relevante aanbevelingen."
     },
     "card": {
       "setupDraft": "Conceptconfiguratie",
@@ -301,7 +319,7 @@ export const business = {
     },
     "form": {
       "sectionTitle": "Ondernemingsprofiel",
-      "sectionDesc": "Geef NPATI voldoende context voor relevante aanbevelingen. Je kunt dit later verfijnen.",
+      "sectionDesc": "Geef Npati voldoende context voor relevante aanbevelingen. Je kunt dit later verfijnen.",
       "businessName": "Ondernemingsnaam",
       "businessNamePlaceholder": "Ondernemingsnaam",
       "optionalForNow": "Voorlopig optioneel",
@@ -503,7 +521,7 @@ export const business = {
     "runtime": {
       "kicker": "Uitvoeromgeving",
       "title": "Een taak delegeren",
-      "subtitle": "De hoofdagent plant via A2A; uitvoering gebruikt NPATI Auto, Pijplijn of Fusie.",
+      "subtitle": "De hoofdagent plant via A2A; uitvoering gebruikt Npati Auto, Pijplijn of Fusie.",
       "taskPlaceholder": "Geef je AI-bedrijf een taak (bijv. aanbod van concurrenten onderzoeken, ideaal klantprofiel samenstellen en marketingplannen genereren)...",
       "executionMode": "Uitvoeringsmodus:",
       "autoMode": "Automatisch door hoofdagent",
@@ -597,7 +615,7 @@ export const business = {
       "description": "Beschrijving",
       "ai": "AI",
       "model": "Model",
-      "autoNpati": "Automatisch  -  NPATI",
+      "autoNpati": "Automatisch  -  Npati",
       "fallbackModel": "Alternatief model",
       "loadingModels": "Verbonden modellen laden...",
       "couldNotLoadModels": "Kan verbonden modellen niet laden:",

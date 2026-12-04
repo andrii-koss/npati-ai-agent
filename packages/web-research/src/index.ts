@@ -45,6 +45,8 @@ export interface WebResearchOptions {
    * request carrying private repository content is refused (or sent for approval) before it leaves NPATI.
    */
   outboundGuard?: OutboundGuardPort;
+  /** Registers the `NPATI_SEARXNG_URL` instance with OmniRoute before the first SearXNG search (see OmniRouteSearchProvider). */
+  prepareSearxng?: (baseUrl: string) => Promise<unknown>;
 }
 
 export function createWebResearch(engine: OmniRouteEngine, crawlerBaseUrl?: string, environment: NodeJS.ProcessEnv = process.env, options: WebResearchOptions = {}) {
@@ -56,7 +58,7 @@ export function createWebResearch(engine: OmniRouteEngine, crawlerBaseUrl?: stri
     : undefined;
   const cache = environment.REDIS_URL ? new RedisResearchCache(environment.REDIS_URL) : undefined;
   const provider = new DefaultWebResearchProvider(
-    new OmniRouteSearchProvider(engine, outboundGuard, environment.NPATI_SEARXNG_URL?.trim() || undefined),
+    new OmniRouteSearchProvider(engine, outboundGuard, environment.NPATI_SEARXNG_URL?.trim() || undefined, options.prepareSearxng),
     new OmniRouteFetchProvider(engine, validator, outboundGuard),
     crawler,
     limits,

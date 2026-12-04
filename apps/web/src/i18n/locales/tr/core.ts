@@ -78,6 +78,12 @@ export const core = {
   },
   "common": {
     "save": "Kaydet",
+    "pageError": {
+      "title": "Bu sayfa gösterilemedi",
+      "description": "Bu sayfa gösterilirken bir hata oluştu. Npati'nin geri kalanı çalışmaya devam ediyor.",
+      "retry": "Tekrar dene",
+      "reload": "Sayfayı yenile"
+    },
     "cancel": "İptal",
     "delete": "Sil",
     "edit": "Düzenle",
@@ -170,7 +176,7 @@ export const core = {
   },
   "chat": {
     "emptyTitle": "Ne üzerinde çalışalım?",
-    "emptySubtitle": "NPATI Agent'a istediğinizi sorun veya fikirler geliştirin.",
+    "emptySubtitle": "Npati Agent'a istediğinizi sorun veya fikirler geliştirin.",
     "placeholder": "Npati'ye sorun…",
     "businessEmptySubtitle": "{{name}} için bağlamı kullanacağım ve eksik bilgileri uydurmayacağım.",
     "businessPlaceholder": "İşletmeniz, hedefleriniz, kitleniz veya sonraki adımınız hakkında sorun…",
@@ -215,8 +221,8 @@ export const core = {
   },
   "settings": {
     "title": "Ayarlar",
-    "eyebrow": "NPATI çalışma alanı",
-    "description": "NPATI Agent'ın yerel olarak kullandığı hizmetleri ve tercihleri yönetin.",
+    "eyebrow": "Npati çalışma alanı",
+    "description": "Npati Agent'ın yerel olarak kullandığı hizmetleri ve tercihleri yönetin.",
     "cards": {
       "aiProviders": {
         "title": "Yapay zekâ sağlayıcıları",
@@ -264,7 +270,7 @@ export const core = {
       },
       "skills": {
         "title": "Beceriler",
-        "desc": "NPATI Agent'ın kullanabileceği yetenekleri inceleyin."
+        "desc": "Npati Agent'ın kullanabileceği yetenekleri inceleyin."
       }
     }
   },
@@ -275,9 +281,9 @@ export const core = {
     "signIn": "Oturum aç",
     "createAccount": "Hesap oluştur",
     "chatEmptyTitle": "Ne üzerinde çalışalım?",
-    "chatEmptySubtitle": "NPATI Agent'a istediğinizi sorun veya fikirler geliştirin.",
-    "footerPrefix": "Source-available NPATI Agent · Geliştiren",
-    "footerLink": "NPATI",
+    "chatEmptySubtitle": "Npati Agent'a istediğinizi sorun veya fikirler geliştirin.",
+    "footerPrefix": "Source-available Npati Agent · Geliştiren",
+    "footerLink": "Npati",
     "actions": {
       buildWebsite: { title: "Web sitesi oluştur", desc: "Kod ve Live Preview ile web siteleri ve açılış sayfaları oluşturun." },
       buildApplication: { title: "Uygulama geliştir", desc: "Bir açıklamadan web uygulamaları, CRM sistemleri ve iş araçları geliştirin." },

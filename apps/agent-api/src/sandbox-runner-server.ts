@@ -5,7 +5,7 @@ import path from "node:path";
 import { promisify } from "node:util";
 import { DockerSandboxProvider, sandboxAllowedHostsWithProjectApi } from "./docker-sandbox-provider";
 import { dockerFailure, runnerFailure } from "./sandbox-runner-diagnostics";
-import { assertProjectRuntimeProvider, SandboxProviderError, type SandboxCreateOptions, type SandboxScope } from "./sandbox-provider";
+import { assertDeploymentRuntimePolicy, assertProjectRuntimeProvider, SandboxProviderError, type SandboxCreateOptions, type SandboxScope, type SandboxUploadOptions } from "./sandbox-provider";
 import { InMemoryWorkspaceStore, PostgresWorkspaceStore, isInsecureDefaultSecret } from "@npati/workspace";
 import { resolveRunnerStore } from "./sandbox-runner-store";
 import { SandboxImagePolicy, sandboxImagePolicyConfig, type SandboxImageAdmission } from "./sandbox-image-policy";
@@ -14,7 +14,7 @@ import { dockerEgressProbe, resolveEgressEnforcement } from "./sandbox-egress-en
 import { resolveEgressAllowlist, toProxyAllowedHosts } from "./egress-allowlist";
 import { RunnerMountGate, type MountedFolderAllowlistPort } from "./mounted-folder-gate";
 import { mountedFolderRoots } from "./project-mount-policy";
-import { authenticateRunnerRequest, createRunnerReadiness } from "./runner-readiness";
+import { authenticateRunnerRequest, createRunnerReadiness, runnerAuthSettings, runnerBodyLimitBytes, registerRunnerPreAuth } from "./runner-readiness";
 import { createReadinessNetwork, READINESS_EGRESS_SCOPE } from "./sandbox-readiness-network";
 import { CosignImageSignatureVerifier } from "./sandbox-image-signature";
 import {
@@ -110,7 +110,13 @@ const runnerMountGate = new RunnerMountGate({
   runnerMode: process.env.NPATI_SANDBOX_RUNNER_MODE,
 });
 
+assertDeploymentRuntimePolicy();
 assertProjectRuntimeProvider("isolated");
+/** What this runner tells the API it runs (sandbox audit 2026-11-24, stage 2): containers, or a microVM runtime behind them. */
+const sandboxDriver = process.env.NPATI_SANDBOX_DRIVER === "kata" ? "kata" : "docker";
+/** Stage 3: the Kata driver is the Docker driver with a microVM runtime and a workspace volume per sandbox. */
+const sandboxOciRuntime = sandboxDriver === "kata" ? (process.env.NPATI_SANDBOX_OCI_RUNTIME || "io.containerd.kata.v2") : (process.env.NPATI_SANDBOX_OCI_RUNTIME || undefined);
+const sandboxWorkspace: "tmpfs" | "volume" = sandboxOciRuntime || process.env.NPATI_SANDBOX_WORKSPACE === "volume" ? "volume" : "tmpfs";
 const secret = process.env.NPATI_SANDBOX_RUNNER_SECRET ?? "";
 if (secret.length < 32 || !["local", "remote"].includes(process.env.NPATI_SANDBOX_RUNNER_MODE ?? "remote")) throw new Error("Sandbox runner requires a valid mode and 32-character secret");
 // The compose default is public; a runner that accepted it would execute commands for anyone on its network (audit C1).
@@ -150,6 +156,7 @@ const runnerReadiness = createRunnerReadiness({
     egressProxy: process.env.NPATI_SANDBOX_EGRESS_IMAGE ?? "npati/sandbox-egress:local",
   },
   ttlMs: Number(process.env.NPATI_SANDBOX_RUNNER_READINESS_TTL_MS) || undefined,
+  ...(sandboxOciRuntime ? { ociRuntime: sandboxOciRuntime } : {}),
 });
 
 /**
@@ -176,14 +183,17 @@ const provider = new DockerSandboxProvider({
   memory: process.env.NPATI_SANDBOX_MEMORY ?? sandboxMemoryArg(sandboxResourceLimits.memoryMb),
   diskBytes: Number(process.env.NPATI_SANDBOX_DISK_BYTES) || sandboxResourceLimits.diskBytes,
   pids: Number(process.env.NPATI_SANDBOX_PIDS) || sandboxResourceLimits.pids,
-  maxFiles: Number(process.env.NPATI_SANDBOX_SYNC_MAX_FILES) || 500,
-  maxBytes: Number(process.env.NPATI_SANDBOX_SYNC_MAX_BYTES) || 20_000_000,
+  // Stage 4: 500 files / 20 MB refused ordinary projects; syncing is now one read and incremental uploads.
+  maxFiles: Number(process.env.NPATI_SANDBOX_SYNC_MAX_FILES) || 5_000,
+  maxBytes: Number(process.env.NPATI_SANDBOX_SYNC_MAX_BYTES) || 200_000_000,
   // C4b: the effective allowlist comes from the canonical allowlist module — the approved install
   // registries plus an EMPTY run set (deny all) — and `NPATI_SANDBOX_ALLOWED_HOSTS` stays the operator
   // override. Git hosts and vendor mirrors are never implicit defaults.
   allowedHosts: sandboxAllowedHostsWithProjectApi(
     process.env.NPATI_SANDBOX_ALLOWED_HOSTS ?? toProxyAllowedHosts(resolveEgressAllowlist({ env: process.env })),
     process.env.NPATI_PROJECT_API_PUBLIC_URL),
+  ...(sandboxOciRuntime ? { ociRuntime: sandboxOciRuntime } : {}),
+  workspace: sandboxWorkspace,
 }, imageAdmission, egressEnforcement, runnerMountGate, sandboxCompanyQuota, hostAdmission);
 const runnerPreflight = async (): Promise<void> => {
   const socketPresent = await stat("/var/run/docker.sock").then((value) => value.isSocket()).catch(() => false);
@@ -198,9 +208,18 @@ const runnerPreflight = async (): Promise<void> => {
   console.info("[sandbox-runner-preflight] " + JSON.stringify({ socketPresent, dockerVersion: version.ok ? version.output : null, dockerInfo: info.ok ? info.output : null, dockerErrorCode: "code" in version ? version.code : "code" in info ? info.code : null, images: [{ name: process.env.NPATI_SANDBOX_IMAGE ?? "npati/project-sandbox:local", present: projectImage.ok }, { name: process.env.NPATI_SANDBOX_EGRESS_IMAGE ?? "npati/sandbox-egress:local", present: egressImage.ok }], controlNetworkPresent: networks.ok && networks.output.split("\n").some((name) => name.endsWith("npati-sandbox-control")), runtimeNetworks: networks.ok ? networks.output.split("\n").filter((name) => name.startsWith("npati-net-")).length : null }));
 }
 void runnerPreflight().catch(() => console.error("[sandbox-runner-preflight] failed"));
+/** Stage 4: the paths of an incremental upload, checked like every other path that reaches the sandbox. */
+const uploadOptions = (value: unknown): SandboxUploadOptions | undefined => {
+  if (!value || typeof value !== "object") return undefined;
+  const options = value as { keep?: unknown; removed?: unknown };
+  const paths = (list: unknown) => Array.isArray(list) ? list.map((item) => { if (typeof item !== "string") throw new SandboxProviderError("invalid_upload", "Invalid upload path", 400); return item; }) : undefined;
+  return { keep: paths(options.keep), removed: paths(options.removed) };
+};
 const resourceNames = (id: string) => /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(id) ? { container: `npati-sb-${id}`, network: `npati-net-${id}` } : { container: null, network: null };
-const app = Fastify({ bodyLimit: Number.MAX_SAFE_INTEGER, logger: false });
+const app = Fastify({ bodyLimit: runnerBodyLimitBytes(), logger: false });
 const seen = new Map<string, number>();
+// Audit 2026-11-24 F6: a request without fresh, well-formed signature headers is refused before its body is read.
+registerRunnerPreAuth(app, seen);
 app.get("/health", async (_request, reply) => {
   const report = await runnerReadiness.collect();
   return reply.code(report.overall_ready ? 200 : 503).send(report);
@@ -212,13 +231,13 @@ app.addContentTypeParser("application/json", { parseAs: "string" }, (_request, b
  * is reported separately, and `required_images_ready` is checked here because only this process has docker.
  */
 app.post<{ Body: string }>("/v1/readiness", async (request, reply) => {
-  const auth = authenticateRunnerRequest({ headers: request.headers, body: request.body ?? "", secret, seen });
+  const auth = authenticateRunnerRequest({ headers: request.headers, body: request.body ?? "", secret, seen, method: request.method, path: request.url, ...runnerAuthSettings() });
   if (!auth.ok) return reply.code(auth.status).send({ error: { code: auth.code, message: auth.message } });
   const report = await runnerReadiness.collect();
-  return { ...report, details: { ...report.details, runtimeMode: "isolated" } };
+  return { ...report, details: { ...report.details, runtimeMode: "isolated", driver: sandboxDriver } };
 });
 app.post<{ Body: string }>("/v1/sandbox", async (request, reply) => {
-  const auth = authenticateRunnerRequest({ headers: request.headers, body: request.body ?? "", secret, seen });
+  const auth = authenticateRunnerRequest({ headers: request.headers, body: request.body ?? "", secret, seen, method: request.method, path: request.url, ...runnerAuthSettings() });
   if (!auth.ok) return reply.code(auth.status).send({ error: { code: auth.code, message: auth.message } });
   let operation = "unknown", scope: SandboxScope | undefined, sandboxId = "";
   try {
@@ -238,7 +257,7 @@ app.post<{ Body: string }>("/v1/sandbox", async (request, reply) => {
       case "stopSandbox": result = await provider.stopSandbox(requestScope, id); break;
       case "destroySandbox": result = await provider.destroySandbox(requestScope, id); break;
       case "executeCommand": result = await provider.executeCommand(requestScope, id, String(p.command ?? ""), p.options as any); break;
-      case "uploadFiles": result = await provider.uploadFiles(requestScope, id, p.files as any); break;
+      case "uploadFiles": result = await provider.uploadFiles(requestScope, id, p.files as any, uploadOptions(p.options)); break;
       case "downloadFiles": result = await provider.downloadFiles(requestScope, id); break;
       case "exposePort": result = await provider.exposePort(requestScope, id, Number(p.port)); break;
       case "getLogs": result = await provider.getLogs(requestScope, id, p.processId as string | undefined); break;

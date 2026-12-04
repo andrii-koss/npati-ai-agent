@@ -4,18 +4,36 @@ export const business = {
   "aiMarketplace": {
     "eyebrow": "सेटिंग्स · AI",
     "title": "AI प्रदाता",
-    "description": "AI प्रदाता जोड़ें और NPATI Agent के लिए मॉडल चुनें।",
+    "description": "AI प्रदाता जोड़ें और Npati Agent के लिए मॉडल चुनें।",
     "stats": {
       "providersAvailable": "उपलब्ध प्रदाता",
       "modelsAvailable": "उपलब्ध मॉडल",
       "providersConnected": "जुड़े प्रदाता",
       "modelsAdded": "जोड़े गए मॉडल"
     },
+    "usage": {
+      "requestsToday": "आज के अनुरोध",
+      "requestsWeek": "इस सप्ताह के अनुरोध",
+      "tokensMonth": "इस महीने के टोकन",
+      "costMonth": "इस महीने की लागत",
+      "unpriced": "बिना कीमत वाले मॉडलों को {{count}} अनुरोध"
+    },
+    "health": {
+      "label": "मॉडल की स्थिति",
+      "healthy": "उपलब्ध",
+      "degraded": "बाधित",
+      "rateLimited": "अनुरोध सीमा पूरी",
+      "modelLocked": "रोका गया",
+      "authFailed": "कुंजी अस्वीकृत",
+      "providerDown": "प्रदाता उपलब्ध नहीं",
+      "connectionBlocked": "कनेक्शन अवरुद्ध",
+      "unknown": "स्थिति अज्ञात"
+    },
     "routing": {
       "kicker": "AI मोड",
       "manualTitle": "मैन्युअल मॉडल",
       "autoTitle": "स्वचालित AI",
-      "manualDesc": "NPATI केवल मेरे मॉडल में चुना गया मॉडल इस्तेमाल करता है।",
+      "manualDesc": "Npati केवल मेरे मॉडल में चुना गया मॉडल इस्तेमाल करता है।",
       "autoDesc": "Npati मार्ग: {{route}}",
       "automatic": "स्वचालित",
       "recommended": "अनुशंसित",
@@ -48,7 +66,7 @@ export const business = {
       "heading": "मेरे मॉडल",
       "addedCount": "{{count}} जोड़े गए",
       "emptyTitle": "अभी कोई मॉडल नहीं जोड़ा गया।",
-      "emptyDesc": "प्रदाता जोड़ें, उसके मॉडल देखें और NPATI के लिए मॉडल चुनें।",
+      "emptyDesc": "प्रदाता जोड़ें, उसके मॉडल देखें और Npati के लिए मॉडल चुनें।",
       "defaultBadge": "डिफ़ॉल्ट",
       "setDefault": "डिफ़ॉल्ट बनाएँ",
       "remove": "निकालें"
@@ -65,7 +83,7 @@ export const business = {
       "noFoundDesc": "दूसरी खोज या फ़िल्टर आज़माएँ।",
       "exploreProviders": "प्रदाता खोजें",
       "engineUnavailable": "AI इंजन उपलब्ध नहीं है",
-      "engineErrorPrefix": "NPATI Agent अभी प्रदाता लोड नहीं कर सकता।",
+      "engineErrorPrefix": "Npati Agent अभी प्रदाता लोड नहीं कर सकता।",
       "retry": "फिर कोशिश करें",
       "loadingProviders": "प्रदाता लोड हो रहे हैं…"
     },
@@ -193,7 +211,7 @@ export const business = {
       "noModelsTitle": "कोई मॉडल वापस नहीं मिला।",
       "noModelsDescConnected": "मॉडल रीफ़्रेश करें या प्रदाता का कनेक्शन जाँचें।",
       "noModelsDescNotConnected": "उपलब्ध मॉडल खोजने के लिए यह प्रदाता जोड़ें।",
-      "addToNpati": "NPATI में जोड़ें",
+      "addToNpati": "Npati में जोड़ें",
       "added": "जोड़ा गया",
       "connectFirst": "पहले जोड़ें",
       "connectionHealthy": "कनेक्शन ठीक है",
@@ -225,7 +243,7 @@ export const business = {
       "openProviderSignIn": "प्रदाता का साइन इन पेज खोलें ↗",
       "openProviderDoc": "प्रदाता के दस्तावेज़ खोलें ↗",
       "optional": "वैकल्पिक",
-      "notConfiguredRuntime": "मौजूदा NPATI रनटाइम से यह प्रदाता कॉन्फ़िगर नहीं हो सकता।",
+      "notConfiguredRuntime": "मौजूदा Npati रनटाइम से यह प्रदाता कॉन्फ़िगर नहीं हो सकता।",
       "readyToConnect": "कनेक्शन के लिए तैयार",
       "credentialsRequired": "क्रेडेंशियल ज़रूरी हैं",
       "loginRequired": "साइन इन ज़रूरी है",
@@ -236,7 +254,7 @@ export const business = {
     },
     "oauthCallback": {
       "completing": "प्रदाता का कनेक्शन पूरा हो रहा है…",
-      "missingCode": "कॉलबैक में फ़्लो या अनुमति कोड नहीं है। NPATI पर लौटें और कॉलबैक URL पेस्ट करें।",
+      "missingCode": "कॉलबैक में फ़्लो या अनुमति कोड नहीं है। Npati पर लौटें और कॉलबैक URL पेस्ट करें।",
       "success": "कनेक्शन सफल हुआ",
       "failed": "OAuth कनेक्शन विफल",
       "closeWindow": "आप यह विंडो बंद करके AI प्रदाता मार्केटप्लेस पर लौट सकते हैं।",
@@ -246,11 +264,11 @@ export const business = {
   "businessSettings": {
     "eyebrow": "सेटिंग्स · व्यवसाय",
     "title": "व्यवसाय प्रोफ़ाइल",
-    "description": "चैट और सुझावों में NPATI जिन व्यवसाय प्रोफ़ाइल, बाज़ार, दर्शकों और संचालन संदर्भ का इस्तेमाल करता है, उन्हें प्रबंधित करें।",
+    "description": "चैट और सुझावों में Npati जिन व्यवसाय प्रोफ़ाइल, बाज़ार, दर्शकों और संचालन संदर्भ का इस्तेमाल करता है, उन्हें प्रबंधित करें।",
     "newBusinessTitle": "नया व्यवसाय",
     "newBusinessCopy": "पूरी व्यवसाय प्रोफ़ाइल खुद बनाएँ। सभी फ़ील्ड बाद में बदले जा सकते हैं।",
     "editDraftCopy": "इस व्यवसाय के विचार के सहेजे गए विवरण बदलें।",
-    "editCopy": "NPATI जिन व्यावसायिक तथ्यों पर निर्भर है, उन्हें सही और पूरा रखें।",
+    "editCopy": "Npati जिन व्यावसायिक तथ्यों पर निर्भर है, उन्हें सही और पूरा रखें।",
     "loadingCopy": "चैट और सुझावों में इस्तेमाल होने वाला व्यावसायिक संदर्भ प्रबंधित करें।",
     "notFoundError": "यह व्यवसाय मौजूद नहीं है या आपके खाते के लिए उपलब्ध नहीं है।",
     "backToSettings": "सेटिंग्स पर वापस जाएँ",
@@ -261,7 +279,7 @@ export const business = {
       "businessProfiles": "व्यवसाय प्रोफ़ाइल",
       "allActiveDesc": "सभी सक्रिय प्रोफ़ाइल और ड्राफ़्ट",
       "activeBusinesses": "सक्रिय व्यवसाय",
-      "readyToUse": "NPATI Agent के साथ इस्तेमाल के लिए तैयार",
+      "readyToUse": "Npati Agent के साथ इस्तेमाल के लिए तैयार",
       "setupDrafts": "सेटअप ड्राफ़्ट",
       "awaitingCompletion": "पूरे होने की प्रतीक्षा वाली प्रोफ़ाइल",
       "currentContext": "वर्तमान संदर्भ",
@@ -274,7 +292,7 @@ export const business = {
     },
     "empty": {
       "title": "अभी कोई व्यवसाय प्रोफ़ाइल नहीं है",
-      "description": "प्रासंगिक सुझावों के लिए NPATI को ज़रूरी संदर्भ देने हेतु पहली व्यवसाय प्रोफ़ाइल बनाएँ।"
+      "description": "प्रासंगिक सुझावों के लिए Npati को ज़रूरी संदर्भ देने हेतु पहली व्यवसाय प्रोफ़ाइल बनाएँ।"
     },
     "card": {
       "setupDraft": "सेटअप ड्राफ़्ट",
@@ -301,7 +319,7 @@ export const business = {
     },
     "form": {
       "sectionTitle": "व्यवसाय प्रोफ़ाइल",
-      "sectionDesc": "प्रासंगिक सुझावों के लिए NPATI को पर्याप्त संदर्भ दें। आप इसे बाद में बेहतर कर सकते हैं।",
+      "sectionDesc": "प्रासंगिक सुझावों के लिए Npati को पर्याप्त संदर्भ दें। आप इसे बाद में बेहतर कर सकते हैं।",
       "businessName": "व्यवसाय का नाम",
       "businessNamePlaceholder": "व्यवसाय का नाम",
       "optionalForNow": "अभी वैकल्पिक",
@@ -503,7 +521,7 @@ export const business = {
     "runtime": {
       "kicker": "रनटाइम",
       "title": "कार्य सौंपें",
-      "subtitle": "मुख्य एजेंट A2A से योजना बनाता है; रन के लिए NPATI Auto, Pipeline या Fusion इस्तेमाल होता है।",
+      "subtitle": "मुख्य एजेंट A2A से योजना बनाता है; रन के लिए Npati Auto, Pipeline या Fusion इस्तेमाल होता है।",
       "taskPlaceholder": "अपनी AI कंपनी को कार्य दें (जैसे प्रतिस्पर्धियों के प्रस्ताव जाँचें, आदर्श खरीदार की प्रोफ़ाइल बनाएँ और मार्केटिंग योजनाएँ तैयार करें)...",
       "executionMode": "रन मोड:",
       "autoMode": "मुख्य एजेंट द्वारा स्वचालित",
@@ -539,7 +557,7 @@ export const business = {
     "knowledge": {
       "kicker": "संदर्भ",
       "title": "कंपनी नॉलेज",
-      "subtitle": "निजी MinIO दस्तावेज़, NPATI एम्बेडिंग और री-रैंक।",
+      "subtitle": "निजी MinIO दस्तावेज़, Npati एम्बेडिंग और री-रैंक।",
       "documentsTitle": "नॉलेज दस्तावेज़",
       "uploadDoc": "दस्तावेज़ अपलोड करें",
       "uploading": "अपलोड हो रहा है...",
@@ -597,11 +615,11 @@ export const business = {
       "description": "विवरण",
       "ai": "AI",
       "model": "मॉडल",
-      "autoNpati": "स्वचालित - NPATI",
+      "autoNpati": "स्वचालित - Npati",
       "fallbackModel": "वैकल्पिक मॉडल",
       "loadingModels": "जुड़े मॉडल लोड हो रहे हैं...",
       "couldNotLoadModels": "जुड़े मॉडल लोड नहीं हुए:",
-      "noModelsHint": "मेरे मॉडल में कोई मॉडल नहीं है। स्वचालित मोड NPATI रूटिंग इस्तेमाल करता है; AI प्रदाताओं में मॉडल जोड़ें।",
+      "noModelsHint": "मेरे मॉडल में कोई मॉडल नहीं है। स्वचालित मोड Npati रूटिंग इस्तेमाल करता है; AI प्रदाताओं में मॉडल जोड़ें।",
       "instructions": "निर्देश",
       "systemInstruction": "सिस्टम निर्देश",
       "promptGuidelines": "प्रॉम्प्ट दिशानिर्देश",

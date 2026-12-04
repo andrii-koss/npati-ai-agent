@@ -1,6 +1,6 @@
 import { PageGuideLink } from "./PageGuideLink";
 import { prefetchSettingsPage } from "./settings-prefetch";
-import { Link } from "react-router-dom";
+import { Link } from "react-router";
 import type { EmailAnalytics } from "./email-settings-types";
 
 export function EmailSettingsHeroHeader({

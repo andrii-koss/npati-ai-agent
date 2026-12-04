@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import React, { act } from "react";
 import { createRoot } from "react-dom/client";
-import { MemoryRouter, useLocation } from "react-router-dom";
+import { MemoryRouter, useLocation } from "react-router";
 import { expect, it } from "vitest";
 import { useLinkedBusiness } from "../linked-business";
 import type { WorkspaceOverview } from "../business-workspace-shared";

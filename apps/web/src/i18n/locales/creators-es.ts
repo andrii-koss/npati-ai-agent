@@ -1,0 +1,75 @@
+import type { CreatorsSchema } from "../schema/creators";
+import { cabinetEs, settingsCardEs } from "./creators-cabinet-es";
+
+export const creatorsEs: CreatorsSchema = {
+  settingsCard: settingsCardEs,
+  cabinet: cabinetEs,
+  common: { kicker: "Creator Program", back: "Volver", loading: "Cargando", retry: "Reintentar", unavailable: "El Creator Program no está disponible en esta instalación.", loadFailed: "No se pudo cargar tu estado en el Creator Program." },
+  apply: {
+    title: "Solicitud al Creator Program",
+    intro: "Cuéntanos sobre tu canal. Una persona revisa cada solicitud; nada se concede automáticamente.",
+    signInTitle: "Inicia sesión para solicitar",
+    signInText: "Las solicitudes están vinculadas a tu cuenta de Npati. Después de iniciar sesión vuelves a este formulario.",
+    signIn: "Iniciar sesión con Npati",
+    formTitle: "Tu solicitud",
+    required: "Obligatorio",
+    fields: {
+      displayName: "Nombre de creador o del canal", displayNameHint: "El nombre con el que te conoce tu audiencia.",
+      email: "Correo electrónico", emailHint: "De tu cuenta de Npati. Te escribiremos a esta dirección sobre tu solicitud.",
+      platform: "Plataforma principal", platformYoutube: "YouTube",
+      channelUrl: "URL del canal", channelUrlHint: "Por ejemplo, https://www.youtube.com/@yourchannel",
+      language: "Idioma del contenido", topic: "Tema", topicHint: "Por ejemplo: pequeñas empresas, programación, productividad.",
+      about: "¿Qué piensas crear?", aboutHint: "Unas frases sobre los vídeos que planeas con Npati Agent (de 20 a 1000 caracteres).",
+    },
+    youtube: {
+      title: "Conectar el canal de YouTube",
+      text: "Conectarlo demuestra que gestionas el canal. Npati solo lee datos públicos del canal y no guarda ningún token de Google.",
+      connectAfter: "Conectar mi canal de YouTube con Google justo después de enviar",
+      notConfigured: "La conexión con YouTube aún no está disponible. Una persona revisará tu canal.",
+      googleNotice: "Google te pedirá confirmar el acceso de solo lectura. Hasta que Google termine de verificar la app de Npati, puede mostrar una advertencia; puedes detenerte en cualquier momento.",
+    },
+    consent: {
+      terms: "Acepto los términos del Creator Program, incluida la obligación de indicar en mi contenido los beneficios que recibo.",
+      termsLink: "Leer los términos",
+      privacy: "He leído el aviso de privacidad sobre cómo se usan los datos de mi solicitud.",
+      privacyLink: "Aviso de privacidad",
+    },
+    submit: "Enviar solicitud", submitting: "Enviando", openingGoogle: "Abriendo Google para confirmar tu canal",
+    invalid: {
+      displayName: "Escribe tu nombre de creador o del canal.", contentLanguage: "Elige el idioma de tu contenido.", contentTopic: "Escribe el tema de tu contenido.",
+      channelUrl: "Escribe la dirección de tu canal o perfil en la plataforma elegida.",
+      about: "Describe el contenido que planeas en 20 a 1000 caracteres.", acceptTerms: "Acepta los términos del Creator Program para enviar la solicitud.",
+      acceptPrivacy: "Confirma que has leído el aviso de privacidad.",
+    },
+    errors: {
+      generic: "No se pudo enviar la solicitud. Inténtalo de nuevo.", network: "Sin conexión con Npati. Revisa tu conexión e inténtalo de nuevo.",
+      EMAIL_NOT_VERIFIED: "Primero confirma tu correo en npati.com y luego vuelve a enviar la solicitud.",
+      TERMS_OUTDATED: "Los términos cambiaron mientras rellenabas el formulario. Recarga la página para verlos.",
+      APPLICATION_EXISTS: "Ya tienes una solicitud en revisión.", ALREADY_APPROVED: "Ya eres un creador aprobado.",
+      REAPPLY_COOLDOWN: "Podrás volver a solicitar después del {{date}}.", CREATOR_ACCESS_REVOKED: "Se revocó el acceso de creador para esta cuenta.",
+      CREATOR_PROGRAM_DISABLED: "El Creator Program no acepta solicitudes en este momento.", ACCOUNT_NOT_ACTIVE: "Esta cuenta no puede enviar solicitudes.",
+      INVALID_CHANNEL: "Revisa la dirección del canal.", RATE_LIMITED: "Demasiados intentos. Espera un poco e inténtalo de nuevo.",
+    },
+    existing: {
+      title: "Tu solicitud", pending: "Tu solicitud está en revisión. Te escribiremos cuando una persona la haya visto.",
+      approved: "Eres un creador aprobado.", cooldown: "Podrás volver a solicitar después del {{date}}.",
+      revoked: "Se revocó el acceso de creador para esta cuenta.", disabled: "El Creator Program no acepta solicitudes en este momento.", open: "Abrir ajustes de creador",
+    },
+  },
+  status: {
+    title: "Creator Program", intro: "El estado de tu solicitud y tu canal conectado.", application: "Solicitud", submittedOn: "Enviada el {{date}}",
+    states: { pending: "En revisión", approved: "Aprobada", rejected: "No aprobada", withdrawn: "Retirada" },
+    pendingText: "Una persona revisa tu solicitud. Nada cambia en tu plan hasta que se apruebe.",
+    rejectedReason: "Motivo: {{reason}}", none: "Aún no has enviado una solicitud.", apply: "Solicitar el Creator Program",
+    applied: "Solicitud enviada. Estado: en revisión.", youtubeTitle: "Canal de YouTube", youtubeConnected: "Conectado",
+    youtubeNone: "Todavía no hay ningún canal conectado.", youtubeConnect: "Conectar el canal de YouTube",
+    youtubeNotConfigured: "La conexión con YouTube aún no está disponible. Una persona revisará tu canal.",
+    youtubeReturned: "Tu canal de YouTube está conectado.", youtubeFailed: "El canal de YouTube no se conectó.",
+    youtubeReasons: {
+      access_denied: "Cancelaste la confirmación en Google.", invalid_state: "El enlace de confirmación caducó. Empieza de nuevo.",
+      channel_taken: "Este canal está conectado a otra cuenta.", too_many_channels: "Has conectado el número máximo de canales.",
+      no_channel: "Esta cuenta de Google no tiene canal de YouTube.", not_configured: "La conexión con YouTube aún no está disponible.",
+      not_allowed: "Esta cuenta no puede conectar un canal ahora.", google_error: "Google no confirmó el acceso. Inténtalo de nuevo.",
+    },
+  },
+};

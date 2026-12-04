@@ -4,18 +4,36 @@ export const business = {
   "aiMarketplace": {
     "eyebrow": "設定 · AI",
     "title": "AIプロバイダー",
-    "description": "AIプロバイダーに接続し、NPATI Agentが使用できるモデルを選択します。",
+    "description": "AIプロバイダーに接続し、Npati Agentが使用できるモデルを選択します。",
     "stats": {
       "providersAvailable": "利用可能なプロバイダー",
       "modelsAvailable": "利用可能なモデル",
       "providersConnected": "接続済みのプロバイダー",
       "modelsAdded": "追加済みのモデル"
     },
+    "usage": {
+      "requestsToday": "今日のリクエスト",
+      "requestsWeek": "今週のリクエスト",
+      "tokensMonth": "今月のトークン",
+      "costMonth": "今月のコスト",
+      "unpriced": "価格未設定のモデルへのリクエスト {{count}} 件"
+    },
+    "health": {
+      "label": "モデルの状態",
+      "healthy": "利用可能",
+      "degraded": "不安定",
+      "rateLimited": "レート制限中",
+      "modelLocked": "一時停止中",
+      "authFailed": "キーが拒否されました",
+      "providerDown": "プロバイダー停止中",
+      "connectionBlocked": "接続がブロックされています",
+      "unknown": "状態不明"
+    },
     "routing": {
       "kicker": "AIモード",
       "manualTitle": "モデルを手動選択",
       "autoTitle": "自動AI",
-      "manualDesc": "NPATIは「マイモデル」で選択したモデルのみを使用します。",
+      "manualDesc": "Npatiは「マイモデル」で選択したモデルのみを使用します。",
       "autoDesc": "Npatiルート：{{route}}",
       "automatic": "自動",
       "recommended": "推奨",
@@ -48,7 +66,7 @@ export const business = {
       "heading": "マイモデル",
       "addedCount": "{{count}} 件追加済み",
       "emptyTitle": "モデルはまだ追加されていません。",
-      "emptyDesc": "プロバイダーに接続し、モデルを閲覧して、NPATIで使用するものを追加してください。",
+      "emptyDesc": "プロバイダーに接続し、モデルを閲覧して、Npatiで使用するものを追加してください。",
       "defaultBadge": "既定",
       "setDefault": "既定に設定",
       "remove": "削除"
@@ -65,7 +83,7 @@ export const business = {
       "noFoundDesc": "別の検索やフィルターをお試しください。",
       "exploreProviders": "プロバイダーを探す",
       "engineUnavailable": "AIエンジンを利用できません",
-      "engineErrorPrefix": "現在NPATI Agentはプロバイダーを読み込めません。",
+      "engineErrorPrefix": "現在Npati Agentはプロバイダーを読み込めません。",
       "retry": "再試行",
       "loadingProviders": "プロバイダーを読み込み中…"
     },
@@ -193,7 +211,7 @@ export const business = {
       "noModelsTitle": "モデルが返されませんでした。",
       "noModelsDescConnected": "モデルを更新するか、プロバイダーの接続を確認してください。",
       "noModelsDescNotConnected": "このプロバイダーに接続して、利用可能なモデルを取得してください。",
-      "addToNpati": "NPATIに追加",
+      "addToNpati": "Npatiに追加",
       "added": "追加済み",
       "connectFirst": "まず接続してください",
       "connectionHealthy": "接続は正常です",
@@ -225,7 +243,7 @@ export const business = {
       "openProviderSignIn": "プロバイダーのサインインを開く ↗",
       "openProviderDoc": "プロバイダーのドキュメントを開く ↗",
       "optional": "任意",
-      "notConfiguredRuntime": "現在のNPATI実行環境ではこのプロバイダーを設定できません。",
+      "notConfiguredRuntime": "現在のNpati実行環境ではこのプロバイダーを設定できません。",
       "readyToConnect": "接続準備完了",
       "credentialsRequired": "認証情報が必要です",
       "loginRequired": "サインインが必要です",
@@ -236,7 +254,7 @@ export const business = {
     },
     "oauthCallback": {
       "completing": "プロバイダーの接続を完了中…",
-      "missingCode": "コールバックにフローまたは認証コードがありません。NPATIに戻り、コールバックURLを貼り付けてください。",
+      "missingCode": "コールバックにフローまたは認証コードがありません。Npatiに戻り、コールバックURLを貼り付けてください。",
       "success": "接続しました",
       "failed": "OAuth接続に失敗しました",
       "closeWindow": "このウィンドウを閉じてAIプロバイダーマーケットプレイスに戻れます。",
@@ -246,12 +264,12 @@ export const business = {
   "businessSettings": {
     "eyebrow": "設定 · ビジネス",
     "title": "ビジネスプロフィール",
-    "description": "NPATIがチャットや提案で使用するビジネスプロフィール、市場、顧客層、業務情報を管理します。",
+    "description": "Npatiがチャットや提案で使用するビジネスプロフィール、市場、顧客層、業務情報を管理します。",
     "newBusinessTitle": "新しいビジネス",
     "newBusinessCopy": "ビジネスプロフィールを手動で作成します。すべての項目は後で更新できます。",
     "editDraftCopy": "このビジネスアイデアの保存済み情報を編集します。",
-    "editCopy": "NPATIが使用するビジネス情報を正確かつ完全に保ちます。",
-    "loadingCopy": "NPATIがチャットや提案で使用するビジネス情報を管理します。",
+    "editCopy": "Npatiが使用するビジネス情報を正確かつ完全に保ちます。",
+    "loadingCopy": "Npatiがチャットや提案で使用するビジネス情報を管理します。",
     "notFoundError": "このビジネスは存在しないか、現在のユーザーでは利用できません。",
     "backToSettings": "設定に戻る",
     "backToProfiles": "ビジネスプロフィールに戻る",
@@ -261,7 +279,7 @@ export const business = {
       "businessProfiles": "ビジネスプロフィール",
       "allActiveDesc": "有効なプロフィールと下書きすべて",
       "activeBusinesses": "有効なビジネス",
-      "readyToUse": "NPATI Agentで利用可能",
+      "readyToUse": "Npati Agentで利用可能",
       "setupDrafts": "設定の下書き",
       "awaitingCompletion": "完了待ちのプロフィール",
       "currentContext": "現在のコンテキスト",
@@ -274,7 +292,7 @@ export const business = {
     },
     "empty": {
       "title": "ビジネスプロフィールはまだありません",
-      "description": "最初のビジネスプロフィールを作成し、適切な提案に必要な情報をNPATIに提供しましょう。"
+      "description": "最初のビジネスプロフィールを作成し、適切な提案に必要な情報をNpatiに提供しましょう。"
     },
     "card": {
       "setupDraft": "設定の下書き",
@@ -301,7 +319,7 @@ export const business = {
     },
     "form": {
       "sectionTitle": "ビジネスプロフィール",
-      "sectionDesc": "適切な提案ができるよう、十分な情報をNPATIに提供してください。後で調整できます。",
+      "sectionDesc": "適切な提案ができるよう、十分な情報をNpatiに提供してください。後で調整できます。",
       "businessName": "ビジネス名",
       "businessNamePlaceholder": "ビジネス名",
       "optionalForNow": "現時点では任意",
@@ -503,7 +521,7 @@ export const business = {
     "runtime": {
       "kicker": "実行環境",
       "title": "タスクを委任",
-      "subtitle": "メインエージェントがA2Aで計画し、NPATI自動、パイプライン、融合で実行します。",
+      "subtitle": "メインエージェントがA2Aで計画し、Npati自動、パイプライン、融合で実行します。",
       "taskPlaceholder": "AI会社にタスクを依頼してください（例：競合の提案を調査し、理想の顧客像を整理してマーケティング計画を作成）...",
       "executionMode": "実行モード：",
       "autoMode": "メインエージェントによる自動選択",
@@ -539,7 +557,7 @@ export const business = {
     "knowledge": {
       "kicker": "コンテキスト",
       "title": "会社ナレッジ",
-      "subtitle": "非公開のMinIO文書、NPATIの埋め込みと再ランキング。",
+      "subtitle": "非公開のMinIO文書、Npatiの埋め込みと再ランキング。",
       "documentsTitle": "ナレッジ文書",
       "uploadDoc": "ドキュメントをアップロード",
       "uploading": "アップロード中...",
@@ -597,11 +615,11 @@ export const business = {
       "description": "説明",
       "ai": "AI",
       "model": "モデル",
-      "autoNpati": "自動  -  NPATI",
+      "autoNpati": "自動  -  Npati",
       "fallbackModel": "代替モデル",
       "loadingModels": "接続済みのモデルを読み込み中...",
       "couldNotLoadModels": "接続済みのモデルを読み込めませんでした：",
-      "noModelsHint": "マイモデルにモデルがありません。自動モードではNPATIのルーティングを使用します。AIプロバイダーからモデルを追加してください。",
+      "noModelsHint": "マイモデルにモデルがありません。自動モードではNpatiのルーティングを使用します。AIプロバイダーからモデルを追加してください。",
       "instructions": "指示",
       "systemInstruction": "システム指示",
       "promptGuidelines": "プロンプトの指針",

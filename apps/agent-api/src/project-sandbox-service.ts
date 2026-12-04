@@ -1,6 +1,6 @@
 import { TerminalSecretReference, ProcessWorkspaceSnapshot, TerminalRequest, TerminalLimits, defaultTerminalLimits } from "./project-terminal-contracts";
 export { TerminalSecretReference, ProcessWorkspaceSnapshot, TerminalRequest, TerminalLimits, defaultTerminalLimits } from "./project-terminal-contracts";
-import { codeSearchTypeArguments } from "./code-search-types";
+import { buildSandboxSearchCommand, type SandboxSearchRequest } from "./project-sandbox-search";
 import { executeCancellableSandboxCommand } from "./cancellable-sandbox-command";
 import { hasQuotedCredential } from "./workspace-protected-content";
 import { projectRuntimeCommandPort } from "./shared-project-runtime-provider";
@@ -9,7 +9,7 @@ import type { PatchMutation } from "./code-patch-transaction";
 import { parseCodeSearchOutput } from "./code-search-output";
 import { commandChangesNothing } from "./code-shell-read-only";
 import { SandboxSyncStates, liveOutputLines, withoutRuntimeNoise } from "./project-sandbox-sync";
-import { normalizeWorkspacePath } from "./code-tools-path";
+import { AstroBuildReceipts, astroBuildArtifactProbe } from "./project-astro-build";
 import { createHash, randomUUID } from "node:crypto";
 import type { AuthContext, Project, WorkspaceStore } from "@npati/workspace";
 import { ProjectFileError, safeProjectPath, type ProjectMountRequest, type ProjectWorkspace } from "./project-workspace";
@@ -285,6 +285,7 @@ export class ProjectSandboxService {
     return { project: { ...project, sandboxId }, scope, sandboxId, mount };
   }
   private readonly syncStates = new SandboxSyncStates();
+  private readonly astroBuilds = new AstroBuildReceipts();
   private async upload(ctx: AuthContext, project: Project, scope: SandboxScope, sandboxId: string, mount: ProjectMountRequest | null) {
     /**
      * C15: nothing is uploaded into a mounted workspace. The container's `/workspace` **is** the canonical
@@ -322,7 +323,19 @@ export class ProjectSandboxService {
     const { files, manifest, unchanged } = this.workspace.withFileLease ? await this.workspace.withFileLease(ctx, project.companyId, project.id, capture) : await capture();
     const originals = new Map(files.map((file) => [file.path, file]));
     if (unchanged) return originals;
-    await this.provider.uploadFiles(scope, sandboxId, files);
+    // Sandbox audit 2026-11-24, stage 4: a sandbox that holds the previous upload receives only what changed since,
+    // with every path the project keeps and the ones it deleted. Its first upload is the whole project.
+    const previous = this.syncStates.fresh(sandboxId);
+    if (previous) {
+      const changed = files.filter((file) => {
+        const before = previous.files.get(file.path);
+        return !before || before.content !== file.content || before.encoding !== file.encoding;
+      });
+      const removed = [...previous.files.keys()].filter((path) => !originals.has(path));
+      await this.provider.uploadFiles(scope, sandboxId, changed, { keep: [...originals.keys()], removed });
+    } else {
+      await this.provider.uploadFiles(scope, sandboxId, files);
+    }
     this.syncStates.remember(sandboxId, manifest, originals);
     return originals;
   }
@@ -422,10 +435,17 @@ export class ProjectSandboxService {
       const runPrepared = async () => {
       const originals = await this.upload(ctx, ready.project, ready.scope, sandboxId, ready.mount);
       if (beforeStart) await beforeStart({ sandboxId, mounted: !!ready.mount, files: [...originals.values()].map((file) => ({ path: file.path, revision: file.revision!, hash: createHash("sha256").update(file.content).digest("hex") })) });
-      commandDispatched = true;
-      const raw = startProcess
-        ? await this.provider.startProcess(ready.scope, sandboxId, command, { timeoutMs, outputLimitBytes: this.limits.outputLimitBytes, environment, cwd: normalized.cwd, ...(beforeStart ? { processId: request.processId } : {}) })
-        : withoutRuntimeNoise(await executeCancellableSandboxCommand(this.provider, ready.scope, sandboxId, command, { timeoutMs, outputLimitBytes: this.limits.outputLimitBytes, environment, cwd: normalized.cwd }, request.signal));
+      const readOnly = !startProcess && commandChangesNothing(normalized.executable, normalized.args, command);
+      const { raw, operation } = await this.astroBuilds.run({ sandboxId, command, cwd: normalized.cwd, readOnly, verification: request.captureFailure === true,
+        runId: request.runId, files: !startProcess && !ready.mount ? originals : undefined, environment, signal: request.signal,
+        probe: () => executeCancellableSandboxCommand(this.provider, ready.scope, sandboxId, astroBuildArtifactProbe, { timeoutMs: 5000, outputLimitBytes: 1024, cwd: "." }, request.signal),
+        dispatch: async () => {
+          commandDispatched = true;
+          return startProcess
+            ? this.provider.startProcess(ready.scope, sandboxId, command, { timeoutMs, outputLimitBytes: this.limits.outputLimitBytes, environment, cwd: normalized.cwd, ...(beforeStart ? { processId: request.processId } : {}) })
+            : withoutRuntimeNoise(await executeCancellableSandboxCommand(this.provider, ready.scope, sandboxId, command, { timeoutMs, outputLimitBytes: this.limits.outputLimitBytes, environment, cwd: normalized.cwd }, request.signal));
+        },
+      });
       execution = raw;
       const output = redactTerminalText(raw.stdout + (raw.stderr ? "\n" + raw.stderr : ""), secrets).slice(0, this.limits.outputLimitBytes);
       /**
@@ -438,7 +458,7 @@ export class ProjectSandboxService {
        * on them. The read-before-write `originals` map is therefore empty for a mounted project, and the
        * download below is the only place the distinction is observable.
        */
-      if (!startProcess && !ready.mount && !commandChangesNothing(normalized.executable, normalized.args, command)) await this.download(ctx, ready.project, ready.scope, sandboxId, originals, secrets);
+      if (commandDispatched && !startProcess && !ready.mount && !readOnly) await this.download(ctx, ready.project, ready.scope, sandboxId, originals, secrets);
       const commandKind = decision.reason === "Install dependencies inside sandbox" ? "install" : normalized.args.includes("build") ? "build" : startProcess ? "preview" : "command";
       const failureCode = raw.status === "timed_out" ? "command_timeout" : raw.exitCode === 127 ? "command_not_found" : commandKind === "install" ? "install_failed" : commandKind === "build" ? "build_failed" : commandKind === "preview" ? "preview_start_failed" : "command_failed";
       const detailLimit = commandKind === "build" ? 6000 : 1200;
@@ -446,7 +466,7 @@ export class ProjectSandboxService {
       const detail = diagnostic.length > detailLimit ? diagnostic.slice(0, detailLimit / 2) + "\n[output truncated]\n" + diagnostic.slice(-detailLimit / 2) : diagnostic;
       const failureMessage = raw.status === "timed_out" ? "Sandbox command timed out" : commandKind === "install" ? `Dependency install failed${detail ? `: ${detail}` : ""}` : commandKind === "build" ? `Build command failed${detail ? `: ${detail}` : ""}` : commandKind === "preview" ? `Preview server failed to start${detail ? `: ${detail}` : ""}` : `Sandbox command failed${detail ? `: ${detail}` : ""}`;
       terminalEventAttempted = true;
-      await this.events.append(ctx, companyId, request.projectId, { runId: request.runId, agentId: request.agentId, sandboxId, processId: raw.processId, commandSummary: decision.requiresApproval ? "Approved command (" + createHash("sha256").update(command).digest("hex").slice(0, 12) + ")" : redactTerminalText(command, secrets), riskLevel: decision.level, status: raw.status, exitCode: raw.exitCode, output, durationMs: raw.durationMs, errorCode: ["failed", "timed_out"].includes(raw.status) ? failureCode : undefined });
+      await this.events.append(ctx, companyId, request.projectId, { runId: request.runId, agentId: request.agentId, sandboxId, processId: raw.processId, commandSummary: operation ?? (decision.requiresApproval ? "Approved command (" + createHash("sha256").update(command).digest("hex").slice(0, 12) + ")" : redactTerminalText(command, secrets)), riskLevel: decision.level, status: raw.status, exitCode: raw.exitCode, output, durationMs: raw.durationMs, errorCode: ["failed", "timed_out"].includes(raw.status) ? failureCode : undefined });
       if (raw.status !== "completed" && !startProcess && (!request.captureFailure || raw.exitCode === 127)) {
         throw Object.assign(new SandboxProviderError(failureCode, failureMessage, raw.status === "timed_out" ? 504 : 409, stepOf(decision), tool, false), {
           details: { exitCode: raw.exitCode, status: raw.status, durationMs: raw.durationMs },
@@ -461,6 +481,7 @@ export class ProjectSandboxService {
     } catch (error) {
       executionFailed = true;
       this.syncStates.forget(sandboxId);
+      this.astroBuilds.forget(sandboxId);
       if (commandDispatched && !terminalEventAttempted) {
         const errorCode = error instanceof SandboxProviderError || error instanceof ProjectFileError ? error.code : "sandbox_execution_failed";
         await this.events.append(ctx, companyId, request.projectId, { runId: request.runId, agentId: request.agentId, sandboxId,
@@ -566,53 +587,14 @@ export class ProjectSandboxService {
   async search(
     ctx: AuthContext,
     companyId: string,
-    request: {
-      projectId: string;
-      query: string;
-      path?: string;
-      maxResults?: number;
-      timeoutMs?: number;
-      glob?: string;
-      type?: string;
-      ignoreCase?: boolean;
-      fixedStrings?: boolean;
-      contextLines?: number;
-    },
+    request: SandboxSearchRequest,
   ): Promise<{ matches: Array<{ path: string; line: number; text: string; context?: Array<{ line: number; text: string }> }>; truncated: boolean; engine?: "ripgrep" }> {
     await this.agent(ctx, companyId, "system", "project.terminal.exec");
     const project = await this.project(ctx, companyId, request.projectId);
     this.touch(ctx, project);
-
-    if (typeof request.query !== "string" || !request.query.trim()) {
-      return { matches: [], truncated: false };
-    }
-    const maxResults = Math.max(1, Math.min(request.maxResults ?? 200, 1000));
-    const timeoutMs = Math.max(1000, Math.min(request.timeoutMs ?? 15_000, 60_000));
-
-    let target = ".";
-    if (request.path && request.path !== ".") {
-      const safe = safeProjectPath(request.path);
-      target = `./${safe.replace(/^\.?\/+/, "")}`;
-    }
-
-    const b64Query = Buffer.from(request.query, "utf8").toString("base64");
-    const flags: string[] = ["--json", "--line-number", "--no-heading", "--color=never", "--no-require-git", `--max-count ${maxResults}`];
-    if (request.ignoreCase) flags.push("-i");
-    if (request.fixedStrings) flags.push("-F");
-    if (request.contextLines && request.contextLines > 0) {
-      flags.push(`-C ${Math.max(0, Math.min(10, request.contextLines))}`);
-    }
-    if (request.glob !== undefined) {
-      const glob = normalizeWorkspacePath(request.glob, { tool: "code.fs.grep", allowGlob: true, maxLength: 256 });
-      flags.push("--glob '" + glob.replace(/'/g, "'\\''") + "'");
-    }
-    if (request.type !== undefined) {
-      if (!/^[a-zA-Z0-9_-]+$/.test(request.type)) throw new SandboxProviderError("invalid_search_options", "Invalid file type filter", 400);
-      for (const [flag, value] of codeSearchTypeArguments(request.type)) flags.push(flag + " '" + value + "'");
-    }
-
-    const quotedTarget = "'" + target.replace(/'/g, "'\\''") + "'";
-    const command = `QUERY="$(printf '%s' "${b64Query}" | base64 -d)" && rg ${flags.join(" ")} -e "$QUERY" -- ${quotedTarget}`;
+    const search = buildSandboxSearchCommand(request);
+    if (!search) return { matches: [], truncated: false };
+    const { command, maxResults, timeoutMs } = search;
 
     const ready = await this.ensure(ctx, project);
     await this.upload(ctx, ready.project, ready.scope, ready.sandboxId, ready.mount);

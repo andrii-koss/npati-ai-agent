@@ -1234,9 +1234,6 @@
 .code-builtin-drawer .code-agent-avatar.large img {
   padding: 4px;
 }
-.code-agents-catalog .my-model-row {
-  grid-template-columns: auto minmax(160px, 1fr) auto auto auto;
-}
 .code-agents-catalog .code-agent-manage {
   display: inline-flex;
   align-items: center;
@@ -1305,17 +1302,6 @@
   min-width: 0;
 }
 @media (max-width: 640px) {
-  .code-agents-catalog .my-model-row {
-    grid-template-columns: auto minmax(0, 1fr);
-  }
-  .code-agents-catalog .my-model-row > .ai-badge {
-    justify-self: start;
-    grid-column: 2;
-  }
-  .code-agents-catalog .my-model-row > .code-agent-manage {
-    grid-column: 2;
-    justify-self: start;
-  }
   .code-agent-settings .code-flags,
   .code-agent-settings .code-images,
   .code-agent-settings .code-limits {

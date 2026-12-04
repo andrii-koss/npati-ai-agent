@@ -2,6 +2,9 @@ import { companyFields, agentFields, toolIds, agentFieldAliases, compactKey, nor
 import { actionSignals } from "./workspace-chat-signals";
 import { assertRequestedBusinessLink } from "./company-business-link";
 import { createHash } from "node:crypto";
+import { PlanResourceLimitError } from "@npati/workspace";
+import { chatBillingMessage } from "./chat-billing-notice";
+import { findBillingError } from "./billing/billing-service";
 import type { AuthContext, Company, CompanyAgent, CompanyAgentInput, CompanyInput, WorkspaceStore } from "@npati/workspace";
 import { companyChatCopy, detectCompanyChatLanguage, insertCompanyName, isLocalizedCompanyManagementRequest, type CompanyChatLanguage } from "./company-chat-i18n";
 import { defaultLocalizedAgentProfiles } from "./company-agent-profile-i18n";
@@ -628,6 +631,7 @@ For update, include only fields that should change. To change only agents, use a
       let company: Company | undefined;
       let actualAction = directive.action;
       let alreadyExisted = false;
+      const agentLimit = directive.action === "create" ? await store.planResourceLimit?.(auth, "agents") ?? null : null;
       if (directive.action === "create") {
         if (!String(companyPatch.name ?? "").trim()) {
           const language = detectCompanyChatLanguage(options.requestMessage ?? "");
@@ -665,6 +669,8 @@ For update, include only fields that should change. To change only agents, use a
           }
         }
         if (!company) {
+          const requestedAgents = (directive.agents ?? []).filter(operation => operation.action === "create").length;
+          if (agentLimit !== null && agentLimit > 0 && requestedAgents > agentLimit) throw new PlanResourceLimitError("agents", agentLimit, 0);
           company = await store.createCompany(auth, companyPatch as CompanyInput, `chat-company:${key}`);
           changed = true;
         }
@@ -703,7 +709,9 @@ For update, include only fields that should change. To change only agents, use a
       const parentChanges: Array<{ childId: string; parentId?: string | null; parentName?: string | null }> = [];
       const labels = companyChatCopy(options.requestMessage, options.responseLanguage);
       const defaultAgentName = labels.mainAgent.charAt(0).toLocaleUpperCase() + labels.mainAgent.slice(1);
-      const operations = directive.agents?.length ? directive.agents : directive.action === "create" ? [{ action: "create" as const, fields: {
+      const operations = directive.action === "create" && agentLimit === 0
+        ? (directive.agents ?? []).filter(operation => operation.action !== "create")
+        : directive.agents?.length ? directive.agents : directive.action === "create" ? [{ action: "create" as const, fields: {
         name: defaultAgentName,
         role: defaultAgentName,
         description: `${labels.agents}: ${company.name}`,
@@ -757,7 +765,7 @@ For update, include only fields that should change. To change only agents, use a
         await store.setCompanyAgentParent(auth, company.id, parent.childId, parentAgent?.id ?? null);
         changed = true;
       }
-      if (directive.mainAgentId !== undefined || directive.mainAgentName !== undefined) {
+      if ((agentLimit !== 0 || ![directive.mainAgentId, directive.mainAgentName].some(Boolean)) && (directive.mainAgentId !== undefined || directive.mainAgentName !== undefined)) {
         requestedMain = directive.mainAgentId === null || directive.mainAgentName === null ? undefined : findAgent(agents, directive.mainAgentId, directive.mainAgentName);
       }
       if (!requestedMain && directive.action === "create") requestedMain = agents[0];
@@ -767,12 +775,14 @@ For update, include only fields that should change. To change only agents, use a
         changed = true;
       } else company = latest;
       const aiResponse = text.replace(/```company-action\s*[\s\S]*?```/gi, "").trim();
-      const cleanText = options.preserveResponseText && aiResponse
+      const cleanText = options.preserveResponseText && aiResponse && !(directive.action === "create" && agentLimit === 0)
         ? aiResponse
         : (alreadyExisted ? insertCompanyName(labels.alreadyExists, safeMarkdown(company.name)) + "\n\n" : "") + companyResultMessage(actualAction, company, agents, options.requestMessage, options.responseLanguage);
       return { cleanText, companyAction: { action: actualAction, companyId: company.id, companyName: company.name, agentCount: agents.length, ...confirmedAgent } };
     } catch (error) {
       options.onError?.(error);
+      const billing = findBillingError(error);
+      if (billing) return { cleanText: chatBillingMessage(billing, options.responseLanguage ?? detectCompanyChatLanguage(options.requestMessage ?? "")) };
       if (error instanceof NamedCompanyNotFoundError) {
         const language = options.responseLanguage ?? detectCompanyChatLanguage(options.requestMessage ?? "");
         return { cleanText: namedCompanyNotFoundCopy[language].replace("{name}", safeMarkdown(error.companyName)) };

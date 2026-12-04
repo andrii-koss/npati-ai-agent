@@ -1,4 +1,4 @@
-import { isChatCapableModel, type AIModelSummary, type ModelInfo, type OmniRouteMarketplace } from "@npati/omniroute-adapter";
+import { currentOmniRouteCredential, isChatCapableModel, type AIModelSummary, type ModelInfo, type OmniRouteMarketplace } from "@npati/omniroute-adapter";
 
 /** Models eligible for the chat inference interface, ordered by user preference. */
 export function chatInferenceCandidates(
@@ -43,11 +43,13 @@ export async function confirmedVisionInferenceCandidates(
     .filter((id): id is string => !!id && confirmed.has(id));
 }
 
-/** The confirmed vision model of a connected provider that receives image bytes, or undefined when there is none. */
+/** The eligible Auto vision model or a confirmed vision model from the account?s own connected providers. */
 export async function resolveConfirmedVisionModel(
   configured: Array<string | null | undefined>, added: AIModelSummary[],
   catalog?: Pick<OmniRouteMarketplace, "models" | "provider">,
 ): Promise<string | undefined> {
+  const autoCandidates = currentOmniRouteCredential()?.resolveAutoCandidates;
+  if (autoCandidates) return (await autoCandidates({ vision: true }))[0];
   if (!catalog) return undefined;
   for (const id of await confirmedVisionInferenceCandidates(configured, added, catalog)) {
     const providerId = added.find(model => model.id === id)?.providerId ?? id.split("/")[0]!;

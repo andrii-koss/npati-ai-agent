@@ -75,7 +75,7 @@ export const workspace = {
     },
     "empty": {
       "noGoalsTitle": "Henüz hedef yapılandırılmadı",
-      "noGoalsDesc": "NPATI ajanlarının otonom yürütme ve sohbet önerilerinde öncelik vermesi için somut işletme sonuçları, metrik hedefleri veya stratejik kilometre taşları tanımlayın.",
+      "noGoalsDesc": "Npati ajanlarının otonom yürütme ve sohbet önerilerinde öncelik vermesi için somut işletme sonuçları, metrik hedefleri veya stratejik kilometre taşları tanımlayın.",
       "createFirstGoal": "+ İlk hedefi oluştur",
       "noMatchingTitle": "Eşleşen hedef yok",
       "noMatchingDesc": "Aradığınızı bulmak için arama terimlerini veya filtre seçimini değiştirmeyi deneyin.",
@@ -272,9 +272,9 @@ export const workspace = {
     },
     "services": {
       "omniroute": {
-        "name": "NPATI yapay zekâ yönlendirmesi",
-        "desc": "A2A koordinasyonu, birleşik yönlendirme, birleştirme, işlem hattı ve gömme motoru (v3.8.52).",
-        "details": "v3.8.52 çekirdeği",
+        "name": "Npati yapay zekâ yönlendirmesi",
+        "desc": "A2A koordinasyonu, birleşik yönlendirme, birleştirme, işlem hattı ve gömme motoru (v3.8.54).",
+        "details": "v3.8.54 çekirdeği",
         "versionPrefix": "Sürüm"
       },
       "postgres": {
@@ -298,12 +298,12 @@ export const workspace = {
         "details": "Başsız çalışan havuzu"
       },
       "coreBackend": {
-        "name": "NPATI çekirdek arka ucu",
+        "name": "Npati çekirdek arka ucu",
         "desc": "Kimlik doğrulama, kullanıcı hesapları ve faturalandırma için tek güvenilir veri kaynağı.",
         "details": "API ağ geçidi etkin"
       },
       "cloudHub": {
-        "name": "NPATI bulut merkezi",
+        "name": "Npati bulut merkezi",
         "desc": "İsteğe bağlı bulut katalog eşitlemesi ve paylaşılan model kayıt sistemi.",
         "details": "Yerel dağıtım için isteğe bağlı"
       }
@@ -313,7 +313,7 @@ export const workspace = {
     "eyebrow": "İşletme bağlamı ve bilgi",
     "backToSettings": "Ayarlara dön",
     "title": "İşletme belleği",
-    "heroCopy": "NPATI Agent'ın tüm sohbetlerde ve görevlerde kullandığı kalıcı bilgileri, doğrulanmış kitle profillerini, marka sesi kurallarını ve stratejik kararları düzenleyin.",
+    "heroCopy": "Npati Agent'ın tüm sohbetlerde ve görevlerde kullandığı kalıcı bilgileri, doğrulanmış kitle profillerini, marka sesi kurallarını ve stratejik kararları düzenleyin.",
     "addFactBtn": "+ Bellek bilgisi ekle",
     "addFactTitle": "Yeni bir işletme bilgisi veya karar ekleyin",
     "searchPlaceholder": "Belleği anahtar kelime, başlık, bilgi içeriği veya kaynağa göre ara...",
@@ -349,7 +349,7 @@ export const workspace = {
     },
     "empty": {
       "title": "Henüz kalıcı bellek öğesi yok",
-      "description": "İşletmeniz, hedef kitleniz, marka tonunuz veya alınan kararlarla ilgili temel bilgileri ekleyin. NPATI Agent bunları sohbet akıl yürütmesinde bilgi uydurmadan otomatik olarak hatırlar.",
+      "description": "İşletmeniz, hedef kitleniz, marka tonunuz veya alınan kararlarla ilgili temel bilgileri ekleyin. Npati Agent bunları sohbet akıl yürütmesinde bilgi uydurmadan otomatik olarak hatırlar.",
       "addFirstBtn": "+ İlk bilgiyi ekle"
     },
     "emptyFiltered": {
@@ -392,7 +392,7 @@ export const workspace = {
       "titleLabel": "Başlık *",
       "titlePlaceholder": "Ör. Ana hedef müşteri: Avrupa'daki B2B kurucuları",
       "contentLabel": "Bilgi içeriği / Yönergeler *",
-      "contentPlaceholder": "NPATI Agent'ın uyması gereken doğrulanmış bilgileri, sayıları, sınırları veya kuralları ayrıntılandırın...",
+      "contentPlaceholder": "Npati Agent'ın uyması gereken doğrulanmış bilgileri, sayıları, sınırları veya kuralları ayrıntılandırın...",
       "confidenceSection": "Güven düzeyi",
       "confidenceLabel": "Doğrulama düzeyi",
       "confidenceOptions": {
@@ -429,7 +429,7 @@ export const workspace = {
     "eyebrow": "Ayarlar · Beceriler",
     "backToSettings": "Ayarlara dön",
     "title": "Ajan becerileri",
-    "heroCopy": "NPATI Agent'ın istekleriniz için otomatik seçtiği yerleşik işletme yeteneklerini inceleyin.",
+    "heroCopy": "Npati Agent'ın istekleriniz için otomatik seçtiği yerleşik işletme yeteneklerini inceleyin.",
     "badgeBuiltin": "Yerleşik katalog",
     "stats": {
       "availableSkills": "kullanılabilir beceri",
@@ -465,7 +465,7 @@ export const workspace = {
       },
       "webResearch": {
         "name": "Web araştırması",
-        "desc": "Korumalı NPATI Web Research sınırı üzerinden kamuya açık web kaynaklarını arar ve okur."
+        "desc": "Korumalı Npati Web Research sınırı üzerinden kamuya açık web kaynaklarını arar ve okur."
       },
       "businessStartup": {
         "name": "İşletme başlangıcı",

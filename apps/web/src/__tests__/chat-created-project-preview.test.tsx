@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import React, { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { MemoryRouter } from "react-router-dom";
+import { MemoryRouter } from "react-router";
 import { afterEach, expect, it, vi } from "vitest";
 import type { DevelopmentProcess } from "@npati/shared";
 const mocks = vi.hoisted(() => ({ api: vi.fn() }));
@@ -9,6 +9,7 @@ vi.mock("../business-workspace-shared", async importOriginal => ({ ...await impo
 import { I18nProvider } from "../i18n";
 import { BusinessChatPage } from "../BusinessWorkspace";
 import { forgetChatOpen } from "../chat-open";
+import { QueryTestProvider } from "../query/test-utils";
 let root: Root | undefined;
 afterEach(async () => { if (root) await act(async () => root!.unmount()); forgetChatOpen(); document.body.innerHTML = ""; sessionStorage.clear(); vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 
@@ -49,7 +50,7 @@ it.each(["/c/chat", "/c/chat?company=company&project=empty"].flatMap(entry => [f
     return new Response("{}");
   }));
   const host = document.createElement("div"); document.body.append(host); root = createRoot(host);
-  await act(async () => { root!.render(<MemoryRouter initialEntries={[entry]}><I18nProvider><BusinessChatPage neutralChat initialConversationId="chat" /></I18nProvider></MemoryRouter>); await new Promise(resolve => setTimeout(resolve, 50)); });
+  await act(async () => { root!.render(<MemoryRouter initialEntries={[entry]}><QueryTestProvider><I18nProvider><BusinessChatPage neutralChat initialConversationId="chat" /></I18nProvider></QueryTestProvider></MemoryRouter>); await new Promise(resolve => setTimeout(resolve, 50)); });
   const triggers = [...host.querySelectorAll<HTMLElement>(".coding-preview-trigger")];
   const cardOf = (el: HTMLElement) => el.closest("article")?.textContent ?? "";
   expect(triggers.some(el => cardOf(el).includes("React + Vite"))).toBe(true);
@@ -84,7 +85,55 @@ it("offers no Preview while this chat's project is still being built", async () 
     return new Response(JSON.stringify({ isRunning: true }));
   }));
   const host = document.createElement("div"); document.body.append(host); root = createRoot(host);
-  await act(async () => { root!.render(<MemoryRouter initialEntries={["/c/chat"]}><I18nProvider><BusinessChatPage neutralChat initialConversationId="chat" /></I18nProvider></MemoryRouter>); await new Promise(resolve => setTimeout(resolve, 50)); });
+  await act(async () => { root!.render(<MemoryRouter initialEntries={["/c/chat"]}><QueryTestProvider><I18nProvider><BusinessChatPage neutralChat initialConversationId="chat" /></I18nProvider></QueryTestProvider></MemoryRouter>); await new Promise(resolve => setTimeout(resolve, 50)); });
   expect(host.querySelectorAll(".coding-preview-trigger")).toHaveLength(0);
   expect(host.textContent).not.toContain("Live Preview Running");
+});
+
+it.each(["data:image/png;base64,thumbnail", null])("waits for the saved creation reply before displaying Preview (thumbnail=%s)", async (thumbnail) => {
+  Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
+  Object.defineProperty(HTMLElement.prototype, "scrollIntoView", { configurable: true, value: vi.fn() });
+  Object.defineProperty(HTMLElement.prototype, "scrollTo", { configurable: true, value: vi.fn() });
+  const builder = processes[1]!;
+  const building = { ...builder, status: "running" as const, initialRunId: builder.runId, cardMessageId: "request" };
+  const completed = { ...building, status: "completed" as const, progress: [
+    { id: "closing-step", kind: "assistant_message" as const, stage: "planning", runId: "run", title: "The site is built.", at: "2026-11-01T09:41:58.000Z" },
+    { id: "finish", stage: "tool", tool: "code.finish", runId: "run", title: "Finishing", at: "2026-11-01T09:41:59.000Z" },
+  ] };
+  const pendingMessages = messages.slice(1, -1).map(message => message.role === "user" ? message : { ...message, projectCard: undefined });
+  const reply = messages.at(-1)!;
+  const saved = { ...completed, resultMessageId: reply.id, updatedAt: "2026-11-01T09:42:01.000Z" };
+  let finishRead!: (page: unknown) => void;
+  const page = new Promise(resolve => { finishRead = resolve; });
+  mocks.api.mockImplementation(async (url: string) => url.startsWith("/chat/development/processes") ? { processes: [building] }
+    : url === "/conversations/chat/messages" ? page : {});
+  let notify: (process: DevelopmentProcess) => void;
+  vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
+    if (url.startsWith("/api/chat/development/processes/stream")) return new Response(new ReadableStream({ start(controller) {
+      notify = process => controller.enqueue(new TextEncoder().encode(`event: change\ndata: ${JSON.stringify({ processes: [process] })}\n\n`));
+      init?.signal?.addEventListener("abort", () => controller.close(), { once: true });
+    } }));
+    if (url.startsWith("/api/chat/open")) return Response.json({ overview: null, conversation: { id: "chat", title: "", messages: pendingMessages, earlier: 0 }, company: null, chats: { items: [], more: false }, processes: [building] });
+    return Response.json({ isRunning: true });
+  }));
+  const host = document.createElement("div"); document.body.append(host); root = createRoot(host);
+  await act(async () => { root!.render(<MemoryRouter initialEntries={["/c/chat"]}><QueryTestProvider><I18nProvider><BusinessChatPage neutralChat initialConversationId="chat" /></I18nProvider></QueryTestProvider></MemoryRouter>); });
+
+  await act(async () => { notify(completed); });
+  expect(host.textContent).toContain("The site is built.");
+  expect(host.querySelector(".chat-project-preview-card")).toBeNull();
+
+  await act(async () => { notify(saved); });
+  expect(host.querySelector(".chat-project-preview-card")).toBeNull();
+
+  await act(async () => { finishRead({ messages: [...pendingMessages, reply], earlier: 0, projectThumbnails: { '["company","tasks"]': thumbnail } }); });
+  const card = host.querySelector(`[data-chat-reply-id="${reply.id}"] .chat-project-preview-card`);
+  expect([...host.querySelectorAll(".chat-project-preview-card")]).toEqual([card]);
+  expect(card?.querySelector(".chat-preview-card-thumbnail-img")?.getAttribute("src") ?? null).toBe(thumbnail);
+
+  // Further trace updates cannot move the card from the reply back to a progress row.
+  await act(async () => { notify({ ...saved, progress: [...saved.progress, {
+    id: "last-replay", kind: "assistant_message", stage: "planning", runId: "run", title: "Review passed.", at: "2026-11-01T09:42:10.000Z",
+  }] }); });
+  expect(host.querySelector(".chat-project-preview-card")).toBe(card);
 });

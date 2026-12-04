@@ -19,49 +19,108 @@ export interface RunnerAuthInput {
   /** Replay cache: nonce -> first seen timestamp. */
   seen: Map<string, number>;
   now?: number;
+  /** The request's method and path (with its query): a version 2 signature covers them. */
+  method?: string;
+  path?: string;
+  /** The secret before a rotation: requests signed with it are accepted until it is removed. */
+  previousSecret?: string;
+  /** Refuse version 1 signatures (body only), once every client signs version 2. */
+  requireV2?: boolean;
 }
 export type RunnerAuthResult = { ok: true } | { ok: false; status: number; code: string; message: string };
 
 const RUNNER_AUTH_WINDOW_MS = 30_000;
 const RUNNER_NONCE_PATTERN = /^[0-9a-f-]{36}$/i;
 const RUNNER_SIGNATURE_PATTERN = /^[0-9a-f]{64}$/i;
+/** Header that marks a version 2 signature. */
+export const RUNNER_SIGNATURE_VERSION_HEADER = "x-npati-signature-version";
 
 function firstHeader(value: string | string[] | undefined): string {
   return Array.isArray(value) ? (value[0] ?? "") : (value ?? "");
 }
 
+const UNAUTHORIZED: RunnerAuthResult = { ok: false, status: 401, code: "unauthorized", message: "Invalid runner authentication" };
+
 /**
- * Verifies a runner request. Identical rules to `/v1/sandbox`: timestamp within ±30 s, UUID nonce that was
- * never seen, HMAC-SHA256 over `${timestamp}.${nonce}.${body}` compared in constant time. A missing or
- * unusable secret fails closed.
+ * Version 1 signs `${timestamp}.${nonce}.${body}`: a signature for one endpoint was also valid for another.
+ * Version 2 (audit 2026-11-24, F6) also signs the method and the path with its query.
+ */
+function signedText(version: "1" | "2", timestamp: string, nonce: string, body: string, method = "", path = ""): string {
+  return version === "2" ? `v2\n${method.toUpperCase()}\n${path}\n${timestamp}\n${nonce}\n${body}` : `${timestamp}.${nonce}.${body}`;
+}
+
+/**
+ * What can be checked before the body is read: the headers are present and well formed, the timestamp is fresh and the
+ * nonce unused. Runner servers call it from an `onRequest` hook, so a request without them is refused before its body
+ * is buffered (audit 2026-11-24, F6: the body was read in full, with no size limit, before any check).
+ */
+export function runnerRequestPreCheck(headers: RunnerAuthInput["headers"], seen: Map<string, number>, now = Date.now()): RunnerAuthResult {
+  const time = Number(firstHeader(headers["x-npati-timestamp"]));
+  const nonce = firstHeader(headers["x-npati-nonce"]);
+  const signature = firstHeader(headers["x-npati-signature"]);
+  if (!Number.isSafeInteger(time) || Math.abs(now - time) > RUNNER_AUTH_WINDOW_MS) return UNAUTHORIZED;
+  if (!RUNNER_NONCE_PATTERN.test(nonce) || !RUNNER_SIGNATURE_PATTERN.test(signature)) return UNAUTHORIZED;
+  if (seen.has(nonce)) return UNAUTHORIZED;
+  return { ok: true };
+}
+
+/** Installs {@link runnerRequestPreCheck} on a runner server: POST requests without usable signature headers end here. */
+export function registerRunnerPreAuth(app: { addHook(name: "onRequest", hook: (request: { method: string; headers: RunnerAuthInput["headers"] }, reply: { code(status: number): { send(body: unknown): unknown } }) => Promise<unknown>): unknown }, seen: Map<string, number>): void {
+  app.addHook("onRequest", async (request, reply) => {
+    if (request.method !== "POST") return;
+    const precheck = runnerRequestPreCheck(request.headers, seen);
+    if (!precheck.ok) return reply.code(precheck.status).send({ error: { code: precheck.code, message: precheck.message } });
+  });
+}
+
+/** The largest request body a runner reads. Uploads of whole projects are the large ones. */
+export function runnerBodyLimitBytes(env: Record<string, string | undefined> = process.env): number {
+  const configured = Number(env.NPATI_SANDBOX_RUNNER_BODY_LIMIT_BYTES);
+  return Number.isSafeInteger(configured) && configured >= 1_048_576 ? configured : 512 * 1024 * 1024;
+}
+
+/**
+ * Verifies a runner request: timestamp within ±30 s, a UUID nonce never seen, and an HMAC-SHA256 compared in constant
+ * time with the current secret or, during a rotation, the previous one. A missing or unusable secret fails closed.
  */
 export function authenticateRunnerRequest(input: RunnerAuthInput): RunnerAuthResult {
   const now = input.now ?? Date.now();
-  const timestamp = firstHeader(input.headers["x-npati-timestamp"]);
-  const nonce = firstHeader(input.headers["x-npati-nonce"]);
-  const signature = firstHeader(input.headers["x-npati-signature"]);
   if (!input.secret || input.secret.length < 32) {
     return { ok: false, status: 503, code: "runner_auth_not_configured", message: "Sandbox runner authentication is not configured" };
   }
-  const time = Number(timestamp);
-  const unauthorized: RunnerAuthResult = { ok: false, status: 401, code: "unauthorized", message: "Invalid runner authentication" };
-  if (!Number.isSafeInteger(time) || Math.abs(now - time) > RUNNER_AUTH_WINDOW_MS) return unauthorized;
-  if (!RUNNER_NONCE_PATTERN.test(nonce) || !RUNNER_SIGNATURE_PATTERN.test(signature)) return unauthorized;
-  if (input.seen.has(nonce)) return unauthorized;
-  const expected = createHmac("sha256", input.secret).update(`${timestamp}.${nonce}.${input.body}`).digest();
+  const precheck = runnerRequestPreCheck(input.headers, input.seen, now);
+  if (!precheck.ok) return precheck;
+  const timestamp = firstHeader(input.headers["x-npati-timestamp"]);
+  const nonce = firstHeader(input.headers["x-npati-nonce"]);
+  const signature = firstHeader(input.headers["x-npati-signature"]);
+  const version = firstHeader(input.headers[RUNNER_SIGNATURE_VERSION_HEADER]) === "2" ? "2" : "1";
+  if (version === "1" && input.requireV2) return UNAUTHORIZED;
+  if (version === "2" && (!input.method || !input.path)) return UNAUTHORIZED;
+  const text = signedText(version, timestamp, nonce, input.body, input.method, input.path);
   const provided = Buffer.from(signature, "hex");
-  if (provided.length !== expected.length || !timingSafeEqual(expected, provided)) return unauthorized;
+  const secrets = [input.secret, input.previousSecret].filter((value): value is string => typeof value === "string" && value.length >= 32);
+  const matches = secrets.some((secret) => {
+    const expected = createHmac("sha256", secret).update(text).digest();
+    return provided.length === expected.length && timingSafeEqual(expected, provided);
+  });
+  if (!matches) return UNAUTHORIZED;
   input.seen.set(nonce, now);
   for (const [key, value] of input.seen) if (now - value > 60_000) input.seen.delete(key);
   return { ok: true };
 }
 
-/** Client side of the same scheme; used by the readiness client (and by tests). */
-export function signRunnerRequest(input: { secret: string; body: string; timestamp?: number; nonce?: string }): Record<string, string> {
+/** Client side of the same scheme. With a method and a path it signs version 2. */
+export function signRunnerRequest(input: { secret: string; body: string; timestamp?: number; nonce?: string; method?: string; path?: string }): Record<string, string> {
   const timestamp = String(input.timestamp ?? Date.now());
   const nonce = input.nonce ?? randomUUID();
-  const signature = createHmac("sha256", input.secret).update(`${timestamp}.${nonce}.${input.body}`).digest("hex");
-  return { "content-type": "application/json", "x-npati-timestamp": timestamp, "x-npati-nonce": nonce, "x-npati-signature": signature };
+  const v2 = Boolean(input.method && input.path);
+  const signature = createHmac("sha256", input.secret).update(signedText(v2 ? "2" : "1", timestamp, nonce, input.body, input.method, input.path)).digest("hex");
+  return { "content-type": "application/json", "x-npati-timestamp": timestamp, "x-npati-nonce": nonce, "x-npati-signature": signature, ...(v2 ? { [RUNNER_SIGNATURE_VERSION_HEADER]: "2" } : {}) };
+}
+
+/** Server-side settings of the scheme, from the runner's environment. */
+export function runnerAuthSettings(env: Record<string, string | undefined> = process.env): Pick<RunnerAuthInput, "previousSecret" | "requireV2"> {
+  return { previousSecret: env.NPATI_SANDBOX_RUNNER_SECRET_PREVIOUS || undefined, requireV2: env.NPATI_SANDBOX_RUNNER_REQUIRE_SIGNATURE_V2 === "true" };
 }
 
 /** The six facts the owner asked the runner to report separately. */
@@ -71,6 +130,8 @@ export interface RunnerReadinessReport {
   network_policy_ready: boolean;
   dns_policy_ready: boolean;
   required_images_ready: boolean;
+  /** Sandbox audit 2026-11-24, stage 3: present when the runner uses a microVM runtime; Docker must know that runtime. */
+  microvm_runtime_ready?: boolean;
   overall_ready: boolean;
   reasons: string[];
   details: Record<string, unknown>;
@@ -88,6 +149,8 @@ export interface RunnerReadinessOptions {
   ttlMs?: number;
   now?: () => number;
   prepareEgress?: () => Promise<void>;
+  /** The OCI runtime project containers use (for example io.containerd.kata.v2); unset is Docker's default. */
+  ociRuntime?: string;
 }
 
 export interface RunnerReadiness {
@@ -109,6 +172,16 @@ export function createRunnerReadiness(options: RunnerReadinessOptions): RunnerRe
     const dockerCheck = await options.docker(["version", "--format", "{{.Server.Version}}"]).catch((error: unknown) => ({ ok: false, output: error instanceof Error ? error.message : String(error) }));
     const dockerReady = dockerCheck.ok;
     if (!dockerReady) reasons.push("docker_unavailable");
+
+    // A microVM runner that Docker cannot start would fail every sandbox; it is not ready instead.
+    let microvmRuntimeReady: boolean | undefined;
+    if (options.ociRuntime) {
+      const runtimes = dockerReady ? await options.docker(["info", "--format", "{{json .Runtimes}}"]).catch(() => ({ ok: false, output: "" })) : { ok: false, output: "" };
+      let names: string[] = [];
+      try { names = runtimes.ok ? Object.keys(JSON.parse(runtimes.output) as Record<string, unknown>) : []; } catch { names = []; }
+      microvmRuntimeReady = names.includes(options.ociRuntime);
+      if (!microvmRuntimeReady) reasons.push(`microvm_runtime_missing:${options.ociRuntime}`);
+    }
 
     const imageChecks: Array<{ name: string; present: boolean }> = [];
     for (const [role, name] of [["sandbox", images.sandbox], ["egressProxy", images.egressProxy]] as const) {
@@ -135,17 +208,19 @@ export function createRunnerReadiness(options: RunnerReadinessOptions): RunnerRe
     if (!networkPolicyReady) reasons.push(report.reason === "direct_egress_open" ? "direct_egress_open" : `network_policy_unverified:${report.reason ?? "unknown"}`);
     if (!dnsPolicyReady) reasons.push(report.reason === "dns_bypass_open" ? "dns_bypass_open" : `dns_policy_unverified:${report.reason ?? "unknown"}`);
 
-    const ready = dockerReady && requiredImagesReady && egressProxyReady && networkPolicyReady && dnsPolicyReady;
+    const ready = dockerReady && requiredImagesReady && egressProxyReady && networkPolicyReady && dnsPolicyReady && microvmRuntimeReady !== false;
     const result: RunnerReadinessReport = {
       docker_ready: dockerReady,
       egress_proxy_ready: egressProxyReady,
       network_policy_ready: networkPolicyReady,
       dns_policy_ready: dnsPolicyReady,
       required_images_ready: requiredImagesReady,
+      ...(microvmRuntimeReady === undefined ? {} : { microvm_runtime_ready: microvmRuntimeReady }),
       overall_ready: ready,
       reasons: [...new Set(reasons)],
       details: {
         docker: dockerCheck.ok ? dockerCheck.output : null,
+        ...(options.ociRuntime ? { ociRuntime: options.ociRuntime } : {}),
         images: imageChecks,
         enforcementReason: report.reason ?? null,
         enforcementChecks: checks ?? null,

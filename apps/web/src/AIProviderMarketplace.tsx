@@ -1,8 +1,15 @@
 import { PageGuideLink } from "./PageGuideLink";
 import { FormEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Link, useLocation, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router";
 import { getStoredAuthToken } from "./AuthContext";
-import type { MarketplaceData, MarketplaceOpeningData, Model, Provider, Routing } from "./ai-marketplace-types";
+import type { MarketplaceData, MarketplaceOpeningData, Model, Provider, ProviderModelHealth, Routing } from "./ai-marketplace-types";
+import { useQueryClient } from "@tanstack/react-query";
+import { readStoredLibrary, seedOpeningInsights, storeAISource, storeLibrary, useAccountUsage, useAISource, useModelHealth } from "./query/ai-queries";
+import { useQueryUser } from "./query/user-context";
+import { queryKeys } from "./query/keys";
+import { AccountUsageTiles, ModelHealthBadge, modelHealthState } from "./AIAccountInsights";
+import { PlanLimitCards } from "./billing/BillingPanel";
+import { billingApi, canonicalModelId, platformApi } from "./billing/billing-api";
 import { alertModal } from "./ConfirmDialog";
 import { useTranslation } from "./i18n";
 import { getLocalizedProviderDescription } from "./i18n/providerDescriptions";
@@ -12,6 +19,10 @@ const tabs = ["all", "recommended", "free", "connected"] as const;
 const RECOMMENDED_ORDER = [
   "openai", "gemini", "groq", "mistral", "ollama-local", "anthropic", "openrouter",
 ] as const;
+
+function providerDisplayName(name: string) {
+  return name.replaceAll(/[–—]/g, "-");
+}
 
 function sortRecommended(list: Provider[]): Provider[] {
   return [...list].sort((a, b) => {
@@ -207,7 +218,7 @@ export function ProviderCard({ provider, busy, onOpen, onConnect, actionLabel }:
   return <article className={`provider-card ${provider.connected ? "is-connected" : ""}`}>
     <button className="provider-card-main" onClick={onOpen}>
       <ProviderIcon providerId={provider.id} name={provider.name} />
-      <span className="provider-title"><strong>{provider.name}</strong><small>{provider.local ? t("aiMarketplace.cards.localAi") : getCategoryLabel(provider.category, t)}</small></span>
+      <span className="provider-title"><strong>{providerDisplayName(provider.name)}</strong><small>{provider.local ? t("aiMarketplace.cards.localAi") : getCategoryLabel(provider.category, t)}</small></span>
       <span className={`connection-light ${provider.connected ? "on" : ""}`} aria-label={provider.connected ? t("aiMarketplace.tabs.connected") : t("aiMarketplace.labels.none")} />
     </button>
     <ProviderBadges provider={provider} />
@@ -245,6 +256,40 @@ function RoutingPanel({ routing, models, onChange }: { routing: Routing | null; 
   };
   const [monthlyBudget, setMonthlyBudget] = useState(() => String(activeRouting.monthlyBudgetUsd));
   const [warningPercent, setWarningPercent] = useState(() => String(activeRouting.warningPercent));
+  // Auto = NPATI Auto: the models an administrator added for everyone, paid with plan credits.
+  const queryUser = useQueryUser();
+  const queryClient = useQueryClient();
+  const { data: source, isPending: sourceLoading } = useAISource();
+  const [canManagePlatform, setCanManagePlatform] = useState(false);
+  useEffect(() => {
+    void billingApi.platformAccess().then((access) => setCanManagePlatform(access?.canManage === true)).catch(() => setCanManagePlatform(false));
+    // An administrator marked or unmarked a My Models model for Automatic: Automatic may have become (un)available.
+    const refresh = () => { void queryClient.invalidateQueries({ queryKey: queryKeys.aiSource(queryUser), exact: true }); };
+    window.addEventListener("npati:automatic-changed", refresh);
+    return () => window.removeEventListener("npati:automatic-changed", refresh);
+  }, [queryClient, queryUser]);
+  useEffect(() => { if (source) storeAISource(queryUser, source); }, [queryUser, source]);
+  const autoActive = source?.source === "platform";
+  const manualActive = source?.source === "own";
+  const hasOwnModel = models.some(chatRoutableModel);
+
+  async function chooseSource(next: "platform" | "own") {
+    if (!source || source.source === next) return;
+    setSaving(true);
+    try {
+      const session = getStoredAuthToken();
+      const updated = await billingApi.setSource(next);
+      const queryKey = queryKeys.aiSource(queryUser);
+      await queryClient.cancelQueries({ queryKey, exact: true });
+      if (getStoredAuthToken() !== session) return;
+      storeAISource(queryUser, updated);
+      queryClient.setQueryData(queryKey, updated);
+    } catch (error) {
+      await alertModal({ title: t("common.error"), message: error instanceof Error ? error.message : t("aiMarketplace.routing.couldNotUpdateMode"), isDanger: true });
+    } finally {
+      setSaving(false);
+    }
+  }
 
   useEffect(() => {
     if (!routing) return;
@@ -279,18 +324,19 @@ function RoutingPanel({ routing, models, onChange }: { routing: Routing | null; 
   }
 
   return <section className="routing-panel ai-policy-panel">
-    <div className="routing-panel-head"><div><p className="section-kicker">{t("aiMarketplace.routing.kicker")}</p><h2>{t("aiMarketplace.routing.manualTitle")}</h2><p>{t(models.some(chatRoutableModel) ? "aiMarketplace.routing.manualDesc" : "aiMarketplace.routing.addModelFirst")}</p></div>
-      <div className="mode-switch" aria-label="AI mode" style={{ display: "flex", background: "transparent", padding: 0 }}>
-        <button className="active" disabled={saving || !models.some(chatRoutableModel)} onClick={() => save({ mode: "manual" })}>{t("aiMarketplace.routing.manual")} <small>{models.some(chatRoutableModel) ? t("aiMarketplace.routing.useDefault") : t("aiMarketplace.routing.addModelFirst")}</small></button>
+    <div className="routing-panel-head"><div><p className="section-kicker">{t("aiMarketplace.routing.kicker")}</p>
+      <h2>{t(autoActive ? "aiMarketplace.routing.autoTitle" : "aiMarketplace.routing.manualTitle")}</h2>
+      <p>{t(autoActive ? "billing.source.platformDesc" : "aiMarketplace.routing.manualDesc")}</p>
+      {source && !source.platformAvailable && <p><small>{t("billing.source.unavailable")}</small></p>}
+    </div>
+      <div className="mode-switch ai-mode-switch" role="group" aria-label={t("aiMarketplace.routing.kicker")} aria-busy={sourceLoading}>
+        {(source || sourceLoading) && <button type="button" className={autoActive ? "active" : ""} aria-pressed={autoActive} disabled={saving || !source?.platformAvailable} onClick={() => void chooseSource("platform")}>{t("aiMarketplace.routing.automatic")} <small>{t("aiMarketplace.routing.recommended")}</small></button>}
+        <button type="button" className={manualActive ? "active" : ""} aria-pressed={manualActive} disabled={saving || sourceLoading} onClick={() => { if (autoActive) void chooseSource("own"); else if (hasOwnModel) void save({ mode: "manual" }); }}>{t("aiMarketplace.routing.manual")} <small>{t("aiMarketplace.routing.useDefault")}</small></button>
       </div>
     </div>
     <div className="ai-policy-grid">
-      <div className="ai-policy-options">
-        <label><input type="checkbox" checked={activeRouting.preferFree} disabled /><span><strong>{t("aiMarketplace.routing.preferFreeTitle")}</strong><small>{t("aiMarketplace.routing.preferFreeDesc")}</small></span></label>
-        <label><input type="checkbox" checked={activeRouting.fallbackOnFailure} disabled /><span><strong>{t("aiMarketplace.routing.fallbackTitle")}</strong><small>{t("aiMarketplace.routing.fallbackDesc")}</small></span></label>
-        <label><input type="checkbox" checked={activeRouting.balanceQualityCost} disabled /><span><strong>{t("aiMarketplace.routing.balanceTitle")}</strong><small>{t("aiMarketplace.routing.balanceDesc")}</small></span></label>
-        <label><input type="checkbox" checked={activeRouting.compression === "stacked"} disabled={!routing || saving} onChange={(event) => save({ compression: event.target.checked ? "stacked" : "off" })} /><span><strong>{t("aiMarketplace.routing.compressionTitle")}</strong><small>{t("aiMarketplace.routing.compressionDesc")}</small></span></label>
-      </div>
+      {/* The routing options (prefer free, fallback, balance, compression) are hidden; their defaults still apply. */}
+      <PlanLimitCards />
       <form className="ai-budget-settings" onSubmit={saveBudget}>
         <p className="section-kicker">{t("aiMarketplace.budget.kicker")}</p>
         <label><span>{t("aiMarketplace.budget.monthlyBudget")}</span><input type="number" min="0" step="1" value={monthlyBudget} onChange={(event) => setMonthlyBudget(event.target.value)} /></label>
@@ -300,23 +346,47 @@ function RoutingPanel({ routing, models, onChange }: { routing: Routing | null; 
         <small>{t("aiMarketplace.budget.note")}</small>
       </form>
     </div>
-    <div className="ai-runtime-status"><span>✓ {t("aiMarketplace.routing.statusCircuitBreakers")}</span><span>✓ {t("aiMarketplace.routing.statusGuardrails")}</span><span>✓ {t("aiMarketplace.routing.statusCapabilities")}</span></div>
   </section>;
 }
 
-function MyModels({ models, routing, onChanged }: { models: Model[]; routing: Routing | null; onChanged: () => void }) {
+function MyModels({ models, routing, health = [], onChanged }: { models: Model[]; routing: Routing | null; health?: ProviderModelHealth[]; onChanged: () => void }) {
   const { t } = useTranslation();
   async function setDefault(modelId: string) { await api("/api/ai/models/default", { method: "PUT", body: JSON.stringify({ modelId }) }); onChanged(); }
   async function remove(modelId: string) { await api("/api/ai/models", { method: "DELETE", body: JSON.stringify({ modelId }) }); onChanged(); }
-  return <section className="my-models">
+  // Administrators only: offer a model of their library to every account in AI mode "Automatic" (NPATI Auto).
+  const [automatic, setAutomatic] = useState<Set<string> | null>(null);
+  const [automaticBusy, setAutomaticBusy] = useState("");
+  useEffect(() => {
+    void billingApi.platformAccess()
+      .then(async (access) => { if (access?.canManage) setAutomatic(new Set((await platformApi.automatic()).models)); })
+      .catch(() => setAutomatic(null));
+  }, []);
+  const inAutomatic = (model: Model) => Boolean(automatic && (automatic.has(model.id) || automatic.has(canonicalModelId(model.id))));
+  async function toggleAutomatic(model: Model) {
+    setAutomaticBusy(model.id);
+    try {
+      if (inAutomatic(model)) await platformApi.removeAutomatic(model.id); else await platformApi.addAutomatic(model.id);
+      setAutomatic(new Set((await platformApi.automatic()).models));
+      window.dispatchEvent(new Event("npati:automatic-changed"));
+    } catch (error) {
+      await alertModal({ title: t("common.error"), message: error instanceof Error ? error.message : String(error), isDanger: true });
+    } finally { setAutomaticBusy(""); }
+  }
+  return <section className="my-models marketplace-library">
     <div className="section-heading"><div><p className="section-kicker">{t("aiMarketplace.myModels.kicker")}</p><h2>{t("aiMarketplace.myModels.heading")}</h2></div><span>{t("aiMarketplace.myModels.addedCount", { count: String(models.length) })}</span></div>
     {models.length === 0 ? <div className="empty-inline"><strong>{t("aiMarketplace.myModels.emptyTitle")}</strong><span>{t("aiMarketplace.myModels.emptyDesc")}</span></div> :
       <div className="my-model-list">{models.map((model) => <div key={model.id} className="my-model-row">
         <ProviderIcon providerId={model.providerId} name={model.providerName} size="small" />
-        <span><strong>{model.name}</strong><small>via {model.providerName}{model.local ? ` · ${t("aiMarketplace.filters.local")}` : ""}</small></span>
-        {routing?.defaultModelId === model.id && <Badge tone="red">{t("aiMarketplace.myModels.defaultBadge")}</Badge>}
-        <button disabled={!chatRoutableModel(model) || routing?.defaultModelId === model.id} onClick={() => setDefault(model.id)}>{t("aiMarketplace.myModels.setDefault")}</button>
-        <button className="text-danger" onClick={() => remove(model.id)}>{t("aiMarketplace.myModels.remove")}</button>
+        <span className="my-model-name"><strong>{model.name}</strong><small>via {providerDisplayName(model.providerName)}{model.local ? ` · ${t("aiMarketplace.filters.local")}` : ""}</small></span>
+        <span className="my-model-badges">
+          <ModelHealthBadge state={modelHealthState(health, model)} />
+          {routing?.defaultModelId === model.id && <Badge tone="red">{t("aiMarketplace.myModels.defaultBadge")}</Badge>}
+          {automatic && chatRoutableModel(model) && <button type="button" className={`automatic-toggle ${inAutomatic(model) ? "on" : ""}`} aria-pressed={inAutomatic(model)} disabled={automaticBusy === model.id} onClick={() => void toggleAutomatic(model)}>{inAutomatic(model) ? "✓ " : "+ "}{t("aiMarketplace.routing.automatic")}</button>}
+        </span>
+        <div className="my-model-actions">
+          <button type="button" disabled={!chatRoutableModel(model) || routing?.defaultModelId === model.id} onClick={() => setDefault(model.id)}>{t("aiMarketplace.myModels.setDefault")}</button>
+          <button type="button" className="text-danger" onClick={() => remove(model.id)}>{t("aiMarketplace.myModels.remove")}</button>
+        </div>
       </div>)}</div>}
   </section>;
 }
@@ -448,7 +518,7 @@ export function ProviderDrawer({ provider, addedIds = new Set(), preloadModels =
   return <div className="drawer-backdrop" onMouseDown={(event) => event.target === event.currentTarget && onClose()}>
     <aside className="provider-drawer" aria-label="Provider details">
       <button className="drawer-close" onClick={onClose} aria-label={t("common.close")}><span>×</span></button>
-      <header className="drawer-header"><ProviderIcon providerId={provider.id} name={provider.name} size="large" /><div><p className="section-kicker">{t("aiMarketplace.drawer.kicker")}</p><h2>{provider.name}</h2></div></header>
+      <header className="drawer-header"><ProviderIcon providerId={provider.id} name={provider.name} size="large" /><div><p className="section-kicker">{t("aiMarketplace.drawer.kicker")}</p><h2>{providerDisplayName(provider.name)}</h2></div></header>
       <ProviderBadges provider={provider} />
       <div className="drawer-tabs">
         <button className={mode === "details" ? "active" : ""} onClick={() => setMode("details")}>{t("aiMarketplace.drawer.overview")}</button>
@@ -488,7 +558,7 @@ export function ProviderDrawer({ provider, addedIds = new Set(), preloadModels =
   </div>;
 }
 
-const OVERVIEW_CACHE_KEY = "npati_ai_overview_cache_v1";
+const OVERVIEW_CACHE_KEY = "npati_ai_overview_cache_v2";
 
 function getCachedOverview(): { providers: number; models: number; connectedProviders: number; addedModels: number } | null {
   try {
@@ -513,9 +583,15 @@ export function AIProviderMarketplace() {
   const [providers, setProviders] = useState<Provider[]>([]);
   const [loading, setLoading] = useState(true); const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState(""); const [selected, setSelected] = useState<Provider | null>(null);
-  const [models, setModels] = useState<Model[]>([]);
-  const [routing, setRouting] = useState<Routing | null>(null);
+  const queryUser = useQueryUser();
+  // The last library of this user shows at once, like the overview; the opening request refreshes it.
+  const [storedLibrary] = useState(() => readStoredLibrary(queryUser));
+  const [models, setModels] = useState<Model[]>(() => storedLibrary?.addedModels ?? []);
+  const [routing, setRouting] = useState<Routing | null>(() => storedLibrary?.routing ?? null);
   const [version, setVersion] = useState(0);
+  const queryClient = useQueryClient();
+  // Which insights the opening request could not carry (null until it answered).
+  const [insightGaps, setInsightGaps] = useState<{ usageMissing: boolean; healthMissing: boolean } | null>(null);
   const libraryVersion = useRef<number | null>(null);
   const requestId = useRef(0);
   const pendingReads = useRef(new Map<string, Promise<MarketplaceData | MarketplaceOpeningData>>());
@@ -590,8 +666,10 @@ export function AIProviderMarketplace() {
       let result: MarketplaceData;
       if ("library" in response) {
         libraryVersion.current = version;
+        setInsightGaps(seedOpeningInsights(queryClient, queryUser, response.insights));
         setModels(response.library.addedModels);
         setRouting(response.library.routing);
+        storeLibrary(queryUser, response.library);
         if (!response.catalog) {
           setError(response.catalogError ?? "AI Engine unavailable");
           return;
@@ -611,13 +689,14 @@ export function AIProviderMarketplace() {
       setProviders(current => offset ? [...current, ...resultProviders] : resultProviders);
     } catch (reason) {
       if (id === requestId.current) setError(reason instanceof Error ? reason.message : "AI Engine unavailable");
+      if (includeLibrary) setInsightGaps({ usageMissing: true, healthMissing: true });
     } finally {
       if (id === requestId.current) {
         setLoading(false);
         setLoadingMore(false);
       }
     }
-  }, [tab, debouncedSearch, type, auth, cost, capability, getCacheKey, version]);
+  }, [tab, debouncedSearch, type, auth, cost, capability, getCacheKey, version, queryClient, queryUser]);
 
   useEffect(() => {
     void load();
@@ -647,6 +726,10 @@ export function AIProviderMarketplace() {
     };
     window.addEventListener("message", receive); return () => window.removeEventListener("message", receive);
   }, []);
+  // Usage of the account’s own AI key and live model state (TanStack Query, docs/TANSTACK_QUERY.md). They come with
+  // the opening request and are read alone only when that answer could not include them; a failure only hides them.
+  const usage = useAccountUsage(insightGaps?.usageMissing ?? false).data ?? null;
+  const health = useModelHealth(insightGaps?.healthMissing ?? false).data ?? [];
   const addedIds = useMemo(() => new Set(models.map((model) => model.id)), [models]);
   const changed = () => {
     cacheRef.current.clear();
@@ -681,8 +764,9 @@ export function AIProviderMarketplace() {
       <div><strong>{overview ? overview.connectedProviders : (data ? data.overview.connectedProviders : "—")}</strong><span>{t("aiMarketplace.stats.providersConnected")}</span></div>
       <div><strong>{overview ? overview.addedModels : (data ? data.overview.addedModels : "—")}</strong><span>{t("aiMarketplace.stats.modelsAdded")}</span></div>
     </section>
-    <RoutingPanel routing={routing} models={models.filter(chatRoutableModel)} onChange={setRouting} />
-    {routing && (overview?.connectedProviders || data?.overview.connectedProviders || models.length > 0) ? <MyModels models={models} routing={routing} onChanged={changed} /> : null}
+    <AccountUsageTiles usage={usage} />
+    <RoutingPanel routing={routing} models={models.filter(chatRoutableModel)} onChange={(next) => { setRouting(next); storeLibrary(queryUser, { addedModels: models, routing: next }); }} />
+    {routing && (overview?.connectedProviders || data?.overview.connectedProviders || models.length > 0) ? <MyModels models={models} routing={routing} health={health} onChanged={changed} /> : null}
     <section className="explore-section">
       <div className="section-heading"><div><p className="section-kicker">{t("aiMarketplace.explore.kicker")}</p><h2>{t("aiMarketplace.explore.heading")}</h2></div></div>
       <div className="marketplace-controls">
@@ -705,7 +789,7 @@ export function AIProviderMarketplace() {
           <select value={type} onChange={(event) => setType(event.target.value)}>
             <option value="">{t("aiMarketplace.filters.allTypes")}</option>
             <option value="cloud">{t("aiMarketplace.filters.cloud")}</option>
-            <option value="local">{t("aiMarketplace.filters.local")}</option>
+            {data.counts.local > 0 && <option value="local">{t("aiMarketplace.filters.local")}</option>}
           </select>
           <select value={auth} onChange={(event) => setAuth(event.target.value)}>
             <option value="">{t("aiMarketplace.filters.allAuth")}</option>

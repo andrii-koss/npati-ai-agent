@@ -5,9 +5,11 @@ import { isOllamaChatPayload } from "./runtime-compat-routes";
 import type { FastifyBaseLogger, FastifyInstance } from "fastify";
 import type { AppConfig } from "./app";
 import { AuthenticationError, assertChatKeyScope } from "./auth";
-import { ChatAttachmentInput } from "./chat-attachments";
+import { CHAT_ATTACHMENTS_BYTES, type ChatAttachmentInput } from "./chat-attachments";
 import { conversationTitle, inferOnboardingScenario, isLikelyOnboardingAside, isShortAffirmativeReply, isSimpleGreeting, onboardingGoalQuestion, quickOnboardingReply, requestsCompositeCompanyDeletionIntent } from "./chat-intent-helpers";
-import { publicChatError, publicCompanyRunMessage } from "./chat-public-errors";
+import { noticeLanguage, publicChatError, publicCompanyRunMessage } from "./chat-public-errors";
+import { findBillingError } from "./billing/billing-service";
+import { chatBillingErrorBody } from "./chat-billing-notice";
 import { applyChatTelemetryHeaders } from "./chat-telemetry";
 import { CompanyChatActions, isReadOnlyCompanySwitch } from "./company-chat-actions";
 import { CompanyDelegationRuntime, companyRunTelemetryHeaders } from "./company-runtime";
@@ -24,6 +26,7 @@ import { WorkspaceChatActions } from "./workspace-chat-actions";
 import { AgentReply, ContextValidationError, defaultHybridRouter } from "@npati/shared";
 import { conversationProjectIds } from "./chat-conversation-project-target";
 import { ResearchProgressListener } from "@npati/web-research";
+import type { ChatTurnProgressListener } from "./chat-spreadsheet-progress";
 import { AuthContext, OnboardingScenario, WorkspaceAccessError } from "@npati/workspace";
 import type { AgentAIContext } from "@npati/agent";
 import { readIntentHistory } from "./chat-project-intent";
@@ -43,7 +46,7 @@ export interface ChatRouteDeps {
   persistAutomaticCompanyMemory: (auth: AuthContext, companyId: string, runId: string, prompt: string, runStatus: string, noMemory: boolean) => Promise<unknown>;
   projectOrchestrator: ProjectOrchestrator;
   runBusinessMessage: (auth: AuthContext, businessId: string, message: string, conversationId: string | undefined, log: { warn(value: unknown, message?: string): void }, progress?: ResearchProgressListener, attachments?: ChatAttachmentInput[], memoryPolicy?: NoMemoryEvaluationResult, signal?: AbortSignal, coreRoute?: import("./chat-project-intent").CoreChatRoute) => Promise<Parameters<typeof applyChatTelemetryHeaders>[1] & { message: string; companyAction?: { companyId: string; action: string } }>;
-  runNeutralMessage: (auth: AuthContext, message: string, conversationId: string | undefined, attachments?: ChatAttachmentInput[], progress?: ResearchProgressListener, memoryPolicy?: NoMemoryEvaluationResult, onDelta?: (chunk: string) => void, signal?: AbortSignal, managementCompany?: { id: string; name: string }, projectContext?: Pick<import("@npati/workspace").Project, "id" | "name" | "description" | "framework"> & { capabilityIds?: string[] }, coreRoute?: import("./chat-project-intent").CoreChatRoute) => Promise<Parameters<typeof applyChatTelemetryHeaders>[1] & { message: string; companyAction?: { companyId: string; action: string } }>;
+  runNeutralMessage: (auth: AuthContext, message: string, conversationId: string | undefined, attachments?: ChatAttachmentInput[], progress?: ChatTurnProgressListener, memoryPolicy?: NoMemoryEvaluationResult, onDelta?: (chunk: string) => void, signal?: AbortSignal, managementCompany?: { id: string; name: string }, projectContext?: Pick<import("@npati/workspace").Project, "id" | "name" | "description" | "framework"> & { capabilityIds?: string[] }, coreRoute?: import("./chat-project-intent").CoreChatRoute) => Promise<Parameters<typeof applyChatTelemetryHeaders>[1] & { message: string; companyAction?: { companyId: string; action: string } }>;
   workspaceStore: ReturnType<typeof createCoreServices>["workspaceStore"];
   boundedResponseChunks: (value: string, maxCharacters?: number) => Iterable<string>;
 }
@@ -151,7 +154,7 @@ export function registerChatRoutes(app: FastifyInstance, deps: ChatRouteDeps): v
                 clientId: { type: "string", pattern: "^[0-9a-fA-F-]{36}$" },
                 name: { type: "string", minLength: 1, maxLength: 160 },
                 mimeType: { type: "string", minLength: 1, maxLength: 80 },
-                dataBase64: { type: "string", minLength: 1, maxLength: 21_000_000 },
+                dataBase64: { type: "string", minLength: 1, maxLength: Math.ceil(CHAT_ATTACHMENTS_BYTES / 3) * 4 },
               },
             },
           },
@@ -177,7 +180,7 @@ export function registerChatRoutes(app: FastifyInstance, deps: ChatRouteDeps): v
       const memoryPolicy = PerRequestNoMemoryGate.evaluate(request.headers, request.body);
       const connected = await marketplace.marketplace({ tab: "connected", limit: 1 });
       if (connected.overview.connectedProviders === 0) {
-        return reply.code(409).send({ error: { code: "AI_PROVIDER_REQUIRED", message: "Connect an AI provider to start using NPATI Agent." } });
+        return reply.code(409).send({ error: { code: "AI_PROVIDER_REQUIRED", message: "Connect an AI provider to start using Npati Agent." } });
       }
 
       const overview = await workspaceStore.overview(auth);
@@ -208,6 +211,12 @@ export function registerChatRoutes(app: FastifyInstance, deps: ChatRouteDeps): v
       let resolved = await activeContextResolver.resolveChat(auth, requestedContext, prompt ?? "", semantic?.decision);
       resolved = await activeContextResolver.resolveNamedCompany(auth, resolved, prompt ?? "", semantic?.decision, history.map(item => item.content).join("\n"),
         { conversationProjectIds: conversationProjectIds(workspaceStore, auth, memoryPolicy.noMemoryActive ? undefined : request.body.conversationId, history) }) ?? resolved;
+      if (semantic?.spreadsheetEdit || semantic?.coreRoute?.researchQuery) {
+        const result = await runNeutralMessage(auth, prompt ?? "", request.body.conversationId, request.body.attachments, undefined, memoryPolicy,
+          undefined, undefined, resolved.company, resolved.project, semantic.coreRoute);
+        applyChatTelemetryHeaders(reply, result);
+        return { ...result, activeContext: resolved.context };
+      }
       const activeProjId = resolved.project?.id ?? null;
       const activeCompId = resolved.company?.id ?? resolved.project?.companyId ?? null;
 
@@ -316,12 +325,12 @@ export function registerChatRoutes(app: FastifyInstance, deps: ChatRouteDeps): v
         };
       }
 
-      if (resolved.context.contextType === "none") {
+      if (resolved.context.contextType === "none" || (resolved.context.contextType === "project" && semantic?.coreRoute?.npati)) {
         const prompt = request.body.message?.trim();
         if (!prompt && !request.body.attachments?.length) {
           return reply.code(400).send({ error: { code: "MESSAGE_REQUIRED", message: "Enter a message or attach a photo or voice message." } });
         }
-        const result = await runNeutralMessage(auth, prompt || "", request.body.conversationId, request.body.attachments, undefined, memoryPolicy, undefined, undefined, undefined, undefined, semantic?.coreRoute);
+        const result = await runNeutralMessage(auth, prompt || "", request.body.conversationId, request.body.attachments, undefined, memoryPolicy, undefined, undefined, resolved.company, resolved.project, semantic?.coreRoute);
         applyChatTelemetryHeaders(reply, result);
         return { ...result, activeContext: resolved.context };
       }
@@ -513,9 +522,12 @@ export function registerChatRoutes(app: FastifyInstance, deps: ChatRouteDeps): v
       }
       if (error instanceof StorageRateLimitError) return reply.header("retry-after",String(Math.ceil(error.retryAfterMs/1000))).code(429).send({error:{code:error.code,message:error.message}});
       if (error instanceof AdmissionError) return reply.header("retry-after", String(Math.max(1, Math.ceil(error.retryAfterMs / 1000)))).code(429).send({ error: { code: error.code, message: error.message } });
+      const requestMessage = String((request.body as { message?: unknown } | undefined)?.message ?? "");
+      const billing = findBillingError(error);
+      if (billing) return reply.code(billing.status).send({ error: chatBillingErrorBody(billing, noticeLanguage(requestMessage)) });
       request.log.error(error);
       const route = authForError ? await getAIContext(authForError).then((ai) => ai.model).catch(() => undefined) : undefined;
-      const message = publicChatError(error, route, String((request.body as { message?: unknown } | undefined)?.message ?? ""));
+      const message = publicChatError(error, route, requestMessage);
       return reply.code(502).send({ error: { code: "AGENT_UNAVAILABLE", message } });
     }
   });

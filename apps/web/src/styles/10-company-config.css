@@ -232,19 +232,11 @@ body:has(.npati-dialog-backdrop) {
   overflow: hidden !important;
 }
 
-html:has(.company-drawer-backdrop) .sidebar,
-body:has(.company-drawer-backdrop) .sidebar,
-html:has(.drawer-backdrop) .sidebar,
-body:has(.drawer-backdrop) .sidebar,
-html:has(.auth-modal-backdrop) .sidebar,
-body:has(.auth-modal-backdrop) .sidebar,
-html:has(.editable-card-modal-backdrop) .sidebar,
-body:has(.editable-card-modal-backdrop) .sidebar,
-html:has(.npati-dialog-backdrop) .sidebar,
-body:has(.npati-dialog-backdrop) .sidebar {
-  top: 0 !important;
-  inset-inline-start: 0 !important;
-  transform: none !important;
+@media (max-width: 760px) {
+  body:has(.company-drawer-backdrop, .drawer-backdrop, .auth-modal-backdrop, .editable-card-modal-backdrop, .npati-dialog-backdrop)
+    .workspace > :is(.sidebar, .sidebar-backdrop) {
+    display: none;
+  }
 }
 
 .company-drawer-backdrop {

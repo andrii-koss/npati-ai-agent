@@ -12,10 +12,10 @@ class CodeAccessError extends Error {
 
 function sendError(reply: FastifyReply, error: unknown) {
   if (error instanceof OmniRouteError) {
-    return reply.code(error.status).send({ error: { code: error.code, message: error.message.replace(/OmniRoute/gi, "NPATI AI") } });
+    return reply.code(error.status).send({ error: { code: error.code, message: error.message.replace(/OmniRoute/gi, "Npati AI") } });
   }
   if (error instanceof CodeAccessError) return reply.code(403).send({ error: { code: error.code, message: error.message } });
-  const message = error instanceof Error ? error.message.replace(/OmniRoute/gi, "NPATI AI") : "Unexpected coding agent error";
+  const message = error instanceof Error ? error.message.replace(/OmniRoute/gi, "Npati AI") : "Unexpected coding agent error";
   const explicitStatus = Number((error as { status?: unknown; statusCode?: unknown } | undefined)?.status ?? (error as { statusCode?: unknown } | undefined)?.statusCode);
   const status = Number.isInteger(explicitStatus) && explicitStatus >= 400 && explicitStatus <= 599
     ? explicitStatus
@@ -100,7 +100,7 @@ export function registerCodeAgentRoutes(
             builtIn: true,
             connected: true,
             category: "built-in",
-            description: "Built-in NPATI coding agent with full workspace, repository, sandbox, browser, website builder and tool access.",
+            description: "Built-in Npati coding agent with full workspace, repository, sandbox, browser, website builder and tool access.",
             capabilities: ["code", "projects", "repositories", "sessions", "terminal", "sandbox", "preview", "browser", "datastudio"],
           },
           ...marketplaceData,

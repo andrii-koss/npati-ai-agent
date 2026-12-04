@@ -117,6 +117,15 @@ describe("confirmed conversation entity context", () => {
     const selected = await readChatActiveContext(store, auth, chat.id);
     expect(selected?.lastConfirmedAction).toMatchObject({ entityType: "company", entityId: a.id, companyId: a.id, projectId: null, action: "update" });
   });
+  it("keeps the website selected when its result also confirms creation of its company", async () => {
+    const { store, a, project, chat } = await fixture();
+    const companyAction = { action: "create", companyId: a.id };
+    await persistChatResultContext(store, auth, { conversationId: chat.id, companyAction });
+    const result = await persistChatResultContext(store, auth, { conversationId: chat.id, companyAction,
+      activeContext: { contextType: "project", companyId: a.id, projectId: project.id } });
+    expect(result.activeContext).toMatchObject({ contextType: "project", companyId: a.id, projectId: project.id });
+    expect((await readChatActiveContext(store, auth, chat.id))?.context).toEqual(result.activeContext);
+  });
   it("keeps independent chats separate and ignores prose or project cards as confirmation", async () => {
     const { store, a, project, chat, other, resolver } = await fixture();
     const context = (await resolver.resolve(auth, { contextType: "company", companyId: a.id })).context;

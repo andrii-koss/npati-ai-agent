@@ -1,5 +1,8 @@
-import { useEffect, useState } from "react";
+import { useMemo, useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "./business-workspace-shared";
+import { queryKeys } from "./query/keys";
+import { useQueryUser } from "./query/user-context";
 import { useTranslation } from "./i18n";
 import { approvalCopy, approvalToolLabel } from "./approval-i18n";
 import { dataAutoAllowPath, saveDataAutoAllow, type DataAutoAllowView } from "./company/CompanyDataAutoAllow";
@@ -27,53 +30,58 @@ export function ChatRunApprovals({ companyId, runId, projectIds = [], language: 
   // The card speaks the language the person writes in; the interface language is the fallback.
   const { language } = useTranslation();
   const t = approvalCopy(chatLanguage || language);
-  const [pending, setPending] = useState<PendingApproval[]>([]);
   const [deciding, setDeciding] = useState<string | null>(null);
   const [error, setError] = useState("");
-  const [names, setNames] = useState<Record<string, string>>({});
+  const user = useQueryUser();
+  const queryClient = useQueryClient();
+  // The company’s pending approvals, read every 2 s while the tab is shown (TanStack Query, docs/TANSTACK_QUERY.md).
+  const approvalsKey = queryKeys.companyPendingApprovals(user, companyId);
+  const approvals = useQuery({
+    queryKey: approvalsKey,
+    queryFn: ({ signal }) => api<{ approvals: PendingApproval[] }>(`/companies/${encodeURIComponent(companyId)}/approvals?status=pending`, { signal }).then(value => value.approvals ?? []),
+    staleTime: 0,
+    refetchInterval: 2000,
+  });
+  const projectKey = projectIds.join(",");
+  const pending = useMemo(() => (approvals.data ?? []).filter(item => (runId && item.runId === runId) || (item.runId && item.inputPayload?.projectId && projectIds.includes(item.inputPayload.projectId))), [approvals.data, runId, projectKey]);
+  // A decided card leaves at once; the next 2 s read confirms it, as before.
+  const removePending = (id: string) => queryClient.setQueryData<PendingApproval[]>(approvalsKey, list => list?.filter(item => item.id !== id));
   // Connecting a database names the two projects, so the person sees which one changes before allowing it.
-  useEffect(() => {
-    if (!pending.some(item => item.toolName === "code.data.backend.attach")) return;
-    void api<{ projects: { id: string; name: string }[] }>(`/companies/${encodeURIComponent(companyId)}/projects`)
-      .then(value => setNames(Object.fromEntries(value.projects.map(project => [project.id, project.name])))).catch(() => undefined);
-  }, [companyId, pending]);
-
-  useEffect(() => {
-    let active = true;
-    const read = () => void api<{ approvals: PendingApproval[] }>(`/companies/${encodeURIComponent(companyId)}/approvals?status=pending`)
-      .then(value => { if (active) setPending(value.approvals.filter(item => (runId && item.runId === runId) || (item.runId && item.inputPayload?.projectId && projectIds.includes(item.inputPayload.projectId)))); })
-      .catch(() => undefined);
-    read();
-    const timer = window.setInterval(read, 2000);
-    return () => { active = false; window.clearInterval(timer); };
-  }, [companyId, runId, projectIds.join(",")]);
+  const projects = useQuery({
+    queryKey: queryKeys.companyProjects(user, companyId),
+    queryFn: ({ signal }) => api<{ projects: { id: string; name: string }[] }>(`/companies/${encodeURIComponent(companyId)}/projects`, { signal }),
+    enabled: pending.some(item => item.toolName === "code.data.backend.attach"),
+    staleTime: 60_000,
+  });
+  const names = useMemo<Record<string, string>>(() => Object.fromEntries((projects.data?.projects ?? []).map(project => [project.id, project.name])), [projects.data]);
 
   async function decide(id: string, decision: "approved" | "rejected") {
     setDeciding(id); setError("");
     try {
       await api(`/companies/${encodeURIComponent(companyId)}/approvals/${encodeURIComponent(id)}/decide`, { method: "POST", body: JSON.stringify({ decision }) });
-      setPending(list => list.filter(item => item.id !== id));
+      removePending(id);
     } catch (failure) { setError(failure instanceof Error ? failure.message : String(failure)); }
     setDeciding(null);
   }
 
   // A company owner or admin can stop these questions; the server then allows the actions itself (and audits each one), so
   // no card is created for them at all. A git write still asks, so its card does not offer this.
-  const [setting, setSetting] = useState<DataAutoAllowView | null>(null);
   const coverable = (toolName: string) => !toolName.startsWith("code.git.");
   const hasCoverableCard = pending.some(item => coverable(item.toolName));
-  useEffect(() => {
-    if (!hasCoverableCard) return;
-    void api<DataAutoAllowView>(dataAutoAllowPath(companyId)).then(setSetting).catch(() => undefined);
-  }, [companyId, hasCoverableCard]);
+  const settingKey = queryKeys.companyDataAutoAllow(user, companyId);
+  const setting = useQuery({
+    queryKey: settingKey,
+    queryFn: ({ signal }) => api<DataAutoAllowView>(dataAutoAllowPath(companyId), { signal }),
+    enabled: hasCoverableCard,
+  }).data ?? null;
 
   async function allowAlways(id: string) {
     if (!setting) return;
     setDeciding(id); setError("");
     try {
-      setSetting(await saveDataAutoAllow(companyId, true, setting.revision));
+      queryClient.setQueryData(settingKey, await saveDataAutoAllow(companyId, true, setting.revision));
       await api(`/companies/${encodeURIComponent(companyId)}/approvals/${encodeURIComponent(id)}/decide`, { method: "POST", body: JSON.stringify({ decision: "approved" }) });
-      setPending(list => list.filter(item => item.id !== id));
+      removePending(id);
     } catch (failure) { setError(failure instanceof Error ? failure.message : String(failure)); }
     setDeciding(null);
   }

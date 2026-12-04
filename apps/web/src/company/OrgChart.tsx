@@ -7,13 +7,13 @@ export function AgentModelIcon({ agent, model, working }: { agent: Agent; model?
   const [providerIconFailed, setProviderIconFailed] = useState(false);
   useEffect(() => setProviderIconFailed(false), [agent.modelId]);
   const providerId = model?.providerId ?? agent.modelId?.split("/")[0];
-  const providerName = model?.providerName ?? providerId ?? "NPATI";
+  const providerName = model?.providerName ?? providerId ?? "Npati";
   const useProviderIcon = Boolean(agent.modelId && providerId && !providerIconFailed);
   const source = useProviderIcon
     ? `/api/ai/providers/${encodeURIComponent(providerId!)}/icon?surface=light-v2`
     : "/npati-auto.png";
   const { t } = useTranslation();
-  return <span className={`company-agent-model-icon ${agent.modelId ? "provider" : "npati-auto"}`} title={`${agent.modelId ? t("companySettings.orgChart.modelVia", { model: model?.name ?? agent.modelId, provider: providerName }) : "NPATI Auto"} · ${working ? t("companySettings.orgChart.working") : t("companySettings.orgChart.idle")}`}>
+  return <span className={`company-agent-model-icon ${agent.modelId ? "provider" : "npati-auto"}`} title={`${agent.modelId ? t("companySettings.orgChart.modelVia", { model: model?.name ?? agent.modelId, provider: providerName }) : "Npati Auto"} · ${working ? t("companySettings.orgChart.working") : t("companySettings.orgChart.idle")}`}>
     <img src={source} alt="" onError={(event) => {
       if (useProviderIcon) setProviderIconFailed(true);
       else event.currentTarget.style.visibility = "hidden";

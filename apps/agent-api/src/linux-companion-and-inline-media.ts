@@ -49,7 +49,7 @@ export class LinuxCompanionDaemon {
   registerMpris(
     mediaId: string,
     title: string,
-    artist = "NPATI Agent"
+    artist = "Npati Agent"
   ): MprisMediaState {
     const state: MprisMediaState = {
       mediaId,

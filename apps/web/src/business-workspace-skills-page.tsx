@@ -2,7 +2,7 @@ import { BusinessSettingsHeader } from "./business-settings-header";
 import { PageGuideLink } from "./PageGuideLink";
 import { useTranslation } from "./i18n";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link } from "react-router";
 import { api, Skill, getCachedSkills, updateCachedSkills } from "./business-workspace-shared";
 export function SkillsPage() {
     const { t } = useTranslation();

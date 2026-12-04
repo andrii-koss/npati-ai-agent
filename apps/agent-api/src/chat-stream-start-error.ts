@@ -6,6 +6,10 @@ import { ChatStreamLeaseError } from "./chat-stream-lease";
 import { ContextValidationError } from "@npati/shared";
 import { WorkspaceAccessError, WorkspaceNotFoundError } from "@npati/workspace";
 import type { FastifyRequest, FastifyReply } from "fastify";
+import { findBillingError } from "./billing/billing-service";
+import { chatBillingErrorBody } from "./chat-billing-notice";
+import { isAutomaticChatRoute, noticeLanguage, publicChatError } from "./chat-public-errors";
+import { resolveCodingConversationLanguage } from "./company-chat-i18n";
 /** Translate preflight failures without changing cancellation, auth, admission or clarification rules. */
 export async function chatStreamStartError(error: unknown, request: FastifyRequest, reply: FastifyReply, signal: AbortSignal, queueTimeoutMs: number, clarify?: (question: string) => Promise<void>) {
     if (error instanceof ChatStreamLeaseError)
@@ -17,6 +21,12 @@ export async function chatStreamStartError(error: unknown, request: FastifyReque
     }
     if (error instanceof AuthenticationError) {
         return reply.code(error.status).send({ error: { code: error.code, message: error.message } });
+    }
+    const billing = findBillingError(error);
+    if (billing) {
+        const message = (request.body as { message?: string } | undefined)?.message ?? "";
+        const language = billing.code === "CODE_RUN_PLAN_LIMIT" ? resolveCodingConversationLanguage(message) : noticeLanguage(message);
+        return reply.code(billing.status).send({ error: chatBillingErrorBody(billing, language) });
     }
     if (error instanceof CodeRunRateLimitedError) {
         request.log.warn({ code: error.code, scope: error.scope }, "code_run_rate_limited");
@@ -54,7 +64,9 @@ export async function chatStreamStartError(error: unknown, request: FastifyReque
     }
     if (!reply.sent) {
         request.log.error(error);
-        const errorMessage = error instanceof Error ? error.message : "Could not start the chat stream.";
+        const errorMessage = isAutomaticChatRoute()
+            ? publicChatError(error, undefined, (request.body as { message?: string } | undefined)?.message ?? "")
+            : error instanceof Error ? error.message : "Could not start the chat stream.";
         return reply.code(500).send({ error: { code: "STREAM_UNAVAILABLE", message: errorMessage } });
     }
 }

@@ -176,6 +176,12 @@ describe("on-demand project databases",()=>{
   const result=await f.invoke("code.data.backend.create",{name:"Orders",reason:"Persist customer orders shared across devices"});
   expect(result.ok).toBe(true);expect(f.projectData.createBackend).toHaveBeenCalledWith(ctx,f.company.id,"selected-site",{name:"Orders",reason:"Persist customer orders shared across devices"});
  });
+ it("uses short dashes in generated database names", async () => {
+  const f = await fixture();
+  const result = await f.invoke("code.data.backend.create", { name: "Store\u2014Orders \u2013 Dev", reason: "Store customer orders" });
+  expect(result.ok).toBe(true);
+  expect(f.projectData.createBackend).toHaveBeenCalledWith(ctx, f.company.id, "selected-site", { name: "Store - Orders - Dev", reason: "Store customer orders" });
+ });
  it.each(["plan"])("denies database creation in %s mode",async mode=>{
   const f=await fixture(mode);expect((await f.invoke("code.data.backend.create",{name:"Orders",reason:"Store orders"})).ok).toBe(false);
   expect(f.projectData.createBackend).not.toHaveBeenCalled();

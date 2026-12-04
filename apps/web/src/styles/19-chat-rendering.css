@@ -468,6 +468,13 @@
 .editable-card-body h1:first-child,
 .editable-card-body h2:first-child,
 .editable-card-body h3:first-child,
+.chat-credit-upgrade-link {
+  color: var(--npati-red, #e11d2e);
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
 .editable-card-body p:first-child {
   margin-top: 0;
 }
@@ -525,12 +532,16 @@
 
 .editable-card-body ul,
 .editable-card-body ol {
-  margin: 8px 0 8px 22px;
-  padding-left: 0;
+  margin: 10px 0;
+  padding-inline-start: 24px;
 }
 
-.editable-card-body li {
-  margin-bottom: 4px;
+.editable-card-body li + li {
+  margin-top: 6px;
+}
+
+.editable-card-body > :last-child {
+  margin-bottom: 0;
 }
 
 .editable-card-body code {

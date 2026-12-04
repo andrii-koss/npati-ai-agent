@@ -1,4 +1,4 @@
-import React, { FormEvent, KeyboardEvent as ReactKeyboardEvent, ReactNode } from "react";
+import React, { FormEvent, KeyboardEvent as ReactKeyboardEvent, ReactNode, useImperativeHandle, useState } from "react";
 import { MessageCircle, CodeXml } from "lucide-react";
 import { SPEECH_VOICES } from "./speech-voices";
 import { ChatAttachments, type ChatAttachmentInput } from "./ChatAttachments";
@@ -7,9 +7,13 @@ import { useCardChangeDraft } from "./chat-card-draft";
 import { cancelChatStream } from "./chat-stream";
 import type { Business } from "./business-workspace-shared";
 
+export interface ChatComposerDraft {
+  setInput(value: string): void;
+}
+
 export interface BusinessChatComposerProps {
-  input: string;
-  setInput: (value: string) => void;
+  initialInput: string;
+  draftRef?: React.Ref<ChatComposerDraft>;
   attachments: ChatAttachmentInput[];
   setAttachments: React.Dispatch<React.SetStateAction<ChatAttachmentInput[]>>;
   draftVersion: React.MutableRefObject<number>;
@@ -25,10 +29,10 @@ export interface BusinessChatComposerProps {
   handleModeChange: (mode: "none" | "private" | "tts") => void;
   ttsVoice: string;
   handleTtsVoiceChange: (voice: string) => void;
-  generateSpeechForInput: () => Promise<void>;
+  generateSpeechForInput: (input: string) => Promise<void>;
   isGeneratingSpeech: boolean;
   sendOnEnter: (event: ReactKeyboardEvent<HTMLTextAreaElement>) => void;
-  submit: (event: FormEvent) => Promise<void>;
+  submit: (event: FormEvent, input: string) => Promise<void>;
   business: Business | null | undefined;
   t: (key: string, options?: any) => string;
   setNotice: (notice: string) => void;
@@ -41,8 +45,8 @@ export interface BusinessChatComposerProps {
 }
 
 export function BusinessChatComposer({
-  input,
-  setInput,
+  initialInput,
+  draftRef,
   attachments,
   setAttachments,
   draftVersion,
@@ -71,9 +75,12 @@ export function BusinessChatComposer({
   onWorkModeChange,
   projectSelected,
 }: BusinessChatComposerProps) {
+  // Typing updates the composer without rebuilding the chat's message and activity history.
+  const [input, setInput] = useState(initialInput);
+  useImperativeHandle(draftRef, () => ({ setInput }), []);
   useCardChangeDraft(input, setInput, inputDisabled, draftVersion);
   return (
-    <form className="onboarding-live-composer" onSubmit={(event) => void submit(event)}>
+    <form className="onboarding-live-composer" onSubmit={(event) => void submit(event, input)}>
       {contextSwitcher}
       {workMode === "code" && !projectSelected && (
         <a href="/settings/code?agent=npati" className="composer-code-project-hint">
@@ -113,7 +120,7 @@ export function BusinessChatComposer({
         ttsVoice={ttsVoice}
         onTtsVoiceChange={handleTtsVoiceChange}
         inputText={input}
-        onGenerateSpeech={generateSpeechForInput}
+        onGenerateSpeech={() => generateSpeechForInput(input)}
         isGeneratingSpeech={isGeneratingSpeech}
         beforeMicrophone={
           onWorkModeChange && workMode ? (

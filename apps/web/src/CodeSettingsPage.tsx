@@ -3,7 +3,7 @@ import { CompanyScopeSelect } from "./CompanyScopeSelect";
 import { ALL_COMPANIES, loadCompanyScopes } from "./company-scope";
 import { listProjectCompanies } from "./website-builder-cache";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router";
 import { getStoredAuthToken } from "./AuthContext";
 import { confirmModal } from "./ConfirmDialog";
 import { useTranslation } from "./i18n";

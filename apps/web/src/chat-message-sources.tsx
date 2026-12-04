@@ -1,12 +1,15 @@
-import { Fragment, useRef, useState, type ReactNode } from "react";
+import { Fragment, useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
+import { researchSourceLabels } from "@npati/shared";
 
 // A bare URL ends at a quote or backtick: `src="https://x/p.js"` and `https://x/` in inline code linked to "p.js%22" and
 // "x/%60" (V6 step 17). Neither character is valid unencoded in a URL.
 // Group 6 is inline code (`app.js`): agent replies showed the raw backticks. A URL in backticks stays a link.
 export const inlineMarkdown = /(\[([^\]]+)\]\((https?:\/\/[^\s)]+|\/[^\s)]*)\)|\*\*([^*]+)\*\*|(https?:\/\/[^\s<>()"`]+)|`(?!https?:\/\/)([^`\n]+)`)/g;
 export const markdownLink = /\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g;
-export const genericSourceLabel = /^(?:джерело|джерела|source|sources|посилання)$/iu;
-export const sourceHeading = /^(?:#{1,3}\s*)?(?:\*\*)?(?:джерела|sources)(?:\*\*)?(?:\s*\(?\d*\)?)?:?$/iu;
+const sourceLabels = [...new Set(Object.values(researchSourceLabels))].join("|");
+export const genericSourceLabel = new RegExp(`^(?:${sourceLabels}|джерело|source|посилання)$`, "iu");
+export const sourceHeading = new RegExp(String.raw`^(?:#{1,3}\s*)?(?:\*\*)?(?:${sourceLabels})(?:\*\*)?(?:\s*\(?\d*\)?)?[:：]?$`, "iu");
 export const inlineSourcePrefix = /(?:^|[\s(])(?:джерело|source)\s*:/iu;
 
 const faviconUrls = new Map<string, string>();
@@ -92,20 +95,50 @@ export function SourceLink({
   title?: string;
   label?: string;
 }) {
-  const [alignRight, setAlignRight] = useState(false);
-  const wrapRef = useRef<HTMLSpanElement>(null);
+  const tooltipId = useId();
+  const linkRef = useRef<HTMLAnchorElement>(null);
+  const previewRef = useRef<HTMLSpanElement>(null);
+  const hovered = useRef(false);
+  const focused = useRef(false);
+  const [open, setOpen] = useState(false);
 
-  const checkAlignment = () => {
-    if (wrapRef.current) {
-      const rect = wrapRef.current.getBoundingClientRect();
-      const distFromRight = window.innerWidth - rect.right;
-      if (distFromRight < 350 || rect.left > window.innerWidth * 0.55) {
-        setAlignRight(true);
-      } else {
-        setAlignRight(false);
-      }
-    }
-  };
+  useLayoutEffect(() => {
+    const link = linkRef.current;
+    const preview = previewRef.current;
+    if (!open || !link || !preview) return;
+
+    const gap = 8;
+    const margin = 12;
+    const place = () => {
+      const anchor = link.getBoundingClientRect();
+      const { width, height } = preview.getBoundingClientRect();
+      const below = window.innerHeight - anchor.bottom - gap - margin;
+      const above = anchor.top - gap - margin;
+      const opensAbove = height > below && above > below;
+      const preferredLeft = anchor.left + anchor.width / 2 - width * 0.3;
+      const preferredTop = opensAbove ? anchor.top - gap - height : anchor.bottom + gap;
+      preview.style.left = Math.max(margin, Math.min(preferredLeft, window.innerWidth - width - margin)) + "px";
+      preview.style.top = Math.max(margin, Math.min(preferredTop, window.innerHeight - height - margin)) + "px";
+      preview.dataset.placement = opensAbove ? "above" : "below";
+    };
+    place();
+    const visibility = typeof IntersectionObserver === "undefined" ? undefined : new IntersectionObserver(([entry]) => {
+      if (entry && !entry.isIntersecting) setOpen(false);
+    });
+    visibility?.observe(link);
+    const escape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setOpen(false);
+    };
+    window.addEventListener("resize", place);
+    window.addEventListener("scroll", place, true);
+    document.addEventListener("keydown", escape);
+    return () => {
+      visibility?.disconnect();
+      window.removeEventListener("resize", place);
+      window.removeEventListener("scroll", place, true);
+      document.removeEventListener("keydown", escape);
+    };
+  }, [open]);
 
   let domain = "";
   let path = "";
@@ -128,29 +161,32 @@ export function SourceLink({
 
   return (
     <span
-      ref={wrapRef}
-      className={`source-link-wrap ${alignRight ? "align-right" : ""}`}
-      onMouseEnter={checkAlignment}
-      onFocus={checkAlignment}
+      className="source-link-wrap"
+      onMouseEnter={() => { hovered.current = true; setOpen(true); }}
+      onMouseLeave={() => { hovered.current = false; if (!focused.current) setOpen(false); }}
     >
       <a
         className="source-link-chip"
+        ref={linkRef}
         href={href}
         target="_blank"
         rel="noopener noreferrer"
         aria-label={"Open link " + (domain || displayLabel)}
+        aria-describedby={open ? tooltipId : undefined}
+        onFocus={() => { focused.current = true; setOpen(true); }}
+        onBlur={() => { focused.current = false; if (!hovered.current) setOpen(false); }}
       >
         <SourceFavicon domain={domain} />
         <span>{displayLabel}</span>
       </a>
-      <span className="source-link-preview" role="tooltip">
+      {open && createPortal(<span className="source-link-preview" id={tooltipId} ref={previewRef} role="tooltip">
         <span className="source-link-preview-head">
           <SourceFavicon domain={domain} />
           <span>{domain}</span>
         </span>
         <strong>{previewTitle}</strong>
         {path && <small>{path}</small>}
-      </span>
+      </span>, document.body)}
     </span>
   );
 }
@@ -186,7 +222,9 @@ export function renderInlineMarkdown(
     if (match[2] && match[3]) {
       const label = cleanLabel(match[2]);
       const url = match[3];
-      if (url.startsWith("/")) {
+      if (url === "/settings/billing" && match[2] === `**${label}**`) {
+        nodes.push(<a key={key} href={url} className="chat-credit-upgrade-link">{label}</a>);
+      } else if (url.startsWith("/")) {
         nodes.push(
           <a
             key={key}

@@ -4,6 +4,7 @@
 import { extractDocumentText, inferMimeType } from "./document-extractor";
 import { AIEngine } from "@npati/omniroute-adapter";
 import { ResearchProgressEvent } from "@npati/web-research";
+import { chatVideoMimeType } from "@npati/shared";
 
 export type ChatAttachmentInput = {
   kind: "image" | "audio" | "document" | "file";
@@ -67,10 +68,25 @@ export function safeAttachmentName(value: string) {
   return value.replace(/[^\p{L}\p{N}._ -]/gu, "_").trim().slice(0, 120) || "attachment";
 }
 
+export const CHAT_ATTACHMENTS_BYTES = 20 * 1024 * 1024;
+
+function validateVideo(data: Buffer, mimeType: string): boolean {
+  if (mimeType === "video/webm") return data.subarray(0, 4).equals(Buffer.from([0x1a, 0x45, 0xdf, 0xa3]));
+  if (mimeType === "video/ogg") return data.subarray(0, 4).toString("ascii") === "OggS";
+  const firstBox = data.subarray(4, 8).toString("ascii");
+  return data.length >= 12 && (firstBox === "ftyp" || (mimeType === "video/quicktime" && ["moov", "mdat", "wide", "free"].includes(firstBox)));
+}
+
 export function decodeAttachment(input: ChatAttachmentInput) {
   if (!/^[A-Za-z0-9+/]*={0,2}$/.test(input.dataBase64)) throw new Error("Attachment data is not valid base64.");
   const data = Buffer.from(input.dataBase64, "base64");
   if (data.length === 0) throw new Error("The attached file is empty.");
+  const video = input.kind === "file" || input.kind === "document" ? chatVideoMimeType(input.name, input.mimeType) : undefined;
+  if (video) {
+    if (data.length > CHAT_ATTACHMENTS_BYTES) throw new Error("The attached video is too large.");
+    if (!validateVideo(data, video)) throw new Error("The video content does not match its declared format.");
+    return { ...input, kind: "file" as const, mimeType: video, name: safeAttachmentName(input.name), data };
+  }
   let declaredMimeType = input.mimeType.toLowerCase().split(";", 1)[0]!.trim();
   if (!declaredMimeType || declaredMimeType === "application/octet-stream") {
     declaredMimeType = inferMimeType(input.name, declaredMimeType || "application/octet-stream");
@@ -83,7 +99,7 @@ export function decodeAttachment(input: ChatAttachmentInput) {
       throw new Error("Unsupported " + input.kind + " format: " + input.mimeType);
     }
   }
-  const limit = input.kind === "image" ? 5 * 1024 * 1024 : input.kind === "audio" ? 15 * 1024 * 1024 : 20 * 1024 * 1024;
+  const limit = input.kind === "image" ? 5 * 1024 * 1024 : input.kind === "audio" ? 15 * 1024 * 1024 : CHAT_ATTACHMENTS_BYTES;
   if (data.length > limit) throw new Error("The attached file is too large.");
   if (input.kind === "image") {
     const validSignature =
@@ -107,20 +123,26 @@ export function decodeAttachment(input: ChatAttachmentInput) {
 }
 
 
+export function decodeChatAttachments(attachments: ChatAttachmentInput[] = []) {
+  if (attachments.length > 3) throw new Error("You can attach up to 3 files per message.");
+  const decoded = attachments.map(decodeAttachment);
+  if (decoded.reduce((total, item) => total + item.data.length, 0) > CHAT_ATTACHMENTS_BYTES) {
+    throw new Error("Attachments in one message must be 20 MB or smaller in total.");
+  }
+  return decoded;
+}
+
 export async function prepareChatAttachments(
   aiEngine: AIEngine,
   message: string,
   attachments: ChatAttachmentInput[] = [],
   progress?: (event: ResearchProgressEvent) => void,
 ) {
-  if (attachments.length > 3) throw new Error("You can attach up to 3 files per message.");
-  const decoded = attachments.map(decodeAttachment);
-  if (decoded.reduce((total, item) => total + item.data.length, 0) > 20 * 1024 * 1024) {
-    throw new Error("Attachments in one message must be 20 MB or smaller in total.");
-  }
+  const decoded = decodeChatAttachments(attachments);
   const images = decoded.filter((item) => item.kind === "image").map((item) => ({ mimeType: item.mimeType, dataBase64: item.data.toString("base64") }));
   const audio = decoded.filter((item) => item.kind === "audio");
-  const documents = decoded.filter((item) => item.kind === "document" || item.kind === "file");
+  const videos = decoded.filter(item => item.mimeType.startsWith("video/"));
+  const documents = decoded.filter(item => (item.kind === "document" || item.kind === "file") && !item.mimeType.startsWith("video/"));
   const transcripts: Array<{ name: string; text: string }> = [];
   const cleanMessage = message.trim();
   for (const image of decoded.filter((item) => item.kind === "image")) {
@@ -161,6 +183,7 @@ export async function prepareChatAttachments(
 
   const basePrompt = cleanMessage
     || (images.length ? "Analyze the attached image and explain what is useful for my business."
+      : videos.length ? "An attached video was provided. Ask what the user would like to do with it."
       : extractedDocs.length ? "Analyze the attached file, table, or archive and answer my questions based on its content."
       : "Respond to my voice message.");
 
@@ -168,6 +191,7 @@ export async function prepareChatAttachments(
   const display = [
     cleanMessage,
     ...decoded.filter((item) => item.kind === "image").map((item) => "📷 Image: " + item.name),
+    ...videos.map(item => "📄 File: " + item.name),
     ...extractedDocs.map((item) => "📄 File: " + item.name),
     ...transcripts.map((item) => "🎤 Voice message: " + item.name + (item.name.startsWith("speech-") && cleanMessage ? "" : "\nTranscript: " + item.text)),
   ].filter(Boolean).join("\n\n");

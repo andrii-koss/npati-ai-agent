@@ -77,7 +77,7 @@ export function buildMockupDocument(name: string, framework: "nextjs" | "vite" =
         type: "navbar",
         name: "Header",
         props: {
-          brandName: "NPATI",
+          brandName: "Npati",
           logoUrl: "",
           links: [
             { text: "Home", url: "/" },
@@ -104,7 +104,7 @@ export function buildMockupDocument(name: string, framework: "nextjs" | "vite" =
         name: "Hero Section",
         props: {
           badge: "Modern websites for modern businesses",
-          title: "Build stunning websites with NPATI",
+          title: "Build stunning websites with Npati",
           subtitle: "Create professional, high-performing websites in minutes with our powerful no-code builder. No design or coding skills required.",
           primaryCtaText: "Get Started Free",
           primaryCtaUrl: "#",
@@ -174,7 +174,7 @@ export function buildMockupDocument(name: string, framework: "nextjs" | "vite" =
         name: "Testimonials",
         props: {
           title: "Loved by Founders & Creators",
-          subtitle: "Join thousands of businesses that build their presence with NPATI AI.",
+          subtitle: "Join thousands of businesses that build their presence with Npati AI.",
         },
         styles: {
           backgroundColor: "#F8FAFF",
@@ -228,7 +228,7 @@ export function buildMockupDocument(name: string, framework: "nextjs" | "vite" =
         name: "CTA Section",
         props: {
           title: "Ready to launch your website?",
-          subtitle: "Start building today with NPATI. No design or coding skills required.",
+          subtitle: "Start building today with Npati. No design or coding skills required.",
           primaryCtaText: "Get Started Free",
           primaryCtaUrl: "#",
         },
@@ -244,7 +244,7 @@ export function buildMockupDocument(name: string, framework: "nextjs" | "vite" =
         type: "footer",
         name: "Footer",
         props: {
-          brandName: "NPATI",
+          brandName: "Npati",
         },
         styles: {
           backgroundColor: "#ffffff",

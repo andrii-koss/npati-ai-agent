@@ -73,6 +73,7 @@ export interface AppRoutesAndLifecycleDeps {
   activeContextResolver: ActiveContextResolver;
   chatFiles?: ReturnType<typeof createCoreServices>["chatFiles"];
   projectMediaService?: import("./project-media-service").ProjectMediaService;
+  mediaWorkspace?: import("./website-chat-media").ProjectChatMediaWorkspace;
   activeChatStreams: ReturnType<typeof createRedisHealthWiring>["activeChatStreams"];
   companyRuntime: CompanyDelegationRuntime;
   getAIContext: ReturnType<typeof createAppChatOrchestration>["getAIContext"];
@@ -351,6 +352,7 @@ export function registerAppRoutesAndLifecycle(deps: AppRoutesAndLifecycleDeps) {
     executor: codeSessionRunExecutor,
     admission: codeRunAdmission,
     background: codeBackgroundRuns,
+    chatFiles, mediaWorkspace: deps.mediaWorkspace,
     log,
     inbox: codeSessionInbox,
     sandbox: projectSandbox,
@@ -361,6 +363,7 @@ export function registerAppRoutesAndLifecycle(deps: AppRoutesAndLifecycleDeps) {
 
   registerChatStreamRoutes(app, {
     projectMediaService: deps.projectMediaService,
+    mediaWorkspace: deps.mediaWorkspace,
     browserTool: deps.browserTool,
     aiEngine,
     chatFiles,

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ChangeEvent, type ReactNode } from "react";
 import { SPEECH_VOICES } from "./speech-voices";
+import { CHAT_VIDEO_EXTENSIONS, chatVideoMimeType } from "@npati/shared";
 
 export type ChatAttachmentInput = {
   kind: "image" | "audio" | "document" | "file";
@@ -290,7 +291,9 @@ export function ChatAttachments({
 
   useEffect(() => () => stream.current?.getTracks().forEach((track) => track.stop()), []);
 
-function inferClientMimeType(name: string, type?: string): string {
+  function inferClientMimeType(name: string, type?: string, audioPicker = false): string {
+  const video = chatVideoMimeType(name, type);
+  if (video && !(audioPicker && video === "video/webm" && (!type || type === "application/octet-stream"))) return video;
   if (type && type !== "application/octet-stream") return type.toLowerCase().split(";", 1)[0]!;
   const lower = name.toLowerCase();
   if (/\.(xlsx|xlsm|xlsb)$/i.test(lower)) return "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
@@ -319,20 +322,20 @@ function inferClientMimeType(name: string, type?: string): string {
   return type || "application/octet-stream";
 }
 
-  async function addFiles(files: File[]) {
+  async function addFiles(files: File[], audioPicker = false) {
     try {
       if (value.length + files.length > 3) throw new Error("You can attach up to 3 files per message.");
       const next = [...value];
       for (const file of files) {
-        const rawMimeType = inferClientMimeType(file.name, file.type);
-        const kind = rawMimeType.startsWith("image/") ? "image" : rawMimeType.startsWith("audio/") ? "audio" : "document";
+        const rawMimeType = inferClientMimeType(file.name, file.type, audioPicker);
+        const kind = rawMimeType.startsWith("image/") ? "image" : rawMimeType.startsWith("audio/") ? "audio" : rawMimeType.startsWith("video/") ? "file" : "document";
         if (kind === "image" && file.size > IMAGE_LIMIT) throw new Error("Each image must be 5 MB or smaller.");
         if (kind === "audio" && file.size > AUDIO_LIMIT) throw new Error("Each audio file must be 15 MB or smaller.");
-        if (kind === "document" && file.size > DOCUMENT_LIMIT) throw new Error("Each document must be 20 MB or smaller.");
+        if ((kind === "document" || kind === "file") && file.size > DOCUMENT_LIMIT) throw new Error("Each video or document must be 20 MB or smaller.");
         next.push({
           kind,
           clientId: crypto.randomUUID(),
-          name: file.name || (kind === "image" ? "photo" : "voice-message.webm"),
+          name: file.name || (kind === "image" ? "photo" : kind === "file" ? "video" : "voice-message.webm"),
           mimeType: kind === "audio" ? audioTypeAliases[rawMimeType] ?? rawMimeType : rawMimeType,
           dataBase64: await fileBase64(file),
         });
@@ -347,7 +350,7 @@ function inferClientMimeType(name: string, type?: string): string {
   }
 
   async function pick(event: ChangeEvent<HTMLInputElement>) {
-    await addFiles(Array.from(event.target.files ?? []));
+    await addFiles(Array.from(event.target.files ?? []), event.target === audioInput.current);
     event.target.value = "";
   }
   useEffect(() => {
@@ -484,7 +487,7 @@ function inferClientMimeType(name: string, type?: string): string {
         {menuOpen && <div className="chat-add-menu">
           <button type="button" onClick={() => { setMenuOpen(false); imageInput.current?.click(); }}>
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h4l2-2h4l2 2h4v12H4z" /><circle cx="12" cy="13" r="3" /></svg>
-            <span><strong>Add photos</strong><small>JPG, PNG, WEBP or GIF</small></span>
+            <span><strong>Add photos or videos</strong><small>JPG, PNG, WebP, GIF, MP4, WebM, OGV or MOV</small></span>
           </button>
           <button type="button" onClick={() => { setMenuOpen(false); documentInput.current?.click(); }}>
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h8l4 4v14H6zM14 3v5h5" /></svg>
@@ -585,7 +588,7 @@ function inferClientMimeType(name: string, type?: string): string {
             : <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="12" rx="3" /><path d="M5 11a7 7 0 0 0 14 0M12 18v3M9 21h6" /></svg>}
         </button>
       </div>
-      <input ref={imageInput} type="file" accept="image/jpeg,image/png,image/webp,image/gif"
+      <input ref={imageInput} type="file" accept={["image/jpeg", "image/png", "image/webp", "image/gif", ...Object.keys(CHAT_VIDEO_EXTENSIONS).map(ext => "." + ext)].join(",")}
         multiple hidden onChange={(event) => void pick(event)} />
       <input ref={audioInput} type="file"
         accept=".m4a,audio/x-m4a,audio/m4a,audio/webm,audio/ogg,audio/mpeg,audio/mp4,audio/wav,audio/aac,audio/flac"

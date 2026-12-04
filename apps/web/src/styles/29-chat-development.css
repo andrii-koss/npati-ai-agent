@@ -1131,6 +1131,10 @@ body:has(.project-chat-preview-layer) .message-stream {
   pointer-events: none !important;
 }
 
+.project-chat-preview-layer.is-restoring .project-chat-preview-drawer {
+  pointer-events: none !important;
+}
+
 .project-chat-preview-backdrop {
   display: none !important;
   background: transparent !important;
@@ -1279,8 +1283,6 @@ body:has(.project-chat-preview-layer) .message-stream {
 @media (min-width: 801px) {
   :root[data-preview-side="left"] .project-chat-preview-drawer:not(.is-fullscreen) { right: auto; left: 12px; }
   :root[data-preview-side="left"] .project-chat-preview-resizer { left: auto; right: -9px; }
-  /* With the panel on the right it covers the account menu; on the left the menu would sit on top of the chat text. */
-  :root[data-preview-side="left"] body:has(.project-chat-preview-layer) .chat-user-menu { display: none; }
   :root[data-preview-side="left"] body:has(.project-chat-preview-layer) .chat-workspace-content .standard-live-chat,
   :root[data-preview-side="left"] body:has(.project-chat-preview-layer) .chat-workspace-content .onboarding-live-chat { margin-left: auto !important; }
 }
@@ -1325,6 +1327,10 @@ body:has(.project-chat-preview-layer) .message-stream {
 /* A project deleted later: its steps stay in the chat and this line replaces the block that opened it. */
 .chat-project-deleted-note {
   margin-top: 10px;
+  margin-inline: auto;
+  inline-size: 90%;
+  box-sizing: border-box;
+  overflow-wrap: anywhere;
   padding: 10px 16px;
   border: 1px dashed #d4d4d8;
   border-radius: 18px;

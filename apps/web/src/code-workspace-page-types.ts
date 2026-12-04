@@ -81,8 +81,8 @@ export function authHeaders(): Headers {
   return headers;
 }
 
-export async function apiGet<T>(url: string): Promise<T> {
-  const response = await fetch(url, { headers: authHeaders() });
+export async function apiGet<T>(url: string, init: { signal?: AbortSignal } = {}): Promise<T> {
+  const response = await fetch(url, { headers: authHeaders(), signal: init.signal });
   if (!response.ok) throw new Error(await readError(response));
   return (await response.json()) as T;
 }

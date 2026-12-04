@@ -14,6 +14,34 @@ export interface OmniRouteCredential {
   apiKey?: string;
   /** The account's own model for a request that names none or asks for `auto` (the shared catalog is never used). */
   resolveAutoModel?: () => Promise<string | undefined>;
+  /**
+   * NPATI platform models (AI mode "NPATI Auto"): the ordered models an `auto` request may use. The engine tries them
+   * in order and moves to the next on a retryable provider error, so one provider being down does not stop Auto.
+   * Takes precedence over `resolveAutoModel`.
+   */
+  resolveAutoCandidates?: (requirements?: { vision?: boolean }) => Promise<string[]>;
+  /** Credits metering of platform models: every provider attempt is reserved before and settled after. */
+  meter?: InferenceMeter;
+}
+
+export interface InferenceUsage {
+  /** All input tokens, cache hits included. */
+  promptTokens: number;
+  completionTokens: number;
+  /** Input tokens served from the provider cache. */
+  cachedTokens?: number;
+}
+
+/**
+ * Metering hook of a credential scope (docs/billing-plans-credits-platform-models.md, section 6). `begin` may throw to
+ * refuse the call (no credits, model not in plan); its error reaches the caller unchanged.
+ */
+export interface InferenceMeter {
+  begin(input: { model: string; promptTokens: number; maxOutputTokens: number }): Promise<string | { handle: string; maxOutputTokens: number }>;
+  /** The provider answered: charge what it reported (`usage`), or the estimate when it reported nothing. */
+  finish(handle: string, input: { model: string; usage?: InferenceUsage; estimate: InferenceUsage }): Promise<void>;
+  /** The attempt failed before the provider charged anything. */
+  abort(handle: string): Promise<void>;
 }
 
 const scope = new AsyncLocalStorage<OmniRouteCredential | null>();

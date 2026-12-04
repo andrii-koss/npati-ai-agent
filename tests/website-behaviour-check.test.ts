@@ -52,7 +52,7 @@ describe("before/after comparison", () => {
     expect(baseline?.steps).toHaveLength(2);
     const outcome = await compareBehaviour(baseline!, fakeInspect(["Додати", "Очистити"], working));
     expect(outcome).toEqual({ findings: [], checked: 2 });
-    expect(behaviourMessage("uk", outcome)).toContain("2 кнопок після зміни працюють так само");
+    expect(behaviourMessage("uk", outcome)).toBe("**Перевірку поведінки пройдено.**\n\n**Перевірено елементів керування** · 2");
   });
   it("names the button whose result changed (live V6 case: 'Додати' no longer adds)", async () => {
     const baseline = await captureBehaviour(fakeInspect(["Додати", "Очистити"], working));
@@ -63,7 +63,8 @@ describe("before/after comparison", () => {
     expect(outcome.findings[0]!.before).toContain("Кошик (1) Разом: 45");
     expect(outcome.findings[0]!.after).toContain("Кошик (0) Разом: 0");
     expect(outcome.findings[0]!.fix).toMatch(/arguments/);
-    expect(behaviourMessage("uk", outcome)).toContain("Кнопка «Додати»");
+    expect(behaviourMessage("uk", outcome)).toContain("\n\n- `Додати` · **До зміни**");
+    expect(behaviourMessage("ja", outcome)).toContain("\n\n- `Додати` · **変更前**");
   });
   it("reports a button that disappeared", async () => {
     const baseline = await captureBehaviour(fakeInspect(["Додати"], working));

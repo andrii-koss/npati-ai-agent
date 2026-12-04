@@ -1,5 +1,6 @@
 import { getStoredAuthToken } from "./AuthContext";
 import { requestSettingsRead } from "./settings-page-cache";
+import type { Company } from "@npati/workspace";
 
 export interface WebsiteProject {
   id: string;
@@ -40,23 +41,22 @@ export async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> 
   return json as T;
 }
 
-export const WEBSITES_CACHE_PREFIX = "npati_websites_cache_v1_";
-export const WEBSITES_LATEST_CACHE_KEY = "npati_websites_cache_latest_v1";
-let companiesMemoryCache: { token: string | null; time: number; items: Array<{ id: string; name: string }> } | null = null;
+type ProjectCompany = Pick<Company, "id" | "name" | "businessId">;
+let companiesMemoryCache: { token: string | null; time: number; items: ProjectCompany[] } | null = null;
 
 /** Projects remain company-scoped; fetch every company page so the selector does not hide older projects. */
-export async function listProjectCompanies(): Promise<Array<{ id: string; name: string }>> {
+export async function listProjectCompanies(fresh = false): Promise<ProjectCompany[]> {
   const token = getStoredAuthToken();
-  if (companiesMemoryCache && companiesMemoryCache.token === token && Date.now() - companiesMemoryCache.time < 60_000) return companiesMemoryCache.items;
+  if (!fresh && companiesMemoryCache && companiesMemoryCache.token === token && Date.now() - companiesMemoryCache.time < 60_000) return companiesMemoryCache.items;
   return requestSettingsRead("companies:list", () => readProjectCompanies(token), false);
 }
 
-async function readProjectCompanies(token: string | null): Promise<Array<{ id: string; name: string }>> {
-  const companies = new Map<string, { id: string; name: string }>();
+async function readProjectCompanies(token: string | null): Promise<ProjectCompany[]> {
+  const companies = new Map<string, ProjectCompany>();
   const cursors = new Set<string>();
   let cursor: string | undefined;
   do {
-    const page = await apiFetch<{ companies: Array<{ id: string; name: string }>; pagination?: { nextCursor?: string | null } }>(
+    const page = await apiFetch<{ companies: ProjectCompany[]; pagination?: { nextCursor?: string | null } }>(
       `/companies?limit=100${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ""}`,
     );
     for (const company of page.companies ?? []) companies.set(company.id, company);
@@ -67,53 +67,4 @@ async function readProjectCompanies(token: string | null): Promise<Array<{ id: s
   const items = [...companies.values()];
   companiesMemoryCache = { token, time: Date.now(), items };
   return items;
-}
-
-export async function listCompanyProjects(companyIds: string[]): Promise<WebsiteProject[]> {
-  const projects: WebsiteProject[] = [];
-  // Bound parallel reads when the catalogue covers many companies.
-  for (let offset = 0; offset < companyIds.length; offset += 4) {
-    const pages = await Promise.all(companyIds.slice(offset, offset + 4).map(async companyId => {
-      const page = await apiFetch<{ projects: WebsiteProject[] }>(`/companies/${encodeURIComponent(companyId)}/projects?includeArchived=true`);
-      return { companyId, projects: page.projects ?? [] };
-    }));
-    for (const page of pages) {
-      updateCachedWebsites(page.companyId, page.projects);
-      projects.push(...page.projects);
-    }
-  }
-  return projects;
-}
-
-export function getCachedWebsites(companyId?: string): WebsiteProject[] | null {
-  try {
-    if (companyId) {
-      const raw = sessionStorage.getItem(WEBSITES_CACHE_PREFIX + companyId)
-        || localStorage.getItem(WEBSITES_CACHE_PREFIX + companyId);
-      if (raw !== null) {
-        const parsed = JSON.parse(raw);
-        if (Array.isArray(parsed)) return parsed;
-      }
-      return null;
-    }
-    const latest = sessionStorage.getItem(WEBSITES_LATEST_CACHE_KEY)
-      || localStorage.getItem(WEBSITES_LATEST_CACHE_KEY);
-    if (latest) {
-      const parsed = JSON.parse(latest);
-      if (Array.isArray(parsed)) return parsed;
-    }
-  } catch {}
-  return null;
-}
-
-export function updateCachedWebsites(companyId: string, items: WebsiteProject[]) {
-  try {
-    const serialized = JSON.stringify(items);
-    if (companyId) {
-      sessionStorage.setItem(WEBSITES_CACHE_PREFIX + companyId, serialized);
-      localStorage.setItem(WEBSITES_CACHE_PREFIX + companyId, serialized);
-    }
-    sessionStorage.setItem(WEBSITES_LATEST_CACHE_KEY, serialized);
-    localStorage.setItem(WEBSITES_LATEST_CACHE_KEY, serialized);
-  } catch {}
 }

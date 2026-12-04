@@ -1,5 +1,5 @@
 import { FormEvent, useEffect, useRef, useState } from "react";
-import { useSearchParams } from "react-router-dom";
+import { useSearchParams } from "react-router";
 import type { Model } from "./ai-marketplace-types";
 import { useWorkspace } from "./BusinessWorkspace";
 import { confirmModal } from "./ConfirmDialog";
@@ -11,7 +11,6 @@ import {
   type Edge,
   type AgentPage,
   type RunDetails,
-  type RunSummary,
   type CompanyDraft,
   type AgentDraft,
   type CapabilityItem,
@@ -37,6 +36,7 @@ import {
   BusinessMassDeleteModal,
   AgentMassDeleteModal,
 } from "./company";
+import { useWorkingAgents } from "./company/useWorkingAgents";
 export function CompanyPage() {
   const { t, language } = useTranslation();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -57,7 +57,8 @@ export function CompanyPage() {
   const [runDetails, setRunDetails] = useState<RunDetails>();
   const [approvalBusy, setApprovalBusy] = useState(false);
   const [running, setRunning] = useState(false);
-  const [workingAgentIds, setWorkingAgentIds] = useState<Set<string>>(() => new Set());
+  // Agents of the active runs, read every 3 s while the tab is shown (company/useWorkingAgents.ts).
+  const { ids: workingAgentIds, update: updateWorkingAgents } = useWorkingAgents(selectedId || undefined);
   const [models, setModels] = useState<Model[]>([]);
   const [modelsLoading, setModelsLoading] = useState(false);
   const [modelsError, setModelsError] = useState("");
@@ -262,40 +263,6 @@ export function CompanyPage() {
     if (!selectedId) return;
     void loadOrganization(selectedId);
   }, [selectedId]);
-  useEffect(() => {
-    if (!selectedId) {
-      setWorkingAgentIds(new Set());
-      return;
-    }
-    let active = true;
-    const refreshWorkingAgents = async () => {
-      try {
-        const value = await api<{ runs: RunSummary[] }>(`/companies/${selectedId}/runs?limit=20`);
-        const activeRuns = (value.runs ?? []).filter((run) => ["queued", "planning", "running", "cancelling"].includes(run.status));
-        const details = await Promise.all(activeRuns.map((run) => api<RunDetails>(`/companies/${selectedId}/runs/${run.id}`)));
-        const ids = new Set<string>();
-        for (const detail of details) {
-          if (!["queued", "planning", "running", "cancelling"].includes(detail.run.status)) continue;
-          if (detail.run.mainAgentId) ids.add(detail.run.mainAgentId);
-          if (detail.run.status === "running" || detail.run.status === "cancelling") {
-            for (const agentId of detail.run.selectedAgentIds ?? []) ids.add(agentId);
-            for (const step of detail.steps ?? []) {
-              if (step.status === "selected" || step.status === "delegated") ids.add(step.agentId);
-            }
-          }
-        }
-        if (active) setWorkingAgentIds(ids);
-      } catch {
-        if (active) setWorkingAgentIds(new Set());
-      }
-    };
-    void refreshWorkingAgents();
-    const timer = window.setInterval(() => void refreshWorkingAgents(), 3000);
-    return () => {
-      active = false;
-      window.clearInterval(timer);
-    };
-  }, [selectedId]);
   useEffect(() => { setRunDetails(undefined); setRunning(false); }, [selectedId]);
   useEffect(() => {
     if (!runDetails || !selectedId || ["completed", "failed", "cancelled", "awaiting_approval"].includes(runDetails.run.status)) return;
@@ -448,7 +415,7 @@ export function CompanyPage() {
     event.preventDefault();
     if (!selected || !task.trim() || running) return;
     setRunning(true); setNotice(""); setRunDetails(undefined);
-    if (selected.mainAgentId) setWorkingAgentIds((ids) => new Set([...ids, selected.mainAgentId!]));
+    if (selected.mainAgentId) updateWorkingAgents((ids) => new Set([...ids, selected.mainAgentId!]));
     try {
       const result = await api<RunDetails>(`/companies/${selected.id}/runs`, {
         method: "POST", headers: { "idempotency-key": crypto.randomUUID() },
@@ -459,8 +426,8 @@ export function CompanyPage() {
       else setNotice(result.run.errorMessage ?? t("companySettings.notices.runEnded", { status: translatedStatus(t, result.run.status) }));
       const remainsActive = !["completed", "failed", "cancelled", "awaiting_approval"].includes(result.run.status);
       setRunning(remainsActive);
-      if (!remainsActive) setWorkingAgentIds(new Set());
-    } catch (error) { setRunning(false); setWorkingAgentIds(new Set()); setNotice(error instanceof Error ? error.message : t("companySettings.notices.runFailed")); }
+      if (!remainsActive) updateWorkingAgents(() => new Set());
+    } catch (error) { setRunning(false); updateWorkingAgents(() => new Set()); setNotice(error instanceof Error ? error.message : t("companySettings.notices.runFailed")); }
   }
   const pendingApprovalId = runDetails?.run.errorCode === "APPROVAL_REQUIRED"
     ? runDetails.run.errorMessage?.match(/[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}/i)?.[0]

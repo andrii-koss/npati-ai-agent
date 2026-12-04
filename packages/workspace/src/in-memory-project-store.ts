@@ -121,8 +121,8 @@ export async function archiveProject(host: InMemoryProjectState, context: AuthCo
     return structuredClone(next);
   }
 
-export async function deleteProject(host: InMemoryProjectState, context: AuthContext, companyId: string, projectId: string) {
-    await getProject(host, context, companyId, projectId);
+export async function deleteProject(host: InMemoryProjectState, context: AuthContext, companyId: string, projectId: string, recordDeletion: (deletedAt: string) => Promise<unknown>) {
+    const project = await getProject(host, context, companyId, projectId);
     for (const [key, id] of host.projectCreateRequests) if (id === projectId) host.projectCreateRequests.delete(key);
     for (const [id, chk] of host.projectCheckpoints) {
       if (chk.projectId === projectId && chk.companyId === companyId && chk.workspaceId === context.workspaceId) {
@@ -139,7 +139,9 @@ export async function deleteProject(host: InMemoryProjectState, context: AuthCon
         host.projectQaReports.delete(id);
       }
     }
-    return host.projects.delete(projectId);
+    const removed = host.projects.delete(projectId);
+    if (removed) await recordDeletion(project.deletedAt ?? now());
+    return removed;
   }
 
 export async function softDeleteProject(host: InMemoryProjectState, context: AuthContext, companyId: string, projectId: string, reason?: string, purgeAfter?: string): Promise<Project> {

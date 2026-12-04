@@ -80,7 +80,7 @@ export function CreateDatabaseDrawer({ isUk, busy, companyName, onClose, onCreat
                 value={provider}
                 onChange={(event) => { setProvider(event.target.value as "shared_postgres" | "external_postgres"); setLocalError(null); }}
               >
-                <option value="shared_postgres">{isUk ? "Керована NPATI (рекомендовано)" : "NPATI managed (recommended)"}</option>
+                <option value="shared_postgres">{isUk ? "Керована Npati (рекомендовано)" : "Npati managed (recommended)"}</option>
                 <option value="external_postgres">{isUk ? "Зовнішня (Neon / Supabase / RDS)" : "External (Neon / Supabase / RDS)"}</option>
               </select>
             </label>

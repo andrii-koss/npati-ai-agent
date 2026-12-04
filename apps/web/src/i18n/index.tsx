@@ -2,7 +2,7 @@ import { ptExecutionTrace, additionalExecutionTrace } from "./locales/request-ex
 import React, { createContext, useContext, useState, useEffect, ReactNode, useCallback } from "react";
 import type { SupportedLanguage, LanguageInfo } from "./types";
 import { SUPPORTED_LANGUAGES } from "./types";
-import { dictionaries } from "./dictionaries";
+import { englishDictionary, isSupportedLanguage, loadLanguage, loadedDictionary, onLanguageLoaded } from "./locale-loader";
 
 const STORAGE_KEY = "npati_language";
 
@@ -29,13 +29,28 @@ export const I18nContextRef = I18nContext;
 function getInitialLanguage(): SupportedLanguage {
   try {
     const saved = localStorage.getItem(STORAGE_KEY) as SupportedLanguage | null;
-    if (saved && Object.hasOwn(dictionaries, saved)) {
+    if (isSupportedLanguage(saved)) {
       return saved;
     }
   } catch {
     // ignore
   }
   return "en";
+}
+
+/**
+ * Loads the saved interface language before the first render (main.tsx), so the app never paints in English first.
+ * English is already part of the app.
+ */
+export function preloadInterfaceLanguage(): Promise<unknown> {
+  return loadLanguage(getInitialLanguage());
+}
+
+/** A loaded dictionary, or English while `language` is still loading (and the load is started). */
+function dictionaryFor(language: string) {
+  const dictionary = loadedDictionary(language);
+  if (!dictionary) void loadLanguage(language);
+  return dictionary ?? englishDictionary;
 }
 
 function getNestedValue(obj: any, path: string): string | undefined {
@@ -53,6 +68,9 @@ function getNestedValue(obj: any, path: string): string | undefined {
 
 export function I18nProvider({ children }: { children: ReactNode }) {
   const [language, setLanguage] = useState<SupportedLanguage>(getInitialLanguage);
+  // A language that finishes loading re-renders the texts that showed English meanwhile.
+  const [loadedVersion, setLoadedVersion] = useState(0);
+  useEffect(() => onLanguageLoaded(() => setLoadedVersion((value) => value + 1)), []);
 
   useEffect(() => {
     document.documentElement.lang = language;
@@ -60,14 +78,15 @@ export function I18nProvider({ children }: { children: ReactNode }) {
   }, [language]);
 
   const changeLanguage = useCallback((newLang: SupportedLanguage) => {
-    if (Object.hasOwn(dictionaries, newLang)) {
-      setLanguage(newLang);
-      try {
-        localStorage.setItem(STORAGE_KEY, newLang);
-      } catch {
-        // ignore
-      }
+    if (!isSupportedLanguage(newLang)) return;
+    try {
+      localStorage.setItem(STORAGE_KEY, newLang);
+    } catch {
+      // ignore
     }
+    // A loaded language switches at once; another one switches when its dictionary is in, never through English.
+    if (loadedDictionary(newLang)) setLanguage(newLang);
+    else void loadLanguage(newLang).then((dictionary) => { if (dictionary) setLanguage(newLang); });
   }, []);
 
   const languageInfo =
@@ -75,12 +94,12 @@ export function I18nProvider({ children }: { children: ReactNode }) {
 
   const t = useCallback(
     (path: string, params?: Record<string, string | number>): string => {
-      const currentDict = dictionaries[language];
+      const currentDict = dictionaryFor(language);
       let template = getNestedValue(currentDict, path);
 
       // Fallback to English if missing in current language
       if (!template && language !== "en") {
-        template = getNestedValue(dictionaries.en, path);
+        template = getNestedValue(englishDictionary, path);
       }
 
       if (!template) {
@@ -97,7 +116,7 @@ export function I18nProvider({ children }: { children: ReactNode }) {
 
       return template;
     },
-    [language]
+    [language, loadedVersion]
   );
 
   return (
@@ -128,7 +147,7 @@ export type { SupportedLanguage };
 
 /** A dictionary text in a given language (the language a person wrote in), English when that language lacks it. */
 export function textIn(language: string, path: string): string {
-  return getNestedValue(dictionaries[language as SupportedLanguage], path) ?? getNestedValue(dictionaries.en, path) ?? path;
+  return getNestedValue(dictionaryFor(language), path) ?? getNestedValue(englishDictionary, path) ?? path;
 }
 
 /** Reuse the same dictionaries for request-language activity without changing UI preferences. */
@@ -136,5 +155,5 @@ export function executionTraceText(language: string, key: string) {
   // The trace asks which language it is in for steps whose text is built outside the dictionaries.
   if (key === "__language") return language;
   const requestText = language === "pt" ? ptExecutionTrace[key] : additionalExecutionTrace[language]?.[key];
-  return requestText ?? dictionaries[language as SupportedLanguage]?.executionTrace[key] ?? dictionaries.en.executionTrace[key] ?? key;
+  return requestText ?? dictionaryFor(language).executionTrace[key] ?? englishDictionary.executionTrace[key] ?? key;
 }

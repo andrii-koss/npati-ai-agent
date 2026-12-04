@@ -1,11 +1,12 @@
 import React, { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { ChatCardSelectionToolbar } from "./ChatCardSelectionToolbar";
+import { formatCardDraft } from "./chat-card-format";
 import { requestCardChanges } from "./chat-card-draft";
 import { AttachmentImage, downloadAttachment } from "./attachment-access";
 import { AttachmentFileIcon } from "./ChatAttachments";
 import { cardLinkHtml, escapeInlineText } from "./chat-markdown-inline";
-import type { ProjectCardData } from "@npati/shared";
+import { formatResearchReportSections, formatSavedChatSystemNotice, formatSavedVisualReviewLine, isBriefReportLabel, type ProjectCardData } from "@npati/shared";
 import {
   cleanLabel,
   collectSourceTitles,
@@ -74,7 +75,7 @@ export function stripInternalChatActions(content: string, streaming = false): st
 function markdownToCardHtml(md: string): string {
   if (!md) return "";
   // Normalize em-dashes and en-dashes to standard hyphen
-  const cleanMd = md.replace(/[\u2014\u2013]/g, " - ");
+  const cleanMd = formatCardDraft(md).replace(/[\u2014\u2013]/g, " - ");
   const lines = cleanMd.split("\n");
   const htmlParts: string[] = [];
   let inList = false;
@@ -107,6 +108,7 @@ function markdownToCardHtml(md: string): string {
   for (let i = 0; i < lines.length; i++) {
     const rawLine = lines[i]!;
     const trimmed = rawLine.trim();
+    if (!trimmed) continue;
 
     // Check headings
     const h1 = trimmed.match(/^#\s+(.+)$/);
@@ -115,7 +117,7 @@ function markdownToCardHtml(md: string): string {
     const h4 = trimmed.match(/^####\s+(.+)$/);
 
     // Check list items
-    const bulletMatch = trimmed.match(/^[-*•]\s+(.+)$/);
+    const bulletMatch = trimmed.match(/^[-+*•]\s+(.+)$/);
     const numMatch = trimmed.match(/^\d+\.\s+(.+)$/);
 
     if (bulletMatch || numMatch) {
@@ -138,10 +140,6 @@ function markdownToCardHtml(md: string): string {
     if (inList) {
       htmlParts.push(`</${listType}>`);
       inList = false;
-    }
-
-    if (!trimmed) {
-      continue;
     }
 
     if (h1) {
@@ -242,7 +240,7 @@ function EditableContentCard({
 
   useEffect(() => {
     if (!isUserEditedRef.current) {
-      const html = sanitizeCardHtml(markdownToCardHtml(initialContent));
+      const html = sanitizeCardHtml(initialHtml);
       if (bodyRef.current && document.activeElement !== bodyRef.current) {
         bodyRef.current.innerHTML = html;
       }
@@ -250,7 +248,7 @@ function EditableContentCard({
         modalBodyRef.current.innerHTML = html;
       }
     }
-  }, [initialContent]);
+  }, [initialHtml]);
 
   const syncEditedContent = (source: HTMLDivElement) => {
     isUserEditedRef.current = true;
@@ -495,7 +493,7 @@ export function ChatMessageContent({ content }: { content: string }) {
   let interfaceLanguage = "en";
   try { interfaceLanguage = localStorage.getItem("npati_language") || "en"; } catch { /* storage unavailable */ }
   const replyLanguage = messageLanguage(content.replace(/\[\[npati-approval:[^\]]*\]\]/g, ""), interfaceLanguage);
-  const safeContent = stripInternalChatActions(content)
+  const safeContent = stripInternalChatActions(formatSavedChatSystemNotice(content))
     .replace(/[\u2014\u2013]/g, " - ")
     .replace(/<[|｜]end[▁_]of[▁_]sentence[|｜]>/giu, "")
     .replace(/\[([\s\S]*?)\]\(\s*(https?:\/\/[^\s)]+)\s*\)/g, (_full, label: string, url: string) => {
@@ -545,6 +543,10 @@ export function ChatMessageContent({ content }: { content: string }) {
       }
       const isCardBlock = /^(?:card|artifact|document|idea|draft|canvas|box|post|text-block|goal)$/i.test(lang);
       if (isCardBlock) {
+        if (lang === "card" && filename && isBriefReportLabel(filename) && lines.slice(i).some(remainder => sourceHeading.test(cleanLabel(remainder)))) {
+          lines.splice(i, 0, ...formatResearchReportSections(codeLines.join("\n")).split("\n"), "");
+          continue;
+        }
         elements.push(
           <EditableContentCard
             key={`card-${elements.length}`}
@@ -563,6 +565,12 @@ export function ChatMessageContent({ content }: { content: string }) {
           filename={filename}
         />
       );
+      continue;
+    }
+
+    const savedVisualReview = formatSavedVisualReviewLine(line.trimEnd());
+    if (savedVisualReview) {
+      lines.splice(i, 1, ...savedVisualReview.split("\n"));
       continue;
     }
 

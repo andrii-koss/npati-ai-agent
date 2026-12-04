@@ -1,6 +1,5 @@
-import { useEffect, useRef, useState } from "react";
-import { Link } from "react-router-dom";
-import { LanguageSwitcher } from "../LanguageSwitcher";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { Link } from "react-router";
 import { NpatiAgentLogo } from "./brand";
 import { setCachedChatOpen, type SidebarConversation } from "./sidebar-cache";
 import { IconClose, IconDots, IconTrash } from "./sidebar-icons";
@@ -16,7 +15,7 @@ const navigation = ["Settings"];
 
 /** The width below which the sidebar is a menu that slides in (09-chat-and-company-config.css). */
 const NARROW = "(max-width: 760px)";
-function useNarrowScreen() {
+export function useNarrowScreen() {
   const [narrow, setNarrow] = useState(() => typeof window !== "undefined" && typeof window.matchMedia === "function" && window.matchMedia(NARROW).matches);
   useEffect(() => {
     if (typeof window.matchMedia !== "function") return;
@@ -29,9 +28,8 @@ function useNarrowScreen() {
   return narrow;
 }
 
-export function Sidebar({ isOpen = false, onClose }: { isOpen?: boolean; onClose?: () => void } = {}) {
+export function Sidebar({ isOpen = false, narrow = false, onClose, footer }: { isOpen?: boolean; narrow?: boolean; onClose?: () => void; footer?: ReactNode } = {}) {
   const activity = useChatActivity();
-  const narrow = useNarrowScreen();
   const {
     location,
     t,
@@ -238,9 +236,7 @@ export function Sidebar({ isOpen = false, onClose }: { isOpen?: boolean; onClose
           if (file) transfer.importFile(file);
         }} />
       {transfer.status && <div className="sidebar-transfer-status" role="status" aria-live="polite">{transfer.status}</div>}
-      <div className="sidebar-footer-row">
-        <LanguageSwitcher variant="full" />
-      </div>
+      {isOpen && footer}
     </aside>
   );
 }

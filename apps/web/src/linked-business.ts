@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-import { useSearchParams } from "react-router-dom";
+import { useSearchParams } from "react-router";
 import type { WorkspaceOverview } from "./business-workspace-shared";
 type Business = WorkspaceOverview["businesses"][number];
 

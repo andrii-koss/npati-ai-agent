@@ -23,8 +23,12 @@ import {
   textHeader,
   upstreamCostUsd,
   chatUsage,
+  estimatePromptTokens,
+  METERED_DEFAULT_OUTPUT_TOKENS,
   normalizeM4aContainer,
   withExplicitPromptCache,
+  normalizeWebSearch,
+  resilienceSnapshot,
 } from "./omniroute-engine-helpers";
 
 export class OmniRouteEngine implements AIEngine {
@@ -60,7 +64,7 @@ export class OmniRouteEngine implements AIEngine {
     const scoped = currentOmniRouteCredential();
     if (scoped?.apiKey) return scoped.apiKey;
     if (this.requireScopedCredential) {
-      throw new OmniRouteError("Connect your own AI provider in Settings → AI Providers to use NPATI Agent.", 409, "AI_PROVIDER_REQUIRED");
+      throw new OmniRouteError("Connect your own AI provider in Settings → AI Providers to use Npati Agent.", 409, "AI_PROVIDER_REQUIRED");
     }
     return this.apiKey;
   }
@@ -89,14 +93,25 @@ export class OmniRouteEngine implements AIEngine {
 
   supportsNativeTools() { return true; }
 
-  private async chatCandidates(primary?: string, fallback?: string): Promise<string[]> {
+  private async chatCandidates(primary?: string, fallback?: string, requiresVision = false): Promise<string[]> {
     if (this.requireScopedCredential) {
       // Hosted: `auto` would expand over the cached catalog of every account's models. It becomes the account's own
       // default model instead; an automatic fallback is dropped (OmniRoute still limits everything to the account's key).
       const automatic = (model?: string) => model === undefined || model === "auto" || model.startsWith("auto/");
+      const platformCandidates = currentOmniRouteCredential()?.resolveAutoCandidates;
+      if (platformCandidates) {
+        // NPATI Auto: only the platform pool, in its admin-set order; each is tried in turn on a retryable error. A
+        // named model leads only when it is in the pool (e.g. Smart for a hard task); any other name (an own model
+        // left in preferences) is replaced by the pool, which the platform key can reach.
+        const pool = (await platformCandidates({ vision: requiresVision })).filter(Boolean);
+        if (!pool.length && requiresVision) throw new OmniRouteError("No automatic model on your plan can read this image.", 409, "VISION_MODEL_UNAVAILABLE");
+        if (!pool.length) throw new OmniRouteError("NPATI models are temporarily unavailable. Use your own model in Settings → AI Providers.", 503, "PLATFORM_MODELS_UNAVAILABLE");
+        const lead = !automatic(primary) && pool.includes(primary!) ? [primary!] : [];
+        return [...new Set([...lead, ...pool])];
+      }
       if (automatic(primary)) {
         primary = await currentOmniRouteCredential()?.resolveAutoModel?.();
-        if (!primary) throw new OmniRouteError("Add a model in Settings → AI Providers and set it as default to use NPATI Agent.", 409, "AI_PROVIDER_REQUIRED");
+        if (!primary) throw new OmniRouteError("Add a model in Settings → AI Providers and set it as default to use Npati Agent.", 409, "AI_PROVIDER_REQUIRED");
       }
       if (fallback && automatic(fallback)) fallback = undefined;
     }
@@ -121,7 +136,8 @@ export class OmniRouteEngine implements AIEngine {
   async chat(request: ChatRequest): Promise<ChatResult> {
     if (!this.baseUrl) throw new Error("OmniRoute is not configured");
     const wire = await providerToolNames(request);
-    const candidateModels = await this.chatCandidates(request.model, request.fallbackModel);
+    const requiresVision = request.messages.some(({ content }) => Array.isArray(content) && content.some((part) => part.type === "image_url"));
+    const candidateModels = await this.chatCandidates(request.model, request.fallbackModel, requiresVision);
     let lastError = "OmniRoute chat failed";
     const startedAt = Date.now();
     for (const [index, model] of candidateModels.entries()) {
@@ -135,11 +151,18 @@ export class OmniRouteEngine implements AIEngine {
        * providers on the exact wire format they were measured with.
        */
       const requestMessages = withExplicitPromptCache(wire.messages, request.systemCachePrefix, model);
+      const meter = currentOmniRouteCredential()?.meter;
+      const promptEstimate = estimatePromptTokens(requestMessages, wire.tools, model);
+      const requestedOutput = request.maxOutputTokens ?? METERED_DEFAULT_OUTPUT_TOKENS;
+      const reservation = await meter?.begin({ model, promptTokens: promptEstimate, maxOutputTokens: requestedOutput });
+      const meterHandle = typeof reservation === "string" ? reservation : reservation?.handle;
+      const maxOutputTokens = typeof reservation === "object" ? reservation.maxOutputTokens : meter ? requestedOutput : request.maxOutputTokens;
       const body = useResponses
         ? {
             model,
             input: wire.messages.flatMap<any>((message) => responseInputMessage(message)),
             stream: false,
+            ...(maxOutputTokens ? { max_output_tokens: maxOutputTokens } : {}),
             ...(request.temperature !== undefined ? { temperature: request.temperature } : {}),
             ...(responseTools?.length ? { tools: responseTools, tool_choice: responseChoice, parallel_tool_calls: false } : {}),
           }
@@ -149,22 +172,25 @@ export class OmniRouteEngine implements AIEngine {
             ...(request.reasoningMode === "disabled" && model === "deepseek/deepseek-flash" ? {thinking:{type:"disabled"},reasoning_effort:"none"} : {}),
             ...(request.onGenerationProgress || request.onTextDelta ? {stream:true,stream_options:{include_usage:true}} : {}),
             ...(request.temperature !== undefined ? { temperature: request.temperature } : {}),
-            ...(request.maxOutputTokens ? { max_tokens: request.maxOutputTokens } : {}),
+            ...(maxOutputTokens ? { max_tokens: maxOutputTokens } : {}),
             ...(wire.tools?.length ? { tools: wire.tools, tool_choice: wire.toolChoice ?? "auto", parallel_tool_calls: false } : {}),
           };
+      const abortMeter = async () => { if (meter && meterHandle) await meter.abort(meterHandle).catch(() => undefined); };
       const attemptStarted=Date.now();
       await observeProviderAttempt(request,{model,phase:"started"});
       let response:Response;
       try { response = await fetch(`${this.baseUrl}${path}`, {
         method: "POST",
-        headers: this.headers(request.compression, request.idempotencyKey),
+        headers: this.headers(requiresVision ? "off" : request.compression, request.idempotencyKey),
         body: JSON.stringify(body),
         signal: requestSignal(request.signal, request.timeoutMs ?? 180_000),
       }); } catch(error) {
+        await abortMeter();
         await observeProviderAttempt(request,{model,phase:"failed",durationMs:Date.now()-attemptStarted,errorCode:request.signal?.aborted?"aborted":error instanceof Error && /timeout/i.test(error.name+error.message)?"provider_timeout":"provider_connection_error"});
         throw error;
       }
       if (!response.ok) {
+        await abortMeter();
         const detail = await response.text().catch(() => "");
         let message = "";
         try {
@@ -181,7 +207,7 @@ export class OmniRouteEngine implements AIEngine {
         if (canRetryNext && retryable) continue;
         throw Object.assign(new Error(lastError),{httpStatus:response.status,code:"provider_http_error"});
       }
-      const payload = (await (useResponses ? response.json() : readChatStream(response, request, attemptStarted))) as {
+      type ChatPayload = {
         model?: string;
         provider?: string;
         usage?: Record<string, unknown>;
@@ -190,6 +216,23 @@ export class OmniRouteEngine implements AIEngine {
         output_text?: string;
         output?: Array<Record<string, any>>;
       };
+      let payload: ChatPayload;
+      try {
+        payload = (await (useResponses ? response.json() : readChatStream(response, request, attemptStarted))) as ChatPayload;
+      } catch (error) {
+        // The provider started answering, so the prompt was billed: charge the input estimate, nothing more.
+        if (meter && meterHandle) await meter.finish(meterHandle, { model, estimate: { promptTokens: promptEstimate, completionTokens: 0 } }).catch(() => undefined);
+        throw error;
+      }
+      if (meter && meterHandle) {
+        const reported = chatUsage(payload as Record<string, unknown>);
+        const answered = useResponses ? responsesText(payload) : payload.choices?.[0]?.message?.content ?? "";
+        await meter.finish(meterHandle, {
+          model: payload.model ?? model,
+          ...(reported && reported.totalTokens > 0 ? { usage: { promptTokens: reported.promptTokens, completionTokens: reported.completionTokens, cachedTokens: reported.cachedTokens } } : {}),
+          estimate: { promptTokens: promptEstimate, completionTokens: Math.ceil(String(answered).length / 4) + 16 },
+        });
+      }
       const toolCalls = wire.decode(useResponses ? responseToolCalls(payload) : payload.choices?.[0]?.message?.tool_calls ?? []);
       await observeProviderAttempt(request,{model:payload.model ?? model,phase:"completed",durationMs:Date.now()-attemptStarted,httpStatus:response.status});
       return retainProviderContinuation({
@@ -217,7 +260,14 @@ export class OmniRouteEngine implements AIEngine {
 
   async *stream(request: ChatRequest): AsyncIterable<string> {
     if (!this.baseUrl) throw new Error("OmniRoute is not configured");
-    const candidateModels = await this.chatCandidates(request.model, request.fallbackModel);
+    if (currentOmniRouteCredential()?.meter) {
+      // Metered platform models go through chat(), which reserves and settles every attempt with the provider's usage.
+      const result = await this.chat(request);
+      yield* boundedTextChunks(result.content ?? "");
+      return;
+    }
+    const requiresVision = request.messages.some(({ content }) => Array.isArray(content) && content.some((part) => part.type === "image_url"));
+    const candidateModels = await this.chatCandidates(request.model, request.fallbackModel, requiresVision);
     for (const [index, model] of candidateModels.entries()) {
       const useResponses = requiresResponsesApi(this.chatModelMetadata.get(model));
       const path = useResponses ? "/api/v1/responses" : "/api/v1/chat/completions";
@@ -230,7 +280,7 @@ export class OmniRouteEngine implements AIEngine {
         ? { model, input: request.messages.map(({ role, content }) => ({ role, content: responseContent(content ?? "") })), stream: true, ...(request.temperature !== undefined ? { temperature: request.temperature } : {}) }
         : { model, messages: request.messages, stream: true, ...(request.temperature !== undefined ? { temperature: request.temperature } : {}) };
       const response = await fetch(`${this.baseUrl}${path}`, {
-        method: "POST", headers: this.headers(request.compression, request.idempotencyKey), body: JSON.stringify(body),
+        method: "POST", headers: this.headers(requiresVision ? "off" : request.compression, request.idempotencyKey), body: JSON.stringify(body),
         signal: requestSignal(request.signal, request.timeoutMs ?? 180_000),
       });
       if (!response.ok) {
@@ -590,22 +640,7 @@ export class OmniRouteEngine implements AIEngine {
       signal: AbortSignal.timeout(Math.max(this.timeoutMs, 20_000)),
     });
     if (!response.ok) throw await this.responseError("web search", response);
-    const payload = await response.json() as {
-      provider?: string; query?: string; cached?: boolean;
-      results?: Array<{ title?: string; url?: string; snippet?: string; position?: number; published_at?: string | null; citation?: { provider?: string; retrieved_at?: string } }>;
-    };
-    return {
-      provider: payload.provider ?? "unknown",
-      query: payload.query ?? input.query,
-      cached: payload.cached === true,
-      results: (payload.results ?? []).filter((item) => typeof item.url === "string" && typeof item.title === "string").map((item) => ({
-        title: item.title!, url: item.url!, snippet: item.snippet || undefined,
-        source: item.citation?.provider ?? payload.provider,
-        publishedAt: item.published_at ?? undefined,
-        position: item.position,
-        retrievedAt: item.citation?.retrieved_at,
-      })),
-    };
+    return normalizeWebSearch(await response.json(), input.query);
   }
 
   async webFetch(input: WebFetchInput): Promise<WebPageResult> {
@@ -769,28 +804,7 @@ export class OmniRouteEngine implements AIEngine {
     ]);
     if (!configurationResponse.ok) throw await this.responseError("resilience configuration", configurationResponse);
     if (!runtimeResponse.ok) throw await this.responseError("resilience runtime", runtimeResponse);
-    const configuration = await configurationResponse.json() as OmniRouteResilienceSnapshot["configuration"];
-    const runtime = await runtimeResponse.json() as Record<string, unknown>;
-    return {
-      source: "omniroute",
-      configuration: {
-        requestQueue: configuration.requestQueue,
-        connectionCooldown: configuration.connectionCooldown,
-        providerBreaker: configuration.providerBreaker,
-        waitForCooldown: configuration.waitForCooldown,
-        comboCooldownWait: configuration.comboCooldownWait,
-        quotaShareConcurrencyLimit: configuration.quotaShareConcurrencyLimit,
-        providerCooldown: configuration.providerCooldown,
-        providerQuotaOverrides: configuration.providerQuotaOverrides,
-      },
-      runtime: {
-        status: typeof runtime.status === "string" ? runtime.status : "unknown",
-        providerBreakers: Array.isArray(runtime.providerBreakers) ? runtime.providerBreakers : [],
-        lockouts: Array.isArray(runtime.lockouts) ? runtime.lockouts : [],
-        adaptiveAdmission: runtime.adaptiveAdmission ?? null,
-        chatAdmission: runtime.chatAdmission ?? null,
-      },
-    };
+    return resilienceSnapshot(await configurationResponse.json(), await runtimeResponse.json());
   }
 
   async healthCheck(): Promise<ServiceHealth> {

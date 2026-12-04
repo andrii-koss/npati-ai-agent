@@ -223,7 +223,9 @@ const CODE_LIKE_PATTERNS: RegExp[] = [
   /^\s*(?:diff --git|index [0-9a-f]{7,}\.\.[0-9a-f]{7,}|@@ -\d+,\d+ \+\d+,\d+ @@)/m,
   /^\s*(?:import|export|const|let|var|function|class|def|package|public|private|SELECT|INSERT|UPDATE)\b/m,
   /\b(?:function|class|interface|struct|enum)\s+[A-Za-z_$][\w$]*\s*[({<]/,
-  /(?:^|\n)\s*[+-]\s*\S.*\n\s*[+-]\s*\S/,
+  // Diff lines: an added line next to a removed or another added one. Lines that all start with "-" are a Markdown
+  // list (every research report has one), and "+380 ..." lines are phone numbers, so neither counts on its own.
+  /(?:^|\n)[ \t]*(?:-[ \t]*\S.*\n[ \t]*\+(?!\d)|\+(?!\d)[ \t]*\S.*\n[ \t]*(?:-|\+(?!\d)))[ \t]*\S/,
   /\b(?:npm|yarn|pnpm)\s+(?:run|install|test|add)\b/,
   /\b(?:git|docker|kubectl|terraform)\s+[a-z-]+/,
   /^\s*(?:public|private|protected)\s+[A-Za-z_$][\w$<>[\]]*\s+[A-Za-z_$][\w$]*\s*\(/m,

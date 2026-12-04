@@ -1,4 +1,5 @@
 import type { AuthContext } from "@npati/workspace";
+import { PlanResourceLimitError } from "@npati/workspace";
 import type { CodeToolSchema } from "./code-tool-registry";
 import { extractWriteChanges, revisionConflictDetails, type CodeTurnTracker } from "./code-workspace-checkpoint";
 import type { CodeToolInvokeFailure, CodeToolRuntimeOptions } from "./code-tool-runtime-ports";
@@ -8,6 +9,10 @@ import { ProjectFileError } from "./project-workspace";
 import { SsrfPolicyError } from "./ssrf-policy";
 
 export function toFailure(error: unknown, tool: string): CodeToolInvokeFailure {
+  if (error instanceof PlanResourceLimitError) {
+    return { ok: false, error: { code: error.code, status: error.status, message: error.message, tool, step: "billing", retryable: false,
+      details: { resource: error.resource, used: error.used, limit: error.limit } } };
+  }
   if (error instanceof CodeToolError) {
     return { ok: false, error: { code: error.code, status: error.status, message: error.message, tool: error.tool ?? tool, step: error.step, retryable: error.retryable, ...(error.details ? { details: error.details } : {}) } };
   }
